@@ -1,0 +1,243 @@
+(() => {
+  const host = location.pathname.includes("/host/");
+  const room = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
+  if (!room || room === "host") return;
+  const cid = () => localStorage.getItem("fs.clientId") || "";
+  const el = (tag, cls, text, parent) => {
+    const e = document.createElement(tag); e.className = cls || ""; e.textContent = text || "";
+    if (parent) parent.append(e); return e;
+  };
+  const post = async (url, body) => {
+    const r = await fetch(url, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
+  };
+  const args = (extra) => ({ room, clientId: cid(), name: localStorage.getItem("fak.name") || "", ...extra });
+  const call = async (act, extra) => {
+    const d = await post("/fs/fak/" + act, args(extra));
+    if (d.queue) render(d);
+    return d;
+  };
+  // ไอคอนเส้น (ค่าคงที่ในโค้ดเท่านั้น จึงใช้ innerHTML ได้)
+  const ICONS = {
+    heart: "M12 20s-8-4.7-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.300 12 20 12 20z",
+    flame: "M12 3c1 4 6 5.500 6 11a6 6 0 0 1-12 0c0-2.500 1.500-4 2.500-5 .3 2 1.200 2.800 2 3C10 9 10.500 6 12 3z",
+    laugh: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M7.500 13h9a4.500 4.500 0 0 1-9 0zM8 9h2M14 9h2",
+    thumb: "M7 11v9H4v-9zM7 11l4-8a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2.300l-1.200 7A2 2 0 0 1 16.800 20H7",
+    star: "M12 3l2.700 5.600 6.100.9-4.400 4.300 1 6.100L12 17l-5.400 2.900 1-6.100-4.400-4.300 6.100-.9z",
+    spark: "M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM18 15v6M15 18h6",
+    mail: "M3 6h18v12H3zM3 7l9 7 9-7",
+    skip: "M5 5l10 7-10 7zM19 5v14",
+    close: "M6 6l12 12M18 6L6 18",
+    dice: "M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01",
+    up: "M12 19V5M6 11l6-6 6 6",
+    list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+  };
+  const REACT = { "\u2764\uFE0F": ["heart", "หัวใจ"], "\u{1F525}": ["flame", "ไฟ"], "\u{1F602}": ["laugh", "ขำ"], "\u{1F44F}": ["thumb", "ถูกใจ"], "\u{1F979}": ["star", "ประทับใจ"], "\u{1F389}": ["spark", "ฉลอง"] };
+  // ส่งค่า emoji เป็นรหัสให้เซิร์ฟเวอร์เหมือนเดิม (เขียนเป็น escape) แต่แสดงเป็นไอคอน
+  const icon = (name) => `<svg class="fak-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+  const label = (node, name, text) => {
+    node.innerHTML = icon(name);
+    if (text) el("span", "", text, node);
+    return node;
+  };
+  const toast = (t) => { const e = el("div", "fak-toast", t, document.body); setTimeout(() => e.remove(), 2500); };
+  const btn = (text, fn, parent, cls) => {
+    const b = el("button", cls, text, parent); b.type = "button";
+    b.onclick = () => Promise.resolve(fn()).catch((e) => toast(e.message)); return b;
+  };
+  const summary = async () => {
+    const d = await post("/fs/fak/summary", args());
+    const box = el("div", "fak-panel fak-summary", "", document.body);
+    el("h2", "", "สรุปท้ายงาน", box);
+    for (const [title, rows] of Object.entries(d)) {
+      el("h3", "", title, box);
+      rows.forEach(([k, v], i) => el("p", "", `${i + 1}. ${k} (${v})`, box));
+      if (!rows.length) el("p", "", "ยังไม่มีข้อมูล", box);
+    }
+    btn("ปิด", () => box.remove(), box);
+  };
+
+  // dropdown แบบกำหนดเอง มี .value และ .set(options)
+  function dropdown(parent, label) {
+    const box = el("div", "fak-dd", "", parent);
+    const head = btn("", () => toggle(menu.hidden), box, "fak-dd-head");
+    const menu = el("div", "fak-dd-menu", "", box);
+    head.setAttribute("aria-haspopup", "listbox"); menu.setAttribute("role", "listbox");
+    let opts = [], value = "";
+    const toggle = (open) => {
+      menu.hidden = !open; head.setAttribute("aria-expanded", open);
+      if (open) (menu.querySelector("[aria-selected=true]") || menu.firstChild)?.focus();
+    };
+    const draw = () => {
+      head.setAttribute("aria-label", label);
+      head.textContent = (opts.find((o) => o[0] === value) || opts[0] || ["", ""])[1];
+      menu.textContent = "";
+      opts.forEach(([v, text]) => {
+        const o = btn(text, () => { value = v; draw(); toggle(false); head.focus(); }, menu);
+        o.setAttribute("role", "option"); o.setAttribute("aria-selected", v === value);
+      });
+    };
+    box.onkeydown = (e) => {
+      if (e.key === "Escape") { toggle(false); head.focus(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      if (menu.hidden) return toggle(true);
+      const items = [...menu.children], i = items.indexOf(document.activeElement);
+      items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+    };
+    document.addEventListener("click", (e) => { if (!e.composedPath().includes(box)) toggle(false); });
+    toggle(false);
+    return {
+      el: box,
+      get value() { return value; },
+      set(next) { opts = next; if (!opts.some((o) => o[0] === value)) value = ""; draw(); },
+    };
+  }
+
+  let since = -1, sig = "", state = {}, list, target, skip, chip;
+  if (host) {
+    const controls = document.querySelector(".controls");
+    const sum = label(btn("", summary, controls, "btn small ghost"), "list", "สรุปงาน");
+    chip = el("span", "fak-chip", "", controls);
+    controls.insertBefore(sum, controls.querySelector(".bar"));
+    controls.insertBefore(chip, controls.querySelector(".bar"));
+  } else {
+    document.body.classList.add("fak-guest");
+    const mkSheet = () => { const x = el("div", "fak-panel fak-sheet", "", document.body); x.hidden = true; return x; };
+    const msgSheet = mkSheet(), qSheet = mkSheet();
+    const sheet = msgSheet;
+
+    // ---------- ฝากข้อความ (พร้อมเพลงที่ต้องการ) ----------
+    el("h3", "", "ฝากข้อความขึ้นจอ", msgSheet);
+    const name = el("input", "", "", msgSheet); name.placeholder = "ชื่อเล่น"; name.maxLength = 24;
+    name.value = localStorage.getItem("fak.name") || "";
+    name.oninput = () => localStorage.setItem("fak.name", name.value.trim());
+    const msg = el("input", "", "", msgSheet); msg.placeholder = "เช่น เพลงนี้ให้คนชื่อ มายด์"; msg.maxLength = 120;
+    el("h3", "fak-sub", "เพลงที่ต้องการ (ไม่ใส่ก็ได้)", msgSheet);
+    const srow = el("div", "fak-srow", "", msgSheet);
+    const songIn = el("input", "", "", srow); songIn.placeholder = "ลิงก์ YouTube หรือชื่อเพลง"; songIn.enterKeyHint = "search";
+    const results = el("div", "fak-list", "", msgSheet);
+    const chosen = el("div", "fak-chosen", "", msgSheet); chosen.hidden = true;
+    let pick = null;
+    const setPick = (p, text) => {
+      pick = p; chosen.hidden = !p; chosen.textContent = "";
+      if (p) { el("span", "", text, chosen); btn("✕", () => setPick(null), chosen).setAttribute("aria-label", "เอาออก"); }
+      target.root.hidden = !!p;
+    };
+    const isLink = (v) => /youtu\.?be|youtube\.com|^[\w-]{11}$/.test(v);
+    const find = async () => {
+      const v = songIn.value.trim(); if (!v) return;
+      if (isLink(v)) { setPick({ url: v }, v); results.textContent = ""; songIn.value = ""; return; }
+      results.textContent = ""; el("p", "", "กำลังค้นใน YouTube…", results);
+      const r = await fetch("/fs/search?q=" + encodeURIComponent(v)).then((x) => x.json()).catch(() => ({}));
+      results.textContent = "";
+      const list2 = (r.results || []).slice(0, 5);
+      if (!list2.length) return void el("p", "", "ไม่เจอเพลง ลองชื่ออื่นดูนะ", results);
+      list2.forEach((x) => btn(`${x.title} (${x.author || ""})`, () => {
+        setPick({ videoId: x.videoId, title: x.title, author: x.author, duration: x.duration || "", thumb: x.thumb || "" }, x.title);
+        results.textContent = ""; songIn.value = "";
+      }, results));
+    };
+    songIn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); Promise.resolve(find()).catch((x) => toast(x.message)); } };
+    btn("ค้นหา", find, srow);
+    target = dropdown(msgSheet, "ส่งข้อความตอนไหน"); target.root = target.el;
+    const fresh = () => post("/fs/fak/fx?" + new URLSearchParams(args({ since: -1 })));
+    const sendBtn = btn("ส่งข้อความ", async () => {
+      if (!msg.value.trim()) throw new Error("พิมพ์ข้อความก่อนนะ");
+      if (!pick && songIn.value.trim()) await find();
+      if (!pick && songIn.value.trim()) throw new Error("เลือกเพลงจากผลค้นหาก่อนนะ");
+      sendBtn.disabled = true;
+      try {
+        let id = target.value;
+        if (pick) {
+          const before = new Set((await fresh()).queue.map((i) => i.id));
+          await post("/fs/add", args(pick));
+          const after = await fresh();
+          const it = after.queue.find((i) => i.mine && !before.has(i.id));
+          id = it ? it.id : "";
+        }
+        await call("msg", { text: msg.value, id });
+        toast(id ? "จะเด้งตอนเพลงนั้นเล่น" : "ขึ้นจอแล้ว"); msg.value = ""; setPick(null);
+      } finally { sendBtn.disabled = false; }
+    }, msgSheet, "main");
+
+    // ---------- ดันคิว ----------
+    el("h3", "", "ดันคิว (แตะเพลงที่อยากฟังก่อน)", qSheet);
+    list = el("div", "fak-list", "", qSheet);
+    const dice = btn("", async () => {
+      dice.disabled = true;
+      try {
+        const s = await post("/fs/fak/random", args());
+        await post("/fs/add", args({ url: "https://youtu.be/" + s.videoId }));
+        toast("ดวงคุณได้ " + s.name);
+      } finally { dice.disabled = false; }
+    }, qSheet);
+    label(dice, "dice", "สุ่มดวงเพลง");
+    btn("ดูสรุปงาน", summary, qSheet);
+    const tools = el("div", "fak-tools", "", qSheet);
+    ["adminBtn", "hostBtn"].forEach((id) => { const b = document.getElementById(id); if (b) tools.append(b); });
+
+    const dock = el("nav", "fak-dock", "", document.body);
+    const row = el("div", "fak-reacts", "", dock);
+    Object.entries(REACT).forEach(([emoji, [name, text]]) =>
+      label(btn("", () => call("react", { emoji }), row), name).setAttribute("aria-label", "ส่ง" + text));
+    const acts = el("div", "fak-acts", "", dock);
+    let openNow = "";
+    const setOpen = (w) => {
+      openNow = w || "";
+      msgSheet.hidden = openNow !== "msg"; qSheet.hidden = openNow !== "q";
+      label(openMsg, openNow === "msg" ? "close" : "mail", openNow === "msg" ? "ปิด" : "ฝากข้อความ");
+      label(openQ, openNow === "q" ? "close" : "up", openNow === "q" ? "ปิด" : "ดันคิว");
+      openMsg.setAttribute("aria-expanded", openNow === "msg"); openQ.setAttribute("aria-expanded", openNow === "q");
+    };
+    const openMsg = btn("", () => setOpen(openNow === "msg" ? "" : "msg"), acts, "main");
+    const openQ = btn("", () => setOpen(openNow === "q" ? "" : "q"), acts);
+    skip = btn("", () => state.now && call("skip", { id: state.now.id }), acts, "fak-skip");
+    setOpen("");
+    label(skip, "skip", "โหวตข้าม");
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.defaultPrevented && !e.target.closest(".fak-dd")) setOpen(""); });
+    // composedPath: ปุ่มใน dropdown ถูกวาดใหม่ตอนคลิก จึงใช้ contains ไม่ได้
+    document.addEventListener("click", (e) => {
+      const path = e.composedPath();
+      if (openNow && !path.includes(msgSheet) && !path.includes(qSheet) && !path.includes(dock)) setOpen("");
+    });
+    target.set([["", "ส่งขึ้นจอตอนนี้เลย"]]);
+  }
+
+  function render(d) {
+    state = d;
+    const k = d.skip;
+    if (chip) chip.textContent = d.now && k.count ? `โหวตข้าม ${k.count}/${k.need}` : "";
+    if (!list) return;
+    skip.disabled = !d.now;
+    label(skip, "skip", d.now ? `ข้าม ${k.count}/${k.need}` : "โหวตข้าม");
+    skip.classList.toggle("on", k.mine);
+    skip.setAttribute("aria-pressed", k.mine);
+    skip.style.setProperty("--p", d.now ? Math.min(100, (k.count / k.need) * 100) + "%" : "0%");
+    const next = JSON.stringify(d.queue);
+    if (next === sig) return;
+    sig = next;
+    list.textContent = "";
+    target.set([["", "ส่งขึ้นจอตอนนี้เลย"], ...d.queue.filter((s) => s.mine).map((s) => [s.id, "ตอนเพลง " + s.title])]);
+    d.queue.forEach((s) => label(btn("", () => call("vote", { id: s.id }), list, s.voted ? "on" : ""), "up", `${s.votes}  ${s.title} (${s.by})`));
+    if (!d.queue.length) el("p", "", "ยังไม่มีเพลงในคิว เพิ่มเพลงแรกได้เลย", list);
+  }
+
+  const show = (e) => {
+    const stage = document.fullscreenElement || document.body;
+    if (stage.querySelectorAll(".fak-fx").length > 40) return;
+    const n = el("div", "fak-fx " + (e.type === "msg" ? "fak-msg" : "fak-float"), "", stage);
+    if (e.type === "msg") { el("b", "", e.name, n); el("span", "", e.text, n); }
+    else { label(n, (REACT[e.emoji] || REACT["\u2764\uFE0F"])[0]); n.style.left = 5 + Math.random() * 85 + "vw"; }
+    n.onanimationend = () => n.remove();
+  };
+  const tick = async () => {
+    if (host || !document.hidden) try {
+      const d = await post("/fs/fak/fx?" + new URLSearchParams(args({ since })));
+      if (host) d.fx.forEach(show);
+      since = d.n; render(d);
+    } catch {}
+    setTimeout(tick, host ? 900 : 2500);
+  };
+  tick();
+})();
