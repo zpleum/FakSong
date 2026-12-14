@@ -128,11 +128,12 @@
     const controls = document.querySelector(".controls");
     const sum = label(btn("", summary, controls, "btn small ghost"), "list", "สรุปงาน");
     chip = el("span", "fak-chip", "", controls);
-    controls.insertBefore(sum, controls.querySelector(".bar"));
-    controls.insertBefore(chip, controls.querySelector(".bar"));
     sum.classList.add("summary-btn");
     const toolRow = controls.querySelector(".control-tools");
     if (toolRow) toolRow.append(chip, sum);
+    const msgSlot = el("div", "fak-msg-stack fak-msg-slot", "", controls);
+    const seekControls = controls.querySelector(".seek-controls");
+    if (seekControls) controls.insertBefore(msgSlot, seekControls);
   } else {
     document.body.classList.add("fak-guest");
     const mkSheet = () => { const x = el("div", "fak-panel fak-sheet", "", document.body); x.hidden = true; return x; };
@@ -144,7 +145,7 @@
     const name = el("input", "", "", msgSheet); name.placeholder = "ชื่อเล่น"; name.maxLength = 24;
     name.value = localStorage.getItem("fak.name") || "";
     name.oninput = () => localStorage.setItem("fak.name", name.value.trim());
-    const msg = el("input", "", "", msgSheet); msg.placeholder = "เช่น เพลงนี้ให้คนชื่อ มายด์"; msg.maxLength = 120;
+    const msg = el("input", "", "", msgSheet); msg.placeholder = "เช่น เพลงนี้ให้คนชื่อ"; msg.maxLength = 120;
     el("h3", "fak-sub", "เพลงที่ต้องการ (ไม่ใส่ก็ได้)", msgSheet);
     const srow = el("div", "fak-srow", "", msgSheet);
     const songIn = el("input", "", "", srow); songIn.placeholder = "ลิงก์ YouTube หรือชื่อเพลง"; songIn.enterKeyHint = "search";
@@ -257,17 +258,25 @@
 
   const show = (e) => {
     const stage = document.fullscreenElement || document.body;
-    if (stage.querySelectorAll(".fak-fx").length > 40) return;
-    const n = el("div", "fak-fx " + (e.type === "msg" ? "fak-msg" : "fak-float"), "", stage);
     if (e.type === "msg") {
+      let stack = host ? stage.querySelector(".fak-msg-slot") : stage.querySelector(".fak-msg-stack");
+      if (!stack) stack = el("div", host ? "fak-msg-stack fak-msg-slot" : "fak-msg-stack", "", stage);
+      const n = el("div", "fak-fx fak-msg", "", stack);
       el("b", "fak-msg-name", e.name, n);
       el("span", "fak-msg-text", e.text, n);
       el("i", "fak-msg-time", "", n);
-      const oldMsgs = [...stage.querySelectorAll(".fak-msg")].filter((x) => x !== n);
-      const offset = oldMsgs.reduce((sum, x) => sum + x.getBoundingClientRect().height + 12, 0);
-      n.style.bottom = `calc(14vh + ${offset}px)`;
+      const messages = stack.querySelectorAll(".fak-msg");
+      if (messages.length > 3) messages[0].remove();
+      n.onanimationend = () => {
+        n.remove();
+        if (!stack.querySelector(".fak-msg") && !stack.classList.contains("fak-msg-slot")) stack.remove();
+      };
+      return;
     }
-    else { label(n, (REACT[e.emoji] || REACT["\u2764\uFE0F"])[0]); n.style.left = 5 + Math.random() * 85 + "vw"; }
+    if (stage.querySelectorAll(".fak-float").length > 40) return;
+    const n = el("div", "fak-fx fak-float", "", stage);
+    label(n, (REACT[e.emoji] || REACT["\u2764\uFE0F"])[0]);
+    n.style.left = 5 + Math.random() * 85 + "vw";
     n.onanimationend = () => n.remove();
   };
   const tick = async () => {
