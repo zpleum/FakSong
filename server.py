@@ -31,8 +31,8 @@ BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = BASE_DIR / "public"
 ROOMS_FILE = BASE_DIR / "rooms.json"
 
-HOST = os.environ.get("FAKSONG_HOST", "127.0.0.1")
-PORT = int(os.environ.get("FAKSONG_PORT", "8080"))
+HOST = os.environ.get("FAKSONG_HOST", "0.0.0.0")
+PORT = int(os.environ.get("PORT", os.environ.get("FAKSONG_PORT", "8080")))
 PUBLIC_URL = os.environ.get(
     "FAKSONG_PUBLIC_URL", "https://waterserver.freeddns.org"
 ).rstrip("/")

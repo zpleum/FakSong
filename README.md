@@ -58,8 +58,8 @@ The server reads two optional environment variables:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `FAKSONG_HOST` | `127.0.0.1` | Bind address (keep on localhost and put a reverse proxy in front for production) |
-| `FAKSONG_PORT` | `8080` | Bind port |
+| `FAKSONG_HOST` | `0.0.0.0` | Bind address (`0.0.0.0` is required by hosted services such as Render) |
+| `PORT` / `FAKSONG_PORT` | `8080` | Bind port (`PORT` takes precedence when provided by the host) |
 
 Room state is persisted to `rooms.json` in the same folder (created automatically,
 written with `0600` permissions). Delete this file to reset all rooms.
@@ -190,8 +190,8 @@ python3 server.py
 
 | ตัวแปร | ค่าเริ่มต้น | ความหมาย |
 | --- | --- | --- |
-| `FAKSONG_HOST` | `127.0.0.1` | แอดเดรสที่ bind (แนะนำให้ bind localhost ไว้ แล้วใช้ reverse proxy ด้านหน้าสำหรับ production) |
-| `FAKSONG_PORT` | `8080` | พอร์ต |
+| `FAKSONG_HOST` | `0.0.0.0` | แอดเดรสที่ bind (จำเป็นสำหรับบริการโฮสต์ เช่น Render) |
+| `PORT` / `FAKSONG_PORT` | `8080` | พอร์ตที่ bind (`PORT` จากผู้ให้บริการจะถูกใช้ก่อน) |
 
 สถานะห้องจะถูกบันทึกลงไฟล์ `rooms.json` ในโฟลเดอร์เดียวกัน (สร้างให้เองอัตโนมัติ,
 เขียนด้วยสิทธิ์ `0600`) — ถ้าต้องการล้างห้องทั้งหมดให้ลบไฟล์นี้ทิ้ง
