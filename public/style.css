@@ -49,7 +49,7 @@ img { border-radius: 12px; }
   transition: transform 0.1s, opacity 0.2s, filter 0.15s;
 }
 .btn:hover { filter: brightness(1.06); }
-.btn:active { transform: scale(0.96); }
+.btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn.ghost {
   background: rgba(155, 155, 155, 0.16); color: var(--text); font-weight: 600;
@@ -489,6 +489,9 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
   text-align: center;
 }
 .gate input:focus { border-color: var(--accent); }
+.vote-setting { display: block; margin: 4px 4px 8px; color: var(--text); font-size: 14px; text-align: left; }
+.gate .vote-setting-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; color: var(--muted); font-weight: 700; }
+.gate .vote-setting-row input { width: 120px; margin: 0; border-radius: 12px; }
 .gate .btn { width: 100%; margin-top: 4px; font-size: 17px; }
 .gate .err { color: var(--danger); font-size: 14px; min-height: 20px; margin-top: 10px; }
 #gateUrl { overflow-wrap: anywhere; }
@@ -675,6 +678,7 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 .fak-dd-menu button[aria-selected="true"]::after { content: " \2713"; }
 .fak-list { display: grid; gap: 6px; }
 .fak-list button { text-align: left; overflow-wrap: anywhere; }
+.fak-list button.promoted { border-color: #dce5f5; background: #dce5f51c; }
 .fak-tools { display: flex; gap: 8px; justify-content: space-between; }
 .fak-tools .corner { position: static; margin-left: 0; box-shadow: none; }
 .fak-summary { z-index: 60; inset: 6vh 12px; max-width: 520px; margin: auto; }
@@ -695,10 +699,13 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 .fak-chip { align-self: center; color: var(--muted); font-size: 13px; }
 .fak-fx { position: fixed; z-index: 2147483000; pointer-events: none; }
 .fak-float { bottom: 0; color: #fff; animation: fak-up 3s ease-out forwards; }
-.fak-msg { left: 4vw; bottom: 14vh; max-width: 60vw; padding: 2vmin 3vmin; border-radius: 3vmin; border-left: 1vmin solid #f1f1f1; font-size: 3.4vmin; display: grid; animation: fak-pop 8s forwards; }
-.fak-msg ~ .fak-msg { bottom: 32vh; }
+.fak-msg { left: 4vw; bottom: 14vh; width: min(62vw, 760px); box-sizing: border-box; padding: 1.4vmin 2vmin 2.2vmin; border: 1px solid #ffffff40; border-radius: 2vmin; background: rgba(15, 17, 21, .94); box-shadow: 0 10px 36px #0009; font-size: clamp(16px, 2.8vmin, 34px); display: grid; gap: .65vmin; overflow: hidden; animation: fak-pop 15s forwards; }
+.fak-msg-name { color: #c4d0e5; font-size: .68em; font-weight: 700; }
+.fak-msg-text { padding-top: .55vmin; border-top: 1px solid #ffffff30; line-height: 1.4; overflow-wrap: anywhere; }
+.fak-msg-time { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #d5e1f7; transform-origin: left center; animation: fak-countdown 15s linear forwards; }
 @keyframes fak-up { to { transform: translateY(-80vh); opacity: 0; } }
 @keyframes fak-pop { 0% { transform: scale(.8); opacity: 0; } 6%, 90% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@keyframes fak-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .fak-float { animation-duration: 1s; } }
 
 .fak-float .fak-ic { width: 7vmin; height: 7vmin; filter: drop-shadow(0 2px 6px #000a); }
@@ -725,12 +732,37 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 .joinurl { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); padding: .35em 1em; border-radius: 99px; color: var(--text); }
 #banner { background: linear-gradient(180deg, rgba(10,10,12,.92), rgba(10,10,12,.55) 80%, transparent); border: 0; padding: 18px 24px 34px; }
 #banner .t { color: #cfcfd6; letter-spacing: 2px; }
-.controls { border-radius: 20px; gap: clamp(6px, 1vmin, 12px); padding: clamp(12px, 1.6vmin, 20px); }
-.controls .nowtitle { font-size: clamp(16px, 2.3vmin, 26px); font-weight: 700; padding-bottom: 4px; }
+.controls { container-type: inline-size; container-name: hostcontrols; border-radius: 16px; gap: 8px; padding: var(--host-gap); }
+.controls .nowtitle { font-size: clamp(14px, 1.9vmin, 21px); font-weight: 700; padding-bottom: 3px; }
 .controls .btn.small { border-radius: 99px; }
+.controls .control-main { display: grid; grid-template-columns: max-content max-content max-content minmax(100px, 1fr); align-items: center; justify-content: start; gap: clamp(8px, 1.2vw, 18px); width: 100%; padding-bottom: 4px; }
+.controls .control-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; padding-top: 2px; }
+.controls .control-main .btn, .controls .control-tools .btn { min-height: 38px; padding: 7px 14px; border: 1px solid #ffffff30; border-radius: 10px; background: #ffffff12; color: #fff; font-weight: 600; }
+.controls .control-main #cPlay { background: #dce5f5; border-color: #dce5f5; color: #14171c; }
+.controls .control-main #cSkip { background: #ffffff15; border-color: #ffffff35; }
+.controls .control-tools .danger { background: #722d36; border-color: #b85560; color: #fff; }
+.controls .control-tools .danger:hover { background: #8b3540; border-color: #d16a75; }
+.controls .control-tools .summary-btn { margin-left: auto; box-shadow: none !important; text-shadow: none; filter: none; }
+.controls .volume-control { display: flex; align-items: center; justify-self: end; gap: 9px; width: min(220px, 100%); min-width: 0; margin: 0; padding: 2px 0; border: 0; background: transparent; color: #fff; }
+.controls .volume-control .ic { width: 18px; height: 18px; }
+.controls .volume-control input { flex: 1; min-width: 55px; width: 100%; margin: 0; appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; }
+.controls .volume-control input::-webkit-slider-runnable-track { height: 5px; border-radius: 999px; background: linear-gradient(to right, #fff 0%, #fff var(--volume-level, 100%), #777 var(--volume-level, 100%), #777 100%); }
+.controls .volume-control input::-moz-range-track { height: 5px; border-radius: 999px; background: linear-gradient(to right, #fff 0%, #fff var(--volume-level, 100%), #777 var(--volume-level, 100%), #777 100%); }
+.controls .volume-control input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 0; height: 0; margin: 2px 0 0; border: 0; background: transparent; }
+.controls .volume-control input::-moz-range-thumb { width: 0; height: 0; border: 0; border-radius: 0; background: transparent; }
+.controls .volume-control output { min-width: 2.8em; text-align: right; color: #ffffffc9; font-size: 12px; font-variant-numeric: tabular-nums; }
 .controls .bar { height: 8px; border-radius: 8px; background: rgba(255,255,255,.12); margin-top: 4px; }
-.controls .bar > i { background: linear-gradient(90deg, #8f9bb8, #f1f1f1); border-radius: 8px; box-shadow: 0 0 12px rgba(255,255,255,.35); }
-.times { font-variant-numeric: tabular-nums; font-size: 13px; }
+.controls .bar { height: 8px; margin-top: 1px; background: transparent; }
+.controls .seekbar { position: relative; height: 14px; overflow: visible; background: linear-gradient(to bottom, transparent 4px, #777 4px, #777 9px, transparent 9px); border-radius: 999px; cursor: pointer; touch-action: pan-y; }
+.controls .seekbar > i { position: absolute; left: 0; top: 4px; height: 5px; width: 0; background: #fff; border-radius: 999px; pointer-events: none; }
+.seekbar input { position: absolute; inset: 0; width: 100%; height: 14px; margin: 0; appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; }
+.seekbar input::-webkit-slider-runnable-track { height: 14px; background: transparent; }
+.seekbar input::-moz-range-track { height: 14px; background: transparent; }
+.seekbar input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 0; height: 0; margin: 7px 0 0; border: 0; background: transparent; }
+.seekbar input::-moz-range-thumb { width: 0; height: 0; border: 0; border-radius: 0; background: transparent; }
+.times { font-variant-numeric: tabular-nums; font-size: 11px; }
+@container hostcontrols (max-width: 640px) { .controls .control-main { grid-template-columns: max-content max-content max-content; justify-content: start; gap: 8px; } .controls .volume-control { grid-column: 1 / -1; justify-self: end; width: min(240px, 100%); } }
+@container hostcontrols (max-width: 400px) { .controls .control-main { grid-template-columns: repeat(2, max-content); } .controls .volume-control { grid-column: 1 / -1; justify-self: stretch; } .controls .control-main .btn, .controls .control-tools .btn { min-height: 36px; padding-inline: 11px; } }
 .panel { border-radius: 20px; }
 .join-card { background: linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.03)); }
 .join-card .key { font-size: clamp(22px, 3.4vmin, 38px); color: #fff; }
@@ -739,3 +771,29 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 .queue-panel .song:first-child { background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.18); }
 .queue-panel .song .num { font-family: "Prompt", sans-serif; font-weight: 700; font-size: 16px; color: #fff; align-self: center; }
 .queue-panel #queue { scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; }
+
+/* Let the host controls fill the space at the bottom of the screen. */
+.stage-wrap { padding-bottom: max(var(--host-gap), env(safe-area-inset-bottom)); }
+.stage-col { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+.stage-col > .controls { min-height: 0; max-height: none; overflow-y: auto; justify-content: flex-start; }
+.controls { display: flex; flex-flow: column nowrap; align-items: stretch; gap: 9px; }
+.controls .nowtitle { flex: 0 0 auto; }
+.controls .control-main, .controls .control-tools { flex: 0 0 auto; }
+.controls .seek-controls { display: grid; gap: 1px; width: 100%; margin-top: auto; flex: 0 0 auto; }
+
+.fak-summary-backdrop { position: fixed; inset: 0; z-index: 2147483010; display: grid; place-items: center; padding: clamp(12px, 3vw, 32px); background: #050608c9; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.fak-summary { position: relative; inset: auto; width: min(900px, 100%); max-width: 900px; max-height: min(86dvh, 760px); margin: 0; padding: clamp(18px, 3vw, 30px); gap: 20px; border-radius: 24px; overflow-y: auto; background: linear-gradient(145deg, #25272d, #151619 70%); border-color: #ffffff26; }
+.fak-summary-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.fak-summary-head h2 { font-size: clamp(21px, 3vw, 30px); line-height: 1.2; }
+.fak-summary-subtitle { margin-top: 5px !important; color: #ffffff9c; font-size: 13px; }
+.fak-summary .fak-summary-close { min-height: 38px; padding: 7px 15px; border-radius: 12px; background: #ffffff12; border-color: #ffffff2b; box-shadow: none; }
+.fak-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fak-summary-card { min-width: 0; padding: 16px; border: 1px solid #ffffff1e; border-radius: 17px; background: linear-gradient(145deg, #ffffff0c, #ffffff05); }
+.fak-summary-card h3 { min-height: 2.5em; margin: 0 0 12px; color: #f1f3f8; font-size: 15px; font-weight: 650; line-height: 1.35; }
+.fak-summary-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fak-summary-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-width: 0; padding: 9px 0; border-top: 1px solid #ffffff12; }
+.fak-summary-rank { color: #ffffff70; font-size: 11px; font-variant-numeric: tabular-nums; }
+.fak-summary-name { min-width: 0; color: #fff; font-size: 14px; overflow-wrap: anywhere; }
+.fak-summary-count { min-width: 34px; padding: 4px 9px; border: 1px solid #ffffff20; border-radius: 999px; background: #ffffff0d; color: #fff; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+.fak-summary-empty { padding: 10px 0 4px; color: #ffffff75; font-size: 13px; }
+@media (max-width: 620px) { .fak-summary-grid { grid-template-columns: 1fr; } .fak-summary-card { padding: 14px; } .fak-summary-card h3 { min-height: 0; margin-bottom: 8px; } }

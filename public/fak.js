@@ -47,14 +47,43 @@
   };
   const summary = async () => {
     const d = await post("/fs/fak/summary", args());
-    const box = el("div", "fak-panel fak-summary", "", document.body);
-    el("h2", "", "สรุปท้ายงาน", box);
+    const layer = document.fullscreenElement || document.body;
+    const backdrop = el("div", "fak-summary-backdrop", "", layer);
+    const box = el("section", "fak-panel fak-summary", "", backdrop);
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-labelledby", "fakSummaryTitle");
+    const head = el("header", "fak-summary-head", "", box);
+    const titles = el("div", "", "", head);
+    el("h2", "", "สรุปท้ายงาน", titles).id = "fakSummaryTitle";
+    el("p", "fak-summary-subtitle", "ภาพรวมคำขอเพลง ปฏิกิริยา และโหวต", titles);
+    const close = btn("ปิด", () => backdrop.remove(), head, "fak-summary-close");
+    close.setAttribute("aria-label", "ปิดสรุปงาน");
+    const grid = el("div", "fak-summary-grid", "", box);
     for (const [title, rows] of Object.entries(d)) {
-      el("h3", "", title, box);
-      rows.forEach(([k, v], i) => el("p", "", `${i + 1}. ${k} (${v})`, box));
-      if (!rows.length) el("p", "", "ยังไม่มีข้อมูล", box);
+      const card = el("article", "fak-summary-card", "", grid);
+      el("h3", "", title, card);
+      if (rows.length) {
+        const list = el("ol", "fak-summary-list", "", card);
+        rows.forEach(([name, count], i) => {
+          const row = el("li", "", "", list);
+          el("span", "fak-summary-rank", String(i + 1).padStart(2, "0"), row);
+          el("span", "fak-summary-name", name, row);
+          el("span", "fak-summary-count", String(count), row);
+        });
+      } else {
+        el("p", "fak-summary-empty", "ยังไม่มีข้อมูล", card);
+      }
     }
-    btn("ปิด", () => box.remove(), box);
+    const onKey = (e) => {
+      if (e.key === "Escape") { backdrop.remove(); document.removeEventListener("keydown", onKey); }
+    };
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) { backdrop.remove(); document.removeEventListener("keydown", onKey); }
+    });
+    close.addEventListener("click", () => document.removeEventListener("keydown", onKey));
+    document.addEventListener("keydown", onKey);
+    close.focus();
   };
 
   // dropdown แบบกำหนดเอง มี .value และ .set(options)
@@ -101,6 +130,9 @@
     chip = el("span", "fak-chip", "", controls);
     controls.insertBefore(sum, controls.querySelector(".bar"));
     controls.insertBefore(chip, controls.querySelector(".bar"));
+    sum.classList.add("summary-btn");
+    const toolRow = controls.querySelector(".control-tools");
+    if (toolRow) toolRow.append(chip, sum);
   } else {
     document.body.classList.add("fak-guest");
     const mkSheet = () => { const x = el("div", "fak-panel fak-sheet", "", document.body); x.hidden = true; return x; };
@@ -219,7 +251,7 @@
     sig = next;
     list.textContent = "";
     target.set([["", "ส่งขึ้นจอตอนนี้เลย"], ...d.queue.filter((s) => s.mine).map((s) => [s.id, "ตอนเพลง " + s.title])]);
-    d.queue.forEach((s) => label(btn("", () => call("vote", { id: s.id }), list, s.voted ? "on" : ""), "up", `${s.votes}  ${s.title} (${s.by})`));
+    d.queue.forEach((s) => label(btn("", () => call("vote", { id: s.id }), list, [s.voted ? "on" : "", s.promoted ? "promoted" : ""].filter(Boolean).join(" ")), "up", `${s.promoted ? "▲ " : ""}${s.votes}/${s.need} โหวต · ${s.title} (${s.by})`));
     if (!d.queue.length) el("p", "", "ยังไม่มีเพลงในคิว เพิ่มเพลงแรกได้เลย", list);
   }
 
@@ -227,7 +259,14 @@
     const stage = document.fullscreenElement || document.body;
     if (stage.querySelectorAll(".fak-fx").length > 40) return;
     const n = el("div", "fak-fx " + (e.type === "msg" ? "fak-msg" : "fak-float"), "", stage);
-    if (e.type === "msg") { el("b", "", e.name, n); el("span", "", e.text, n); }
+    if (e.type === "msg") {
+      el("b", "fak-msg-name", e.name, n);
+      el("span", "fak-msg-text", e.text, n);
+      el("i", "fak-msg-time", "", n);
+      const oldMsgs = [...stage.querySelectorAll(".fak-msg")].filter((x) => x !== n);
+      const offset = oldMsgs.reduce((sum, x) => sum + x.getBoundingClientRect().height + 12, 0);
+      n.style.bottom = `calc(14vh + ${offset}px)`;
+    }
     else { label(n, (REACT[e.emoji] || REACT["\u2764\uFE0F"])[0]); n.style.left = 5 + Math.random() * 85 + "vw"; }
     n.onanimationend = () => n.remove();
   };

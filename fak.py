@@ -51,7 +51,11 @@ def handle(h, path, q, get_room, bump, search, advance, online):
         nid = now["id"] if now else None
         if d["skip"][0] != nid:
             d["skip"] = [nid, []]  # ใช้ list เพราะ set บันทึกลง JSON ไม่ได้
-        need = online(room) // 2 + 1  # ต้องเกินครึ่งห้อง
+        percent = max(1, min(100, int(room.get("vote_percent", 50))))
+        online_count = max(0, int(online(room)))
+        voters = max(1, online_count)
+        need = max(1, (voters * percent + 99) // 100)
+        skip_need = max(1, online_count // 2 + 1)
 
         if act == "msg":
             text = str(q.get("text", "")).strip()[:120]
@@ -71,15 +75,24 @@ def handle(h, path, q, get_room, bump, search, advance, online):
                 if now.get("by"):
                     d["love"][now["by"]] = d["love"].get(now["by"], 0) + 1
         elif act == "vote" and cid:
+            selected = None
             for i in room["queue"]:
                 if i["id"] == q.get("id"):
                     i["votes"] = list(set(i.get("votes", [])) ^ {cid})
                     d["vote"][i["title"]] = len(i["votes"])
-            room["queue"].sort(key=lambda i: -len(i.get("votes", [])))
+                    selected = i
+                    break
+            if selected:
+                # A song moves ahead only after the configured share of guests votes for it.
+                room["queue"].sort(key=lambda i: (
+                    0 if len(i.get("votes", [])) >= need else 1,
+                    -len(i.get("votes", [])) if len(i.get("votes", [])) >= need else 0,
+                    float(i.get("at", 0)),
+                ))
             bump(room)
         elif act == "skip" and cid and now and q.get("id") == nid:
             d["skip"][1] = list(set(d["skip"][1]) ^ {cid})
-            if len(d["skip"][1]) >= need:
+            if len(d["skip"][1]) >= skip_need:
                 push(type="msg", name="โหวตผ่าน", text="ข้ามเพลงแล้ว")
                 advance(room)
                 bump(room)
@@ -102,6 +115,9 @@ def handle(h, path, q, get_room, bump, search, advance, online):
             "n": d["n"],
             "fx": [e for e in d["fx"] if since >= 0 and e["n"] > since],
             "now": now and {"id": now["id"], "title": now["title"]},
-            "skip": {"count": len(d["skip"][1]), "need": need, "mine": cid in d["skip"][1]},
+            "skip": {"count": len(d["skip"][1]), "need": skip_need, "mine": cid in d["skip"][1]},
+            "votePercent": percent,
             "queue": [{"id": i["id"], "title": i["title"], "by": who(i.get("by", "")), "mine": i.get("by") == cid,
-                       "votes": len(i.get("votes", [])), "voted": cid in i.get("votes", [])} for i in room["queue"][:30]]})
+                       "votes": len(i.get("votes", [])), "need": need,
+                       "promoted": len(i.get("votes", [])) >= need,
+                       "voted": cid in i.get("votes", [])} for i in room["queue"][:30]]})

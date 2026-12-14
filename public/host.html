@@ -36,6 +36,8 @@
     <p>อุปกรณ์นี้จะเป็น "จอใหญ่" ทุกคนจะเพิ่มเพลงมาขึ้นที่นี่</p>
     <input id="pwKey" placeholder="ชื่อห้อง" autocapitalize="off" autocorrect="off">
     <input id="pw" type="password" placeholder="รหัสห้อง (ถ้าเป็นห้องใหม่ ตั้งเองได้เลย)">
+    <label class="vote-setting" for="votePercent">เสียงโหวตดันคิวขั้นต่ำ (% ของคนในห้อง)</label>
+    <div class="vote-setting-row"><input id="votePercent" type="number" min="1" max="100" step="1" value="50" inputmode="numeric"><span>%</span></div>
     <button class="btn" id="startBtn"><svg class="ic"><use href="#i-door"></use></svg><span id="startLabel">เปิดห้อง</span></button>
     <button class="btn danger hidden" id="takeBtn">ยึดจอใหญ่ของห้องนี้แทน</button>
     <div class="err" id="gateErr"></div>
@@ -61,17 +63,22 @@
 
     <div class="controls">
       <div class="nowtitle" id="nowTitle">ยังไม่มีเพลง</div>
-      <button class="btn small ghost" id="cPlay"><svg class="ic solid"><use href="#i-pause"></use></svg><span id="cPlayLabel">หยุด</span></button>
-      <button class="btn small ghost" id="cSkip"><svg class="ic solid"><use href="#i-skip"></use></svg>ข้าม</button>
-      <button class="btn small ghost" id="cRestart"><svg class="ic"><use href="#i-restart"></use></svg>เริ่มใหม่</button>
-      <button class="btn small ghost" id="cVolDown"><svg class="ic"><use href="#i-vol-down"></use></svg>ลดเสียง</button>
-      <button class="btn small ghost" id="cVolUp"><svg class="ic"><use href="#i-vol-up"></use></svg>เพิ่มเสียง</button>
-      <button class="btn small ghost" id="cFull"><svg class="ic"><use href="#i-expand"></use></svg><span id="cFullLabel">เต็มจอ</span></button>
-      <button class="btn small ghost" id="cAccept"><svg class="ic"><use href="#i-lock"></use></svg><span id="cAcceptLabel">หยุดรับเพลง</span></button>
-      <button class="btn small danger" id="cClear"><svg class="ic"><use href="#i-trash"></use></svg>ล้างคิว</button>
-      <button class="btn small danger" id="cClose"><svg class="ic"><use href="#i-power"></use></svg>ปิดห้อง</button>
-      <div class="bar"><i id="prog"></i></div>
-      <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+      <div class="control-main" role="group" aria-label="Playback controls">
+        <button class="btn small ghost" id="cPlay"><svg class="ic solid"><use href="#i-pause"></use></svg><span id="cPlayLabel">หยุด</span></button>
+        <button class="btn small ghost" id="cSkip"><svg class="ic solid"><use href="#i-skip"></use></svg>ข้ามเพลง</button>
+        <button class="btn small ghost" id="cRestart"><svg class="ic"><use href="#i-restart"></use></svg>เริ่มใหม่</button>
+        <label class="volume-control" for="volumeRange"><svg class="ic"><use href="#i-vol"></use></svg><input id="volumeRange" type="range" min="0" max="100" step="1" value="100" aria-label="ระดับเสียง"><output id="volumeLabel" for="volumeRange">100%</output></label>
+      </div>
+      <div class="control-tools" role="group" aria-label="Room controls">
+        <button class="btn small ghost" id="cFull"><svg class="ic"><use href="#i-expand"></use></svg><span id="cFullLabel">เต็มจอ</span></button>
+        <button class="btn small ghost" id="cAccept"><svg class="ic"><use href="#i-lock"></use></svg><span id="cAcceptLabel">หยุดรับเพลง</span></button>
+        <button class="btn small danger" id="cClear"><svg class="ic"><use href="#i-trash"></use></svg>ล้างคิว</button>
+        <button class="btn small danger" id="cClose"><svg class="ic"><use href="#i-power"></use></svg>ปิดห้อง</button>
+      </div>
+      <div class="seek-controls">
+        <div class="bar seekbar"><i id="prog"></i><input id="seekRange" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek song position"></div>
+        <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+      </div>
     </div>
   </div>
 

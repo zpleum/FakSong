@@ -143,6 +143,7 @@ def new_room(key: str, password: str) -> dict:
         "playback_revision": 0,
         "last_skip": None,
         "accepting": True,
+        "vote_percent": 50,
         "fullscreen": False,
         "cond": threading.Condition(),
         "created_at": time.time(),
@@ -243,6 +244,7 @@ def public_state(room: dict, viewer: str = "") -> dict:
         "hostActive": host_active(room),
         "now": decorated(room["now"], viewer) if room["now"] else None,
         "queue": queue,
+        "votePercent": int(room.get("vote_percent", 50)),
         "mine": sum(1 for i in room["queue"] if i.get("by") == viewer),
         "playback": {
             "playing": effective_playing(room),
@@ -907,6 +909,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(403, {"error": "รหัสห้องไม่ถูกต้อง"})
                 elif host_active(room) and not body.get("force"):
                     return self._json(409, {"error": "ห้องนี้มีจอใหญ่อยู่แล้ว"})
+                try:
+                    vote_percent = int(body.get("votePercent", room.get("vote_percent", 50)))
+                except (TypeError, ValueError):
+                    return self._json(400, {"error": "เปอร์เซ็นต์โหวตต้องเป็นตัวเลข 1-100"})
+                if not 1 <= vote_percent <= 100:
+                    return self._json(400, {"error": "เปอร์เซ็นต์โหวตต้องอยู่ระหว่าง 1-100"})
+                room["vote_percent"] = vote_percent
                 room["admins"] = {}   # โทเคนผู้ดูแลชุดเก่าหมดอายุแบบเงียบ ไม่ต้องแจ้งใคร
                 host_raw = secrets.token_urlsafe(16)
                 room["host_token_hash"] = _hash_token(host_raw)
@@ -918,6 +927,7 @@ class Handler(BaseHTTPRequestHandler):
                         "room": room["key"],
                         "token": host_raw,
                         "created": created,
+                        "votePercent": room["vote_percent"],
                         "cmdSeq": room["cmd_seq"],
                         "joinUrl": f"{PUBLIC_URL}{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}",
                     },

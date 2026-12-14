@@ -14,7 +14,12 @@
   let token = store.get("fs.hostToken." + ROOM) || "";
   let S = null, es = null, closed = false, started = false;
   let hostSessionEstablished = false; // เคยยืนยันตัวเป็น host สำเร็จในรอบนี้ — ใช้จำแนก "โดนแย่ง" จาก "token โทรม"
-  let volume = parseInt(store.get("fs.vol") || "100", 10) || 100;
+  let volume = parseInt(store.get("fs.vol") || "100", 10);
+  if (!Number.isFinite(volume)) volume = 100;
+  volume = Math.max(0, Math.min(100, volume));
+  $("#volumeRange").value = String(volume);
+  $("#volumeRange").style.setProperty("--volume-level", volume + "%");
+  $("#volumeLabel").textContent = volume + "%";
   let lastNowId = null, lastCmdSeq = null;
 
   const joinUrl = () => location.origin + "/r/" + encodeURIComponent(ROOM);
@@ -88,6 +93,25 @@
   $("#pwKey").value = ROOM;
   $("#gateUrl").textContent = joinUrl();
 
+  async function loadVoteSetting(key) {
+    const input = $("#votePercent");
+    if (input.dataset.edited === "true" || !key) return;
+    try {
+      const r = await fetch("/fs/room?" + new URLSearchParams({ room: key }));
+      if (!r.ok) return;
+      const roomState = await r.json();
+      if ($("#pwKey").value.trim() === key && input.dataset.edited !== "true") {
+        input.value = String(roomState.votePercent || 50);
+      }
+    } catch (_) {}
+  }
+  $("#pwKey").addEventListener("change", () => {
+    $("#votePercent").dataset.edited = "false";
+    loadVoteSetting(cleanName($("#pwKey").value));
+  });
+  $("#votePercent").addEventListener("input", (e) => { e.currentTarget.dataset.edited = "true"; });
+  loadVoteSetting(ROOM);
+
   function openGate(msg) {
     $("#startOv").classList.remove("hidden");
     if (msg) gateError(msg);
@@ -96,13 +120,19 @@
   async function claim(force) {
     gateError("");
     const key = cleanName($("#pwKey").value);
+    await loadVoteSetting(key);
     const password = $("#pw").value;
+    const votePercent = Number($("#votePercent").value);
     if (!key) return gateError("ใส่ชื่อห้องก่อน");
     if (!password) return gateError("ใส่รหัสห้องก่อน (ถ้าเป็นห้องใหม่ ตั้งเองได้เลย)");
+    if (!Number.isInteger(votePercent) || votePercent < 1 || votePercent > 100) {
+      $("#votePercent").focus();
+      return gateError("ตั้งเปอร์เซ็นต์โหวตเป็นจำนวนเต็ม 1-100");
+    }
     try {
       const r = await fetch("/fs/host/claim", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ room: key, password, force }),
+        body: JSON.stringify({ room: key, password, force, votePercent }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -113,6 +143,8 @@
         return gateError(j.error || "ยึดห้องไม่สำเร็จ");
       }
       token = j.token;
+      if (j.votePercent) $("#votePercent").value = String(j.votePercent);
+      $("#votePercent").dataset.edited = "false";
       store.set("fs.hostToken." + j.room, token);
       if (j.room !== ROOM) return (location.href = "/host/" + encodeURIComponent(j.room));
       lastCmdSeq = j.cmdSeq ?? null;
@@ -393,6 +425,8 @@
   function tick() {
     if (!S || !S.now) {
       $("#prog").style.width = "0";
+      $("#seekRange").value = "0";
+      $("#seekRange").disabled = true;
       $("#pos").textContent = "0:00";
       $("#dur").textContent = "0:00";
       return;
@@ -415,6 +449,9 @@
     dur = dur || pb.dur || S.now.duration || 0;
     if (dur) pos = Math.min(pos, dur);
     $("#prog").style.width = dur ? Math.min(100, (pos / dur) * 100) + "%" : "0";
+    const seek = $("#seekRange");
+    seek.disabled = !dur || !currentPlayerReady();
+    if (!seeking) seek.value = dur ? String(Math.round(Math.min(1, pos / dur) * 1000)) : "0";
     $("#pos").textContent = fmt(pos);
     $("#dur").textContent = fmt(dur);
   }
@@ -423,7 +460,7 @@
   // ---------------------------------------------------------------- //
   // เครื่องเล่น YouTube (ฝั่งซ้าย)
   // ---------------------------------------------------------------- //
-  let player = null, playerReady = false, ytReady = false, currentItemId = null;
+  let player = null, playerReady = false, ytReady = false, currentItemId = null, seeking = false;
   let apiRequested = false, apiRequestedAt = 0, fbTimer = null, plainStart = 0;
   let skipToastAt = 0, lastSkipSeen = 0, stuckSince = 0, errRetries = 0, endedNudgeAt = 0;
   let playbackIntent = null, hasPlayed = false, awaitingPause = false;
@@ -471,6 +508,31 @@
   function currentPlayerReady() {
     return playerReady && player && currentItemId === S?.now?.id;
   }
+
+  $("#seekRange").addEventListener("pointerdown", () => { seeking = true; });
+  $("#seekRange").addEventListener("input", (e) => {
+    let dur = 0;
+    try { dur = Number(player?.getDuration?.() || 0); } catch (_) {}
+    dur = dur || Number(S?.playback?.dur || S?.now?.duration || 0);
+    if (!dur) return;
+    const pos = dur * Number(e.currentTarget.value) / 1000;
+    $("#prog").style.width = (pos / dur * 100) + "%";
+    $("#pos").textContent = fmt(pos);
+  });
+  $("#seekRange").addEventListener("change", (e) => {
+    seeking = false;
+    if (!currentPlayerReady()) return;
+    const dur = Number(player.getDuration() || S?.playback?.dur || S?.now?.duration || 0);
+    if (!dur) return;
+    const pos = Math.max(0, Math.min(dur, dur * Number(e.currentTarget.value) / 1000));
+    try {
+      player.seekTo(pos, true);
+      requestPlayback(wantsPlayback(), pos);
+      lastPosSent = pos;
+      lastPosSentAt = Date.now();
+    } catch (_) {}
+  });
+  $("#seekRange").addEventListener("pointerup", () => { seeking = false; });
 
   function resetPlaybackTracking() {
     hasPlayed = false;
@@ -863,11 +925,14 @@
     } catch (_) {}
   }, 1500);
 
-  function setVolume(v) {
+  function setVolume(v, quiet = false) {
     volume = Math.max(0, Math.min(100, v));
     store.set("fs.vol", String(volume));
     try { if (playerReady) player.setVolume(volume); } catch (_) {}
-    toast(window.t("ความดัง") + " " + volume + "%");
+    $("#volumeRange").value = String(volume);
+    $("#volumeRange").style.setProperty("--volume-level", volume + "%");
+    $("#volumeLabel").textContent = volume + "%";
+    if (!quiet) toast(window.t("ความดัง") + " " + volume + "%");
   }
 
   function togglePlay() {
@@ -931,8 +996,8 @@
     } catch (_) {}
   };
   $("#cRestart").onclick = restart;
-  $("#cVolUp").onclick = () => setVolume(volume + 10);
-  $("#cVolDown").onclick = () => setVolume(volume - 10);
+  $("#volumeRange").addEventListener("input", (e) => setVolume(Number(e.currentTarget.value), true));
+  $("#volumeRange").addEventListener("change", () => toast(window.t("ความดัง") + " " + volume + "%"));
   // ---- เต็มจอ: เข้า/ออกได้จากปุ่มเราเสมอ (ป้ายสลับตามสถานะจริง รวม F11) ----
   let lastFsState = null;
   function fsElement() {

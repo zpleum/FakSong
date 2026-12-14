@@ -1,268 +1,190 @@
-<p align="center">
-  <img src="logo.svg" alt="FakSong" width="480">
-</p>
+# FakSong
 
-> **Language:** [English](#english) · [ภาษาไทย](#ภาษาไทย)
+A shared YouTube queue for rooms, parties, and events. Put the host screen on a TV, let guests join from their phones, and control playback from the room.
 
-> **หมายเหตุ:** โปรเจกต์นี้พัฒนาขึ้นโดยใช้ AI ทั้งหมด  
-> **Note:** This project was developed entirely using AI.
+[ภาษาไทย](#ภาษาไทย) · [English](#english)
 
-A Music Shooter-style collaborative music system: display the **main screen** on a TV or laptop, let everyone **scan the QR code** with their phones, and add YouTube songs to a shared queue in real time.
+## ภาษาไทย
 
----
+FakSong เป็นเว็บเปิดเพลงร่วมกันผ่าน YouTube ผู้ดูแลเปิดจอหลักไว้บนทีวีหรือคอมพิวเตอร์ ส่วนผู้ร่วมงานเข้าห้องผ่าน QR Code เพื่อส่งเพลงเข้าคิวและโหวตดันคิว
 
-<a name="english"></a>
+### ความสามารถ
+
+- จอหลักแสดงวิดีโอ คิวเพลง และ QR Code สำหรับเข้าห้อง
+- ผู้ร่วมงานเพิ่มเพลงด้วยลิงก์ YouTube หรือค้นหาด้วยชื่อเพลง จำกัดเพลงที่รออยู่ได้ไม่เกิน 3 เพลงต่อคน
+- โหวตดันเพลงขึ้นคิวตามเกณฑ์เปอร์เซ็นต์ที่ตั้งไว้ตอนเปิดห้อง ค่าเริ่มต้นคือ 50% ของผู้ฟังที่ออนไลน์
+- โหวตข้ามเพลงที่กำลังเล่น โดยต้องได้เสียงข้างมากของผู้ฟังที่ออนไลน์
+- ผู้ดูแลควบคุมเล่น/หยุด ข้าม เริ่มเพลงใหม่ ปรับเสียง ลากตำแหน่งเพลง จัดคิว และปิดห้องได้
+- ข้อความจากผู้ฟังแสดงบนจอหลักชั่วคราว
+- สถานะเพลงและคิวอัปเดตสดด้วย Server-Sent Events
+
+### เริ่มใช้งานในเครื่อง
+
+ต้องใช้ Python 3.10 ขึ้นไป และติดตั้งแพ็กเกจ `qrcode` ซึ่งเป็น dependency ภายนอกเพียงตัวเดียว
+
+```bash
+git clone https://github.com/zpleum/FakSong.git
+cd FakSong
+python -m venv .venv
+```
+
+เปิด virtual environment แล้วติดตั้งแพ็กเกจ:
+
+```powershell
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python server.py
+```
+
+บน macOS หรือ Linux ใช้คำสั่งนี้แทนการเปิด virtual environment:
+
+```bash
+source .venv/bin/activate
+pip install -r requirements.txt
+python server.py
+```
+
+เปิด `http://localhost:8080` ในเบราว์เซอร์ จากนั้นเปิด `/host/<ชื่อห้อง>` บนจอหลักเพื่อสร้างห้อง
+
+### ตั้งค่าเซิร์ฟเวอร์
+
+| ตัวแปร | ค่าเริ่มต้น | ใช้ทำอะไร |
+| --- | --- | --- |
+| `FAKSONG_HOST` | `0.0.0.0` | ที่อยู่สำหรับ bind เซิร์ฟเวอร์ |
+| `PORT` | ใช้ค่าจากผู้ให้บริการ หรือ `8080` | พอร์ตที่เซิร์ฟเวอร์รับการเชื่อมต่อ |
+| `FAKSONG_PORT` | `8080` | พอร์ตสำรองเมื่อไม่มี `PORT` |
+| `FAKSONG_PUBLIC_URL` | `https://waterserver.freeddns.org` | URL สาธารณะที่ใช้สร้างลิงก์ห้องและ QR บางส่วน |
+| `FAKSONG_BASE` | ว่าง | path prefix หากติดตั้งใต้ path เช่น `/music` |
+
+เมื่อรันบน Render ให้สร้าง **Web Service** จาก repository นี้ แล้วตั้งค่า:
+
+- Build Command: `pip install -r requirements.txt`
+- Start Command: `python server.py`
+- Root Directory: เว้นว่างเมื่อ `server.py` อยู่ที่ root ของ repository
+- ตั้ง `FAKSONG_PUBLIC_URL` เป็น URL ของบริการ Render เช่น `https://ชื่อบริการ.onrender.com`
+
+Render ส่งพอร์ตผ่านตัวแปร `PORT` ซึ่ง FakSong อ่านให้อัตโนมัติ
+
+### ข้อมูลห้องและข้อจำกัดของโฮสต์ฟรี
+
+สถานะห้องถูกบันทึกลงไฟล์ `rooms.json` ในโฟลเดอร์แอป โดยไฟล์นี้ถูกสร้างให้อัตโนมัติ เซิร์ฟเวอร์จะเขียนไฟล์ชั่วคราวแล้วแทนที่ไฟล์เดิมเพื่อลดโอกาสที่ข้อมูลเสียหาย
+
+ระบบไม่ได้ใช้ฐานข้อมูลภายนอก ดังนั้นบนโฮสต์ที่มี filesystem ชั่วคราว เช่น Render Free ข้อมูลห้องอาจหายเมื่อบริการรีสตาร์ตหรือ deploy ใหม่ และบริการฟรีอาจพักเมื่อไม่มีการใช้งาน หากต้องการเก็บข้อมูลต่อเนื่อง ต้องใช้ persistent disk หรือปรับระบบไปใช้ฐานข้อมูลที่เก็บข้อมูลถาวร
+
+ห้องจะปิดเองเมื่อจอหลักไม่เชื่อมต่อเกิน 5 นาที
+
+### เส้นทางหลัก
+
+| Path | หน้าที่ |
+| --- | --- |
+| `/` | หน้าแรกสำหรับเข้าห้อง |
+| `/host/<ชื่อห้อง>` | จอหลักสำหรับเปิดห้องและเล่นเพลง |
+| `/r/<ชื่อห้อง>` | หน้าผู้ฟังสำหรับเพิ่มเพลงและโหวต |
+
+API ของแอปใช้ path prefix `/fs` เช่น `/fs/add`, `/fs/room`, `/fs/events`, `/fs/host/claim` และ `/fs/fak/fx`
+
+### โครงสร้างไฟล์
+
+```text
+server.py          HTTP server, API, ห้อง, คิว, SSE และการเล่นเพลง
+fak.py             ข้อความ, ปฏิกิริยา, สรุป และโหวต
+public/            หน้าเว็บ, JavaScript, CSS และรูปคู่มือ
+requirements.txt   Python dependencies
+rooms.json         สถานะห้องขณะรัน (สร้างอัตโนมัติ)
+```
+
+### ความปลอดภัย
+
+- รหัสผ่านห้องเก็บเป็น salted scrypt hash
+- โทเคน session เก็บเป็น SHA-256 hash ฝั่งเซิร์ฟเวอร์ และส่งให้เบราว์เซอร์ผ่านคุกกี้ HttpOnly, Secure และ SameSite
+- มีการหน่วงการลองรหัสผ่านซ้ำ
+- ใช้ HTTPS ในการเผยแพร่สู่สาธารณะ เพื่อให้กล้องสแกน QR และการเล่นวิดีโอทำงานได้เหมาะสม
+
+### สัญญาอนุญาต
+
+เผยแพร่ภายใต้ [GNU GPL v3.0 หรือใหม่กว่า](./LICENSE)
+
 ## English
+
+FakSong is a shared YouTube queue for parties and events. A host displays the room on a TV or computer; guests join by QR code, submit songs, and vote to move tracks up the queue.
 
 ### Features
 
-| Feature | Detail |
-| --- | --- |
-| **Big screen (host)** | Shows the currently playing video + a live queue on the side, with a giant QR code to scan |
-| **Guest page** | Paste a YouTube link or search by name → instantly queued (up to 3 waiting per person) |
-| **Admin remote control** | Pause/play, skip, restart, volume, reorder, clear, close the room — from any device |
-| **Live sync** | Server-Sent Events push queue/playback state to every screen in real time |
-| **Auto-advance** | Plays the queue in order; skips unplayable videos automatically |
-| **Security** | Room passwords hashed with salt + scrypt (never stored in plain text); session tokens stored only as SHA-256 hashes; brute-force rate limiting; secure HttpOnly auth cookies |
-| **Multilingual UI** | Thai / English, switchable in-app (auto-translated) |
+- Host screen with the current video, live queue, and room QR code
+- Guests can submit YouTube links or search by song name; each guest can have up to three waiting songs
+- Queue promotion requires the room's configured vote percentage, set when opening the room; the default is 50% of online guests
+- Skipping the current song requires a majority vote from online guests
+- Host controls for play/pause, skip, restart, volume, seeking, queue ordering, and room closure
+- Temporary on-screen messages from guests
+- Live room and playback updates over Server-Sent Events
 
-### URLs
+### Run locally
 
-| URL | What it is |
-| --- | --- |
-| `/` | Landing page — enter a room key (or scan the QR on the big screen) |
-| `/r/<key>` | **Guest page** — shoot songs into the queue |
-| `/host/<key>` | **Big screen** — claim the room with its password, play videos, show the QR |
-
-### Requirements
-
-- Python **3.8+**
-- [`qrcode`](https://pypi.org/project/qrcode/) (the only non-stdlib dependency)
-- A reverse proxy with **HTTPS** in front (e.g. [Caddy](https://caddyserver.com/) or Nginx)
-  is strongly recommended — camera QR-scanning and video autoplay work much more
-  reliably over HTTPS.
-
-### Installation & Run
+Requires Python 3.10 or newer. The only external Python dependency is `qrcode`.
 
 ```bash
-git clone https://github.com/your-username/FakSong.git
+git clone https://github.com/zpleum/FakSong.git
 cd FakSong
-python3 -m venv .venv && source .venv/bin/activate   # optional but recommended
+python -m venv .venv
+```
+
+Activate the virtual environment, install dependencies, and run the server:
+
+```powershell
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
-# Development / quick start (binds to 127.0.0.1:8080 by default)
-python3 server.py
+python server.py
 ```
 
-The server reads two optional environment variables:
+On macOS or Linux, activate it with `source .venv/bin/activate`. Open `http://localhost:8080`, then visit `/host/<room-name>` on the host screen.
 
-| Variable | Default | Meaning |
+### Deploy on Render
+
+Create a **Web Service** from the repository and use:
+
+- Build Command: `pip install -r requirements.txt`
+- Start Command: `python server.py`
+- Root Directory: leave blank when `server.py` is at the repository root
+- Set `FAKSONG_PUBLIC_URL` to the service's public URL, for example `https://service-name.onrender.com`
+
+Render provides the `PORT` environment variable; FakSong binds to it automatically.
+
+Render Free uses an ephemeral filesystem for web services. Since room state is stored in `rooms.json`, it can be lost on restart or redeploy. The free service can also spin down when idle. Use persistent storage or move room state to a durable database if that behavior is not acceptable.
+
+### Configuration
+
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `FAKSONG_HOST` | `0.0.0.0` | Bind address (`0.0.0.0` is required by hosted services such as Render) |
-| `PORT` / `FAKSONG_PORT` | `8080` | Bind port (`PORT` takes precedence when provided by the host) |
+| `FAKSONG_HOST` | `0.0.0.0` | Address to bind |
+| `PORT` | Provider-defined, otherwise `8080` | Listening port; takes precedence over `FAKSONG_PORT` |
+| `FAKSONG_PORT` | `8080` | Fallback listening port |
+| `FAKSONG_PUBLIC_URL` | `https://waterserver.freeddns.org` | Public URL used to build room links and some QR responses |
+| `FAKSONG_BASE` | Empty | Optional path prefix, such as `/music` |
 
-Room state is persisted to `rooms.json` in the same folder (created automatically,
-written with `0600` permissions). Delete this file to reset all rooms.
+### Main routes
 
-Example **Caddy** snippet to host it publicly:
+| Path | Purpose |
+| --- | --- |
+| `/` | Landing page |
+| `/host/<room-name>` | Host screen and room setup |
+| `/r/<room-name>` | Guest page |
 
-```caddy
-music.example.com {
-    reverse_proxy 127.0.0.1:8080
-}
+API routes use the `/fs` prefix, including `/fs/add`, `/fs/room`, `/fs/events`, `/fs/host/claim`, and `/fs/fak/fx`.
+
+### Project files
+
+```text
+server.py          HTTP server, API, rooms, queue, SSE, and playback state
+fak.py             Messages, reactions, summaries, and voting
+public/            HTML, JavaScript, stylesheets, and guide images
+requirements.txt   Python dependencies
+rooms.json         Runtime room state, created automatically
 ```
 
-### How to use
+### Security
 
-#### 1. Big screen (Host)
-1. Open `https://your-domain/host/<room-name>` on the TV/laptop that will show the video.
-2. Enter a **room name** (e.g. `ปาร์ตี้`) and a **password** (used to take the screen back or log in as admin) → press **เปิดห้อง / Open room**.
-3. A QR code + join URL appear on screen. Keep this visible — this is how people join.
-
-#### 2. Guest (phone)
-1. Scan the QR code on the big screen (or type the room name on the landing page).
-2. **Paste a YouTube link** → goes straight into the queue. **Type a song name** →
-   shows YouTube search results to tap and add.
-3. Your own songs can be removed or skipped; everyone's songs play in the order they
-   were shot (max 3 waiting per person).
-
-#### 3. Admin (remote control)
-1. On the guest page, tap **ผู้ดูแล / Admin** and enter the **room password**.
-2. Use the control bar to pause/play, skip, adjust volume, reorder or clear the queue,
-   or close the room entirely.
-
-> If the big screen disconnects for more than 5 minutes, the room closes itself.
-
-### API (prefix `/fs`)
-
-- `GET  /fs/qr.svg?data=…` — QR code (SVG)
-- `GET  /fs/search?q=…` — YouTube search results
-- `GET  /fs/room?room=…&clientId=…` — room state (404 = not found, 410 = closed)
-- `GET  /fs/events?role=…&room=…&…` — SSE live state stream
-- `POST /fs/add` `{room, clientId, url | videoId}` — add a song to the queue
-- `POST /fs/remove` / `POST /fs/skip` — remove/skip a song
-- `POST /fs/host/claim` `{room, password, force}` — claim the big screen (creates the room)
-- `POST /fs/host/move|clear|pos|cmd` — queue tools + playback sync/commands
-- `GET  /fs/host/check?room&token` — verify a big-screen session
-- `POST /fs/admin/login` / `POST /fs/admin/close` — admin via room password
-
-### Project layout
-
-```
-FakSong/
-├── server.py           # stdlib HTTP server: rooms, queue, admin, SSE, YouTube search, QR
-├── rooms.json          # runtime state (auto-created, permission 0600)
-├── requirements.txt
-├── README.md
-├── LICENSE             # GNU GPL v3
-└── public/
-    ├── index.html      # landing page
-    ├── landing.js
-    ├── guest.html      # /r/<key>    — guest page (shoot songs)
-    ├── guest.js
-    ├── host.html       # /host/<key> — big screen
-    ├── host.js
-    ├── i18n.js         # Thai/English localization
-    ├── style.css
-    ├── favicon.svg
-    └── guide/          # instruction images
-```
-
-### Security notes
-- Room passwords are stored only as **salted scrypt hashes** — never in plain text.
-- Host/session tokens are stored only as **SHA-256 hashes** — the raw token is returned
-  once at login and kept in a **HttpOnly / Secure / SameSite** cookie.
-- Brute-force protection: 5 failed password attempts within 40 seconds locks the room's
-  password field briefly (counted globally across the room's clients, not per-IP).
-- `rooms.json` is written with `0600` permissions.
+Room passwords are stored as salted scrypt hashes. Session tokens are stored server-side as SHA-256 hashes and delivered in HttpOnly, Secure, SameSite cookies. HTTPS is recommended for public deployments.
 
 ### License
-Released under the [GNU General Public License v3.0](./LICENSE) (SPDX: `GPL-3.0-or-later`)
-— see the full [`LICENSE`](./LICENSE) file in this repository.
 
----
-
-<a name="ภาษาไทย"></a>
-## ภาษาไทย (Thai)
-
-ระบบเปิดเพลงร่วมกันสไตล์ Music Shooter โดยเปิด **หน้าจอหลัก** บนทีวีหรือแล็ปท็อป ให้ทุกคนใช้มือถือ **สแกน QR Code** เพื่อเพิ่มเพลงจาก YouTube เข้าคิวเพลงร่วมกันแบบเรียลไทม์
-
-### คุณสมบัติ
-
-| คุณสมบัติ | รายละเอียด |
-| --- | --- |
-| **จอใหญ่ (host)** | แสดงวิดีโอที่กำลังเล่น + คิวสดด้านข้าง พร้อม QR ใหญ่ให้สแกน |
-| **หน้าผู้ฟัง (guest)** | วางลิงก์ YouTube หรือพิมพ์ชื่อเพลง → เข้าคิวทันที (รอได้สูงสุด 3 เพลง/คน) |
-| **รีโมทผู้ดูแล (admin)** | หยุด/เล่น, ข้าม, เริ่มใหม่, เสียง, จัดลำดับ, ล้างคิว, ปิดห้อง — สั่งได้จากทุกเครื่อง |
-| **ซิงก์สด** | ใช้ Server-Sent Events กระจายสถานะคิว/เพลงไปทุกหน้าจอแบบเรียลไทม์ |
-| **เล่นอัตโนมัติ** | เล่นตามลำดับคิว ข้ามเพลงที่เล่นไม่ได้อัตโนมัติ |
-| **ความปลอดภัย** | รหัสผ่านห้องถูกเข้ารหัสด้วย salt + scrypt (ไม่เคยเก็บรหัสผ่านจริง), โทเคนเก็บเฉพาะ SHA-256 hash, มีระบบกันเดาสุ่มรหัส, ใช้คุกกี้ HttpOnly |
-| **2 ภาษา** | ไทย/อังกฤษ สลับได้ในแอป (แปลอัตโนมัติ) |
-
-### ที่อยู่เว็บ (URL)
-
-| URL | คืออะไร |
-| --- | --- |
-| `/` | หน้าแรก — ใส่ชื่อห้อง (หรือสแกน QR จากจอใหญ่) |
-| `/r/<ชื่อห้อง>` | **หน้าผู้ฟัง** — เพิ่มเพลงเข้าคิว |
-| `/host/<ชื่อห้อง>` | **จอใหญ่** — ยึดห้องด้วยรหัสผ่าน เล่นวิดีโอ แสดง QR |
-
-### ความต้องการ (Requirements)
-
-- Python **3.8+**
-- [`qrcode`](https://pypi.org/project/qrcode/) (แพ็กเกจเดียวนอกเหนือจาก standard library)
-- แนะนำให้มี reverse proxy + **HTTPS** ด้านหน้า (เช่น [Caddy](https://caddyserver.com/) หรือ Nginx)
-  เพราะการสแกน QR ด้วยกล้อง และการเล่นวิดีโออัตโนมัติ ทำงานได้เสถียรกว่าบน HTTPS
-
-### ติดตั้งและเริ่มใช้งาน
-
-```bash
-git clone https://github.com/your-username/FakSong.git
-cd FakSong
-python3 -m venv .venv && source .venv/bin/activate   # ไม่บังคับ แต่แนะนำ
-pip install -r requirements.txt
-
-# รันทดสอบ/dev (ผูกพอร์ต 127.0.0.1:8080 เป็นค่าเริ่มต้น)
-python3 server.py
-```
-
-เซิร์ฟเวอร์รับค่าจาก env ได้ 2 ตัวเลือก:
-
-| ตัวแปร | ค่าเริ่มต้น | ความหมาย |
-| --- | --- | --- |
-| `FAKSONG_HOST` | `0.0.0.0` | แอดเดรสที่ bind (จำเป็นสำหรับบริการโฮสต์ เช่น Render) |
-| `PORT` / `FAKSONG_PORT` | `8080` | พอร์ตที่ bind (`PORT` จากผู้ให้บริการจะถูกใช้ก่อน) |
-
-สถานะห้องจะถูกบันทึกลงไฟล์ `rooms.json` ในโฟลเดอร์เดียวกัน (สร้างให้เองอัตโนมัติ,
-เขียนด้วยสิทธิ์ `0600`) — ถ้าต้องการล้างห้องทั้งหมดให้ลบไฟล์นี้ทิ้ง
-
-ตัวอย่าง **Caddy** สำหรับโฮสต์ขึ้นจริง:
-
-```caddy
-music.example.com {
-    reverse_proxy 127.0.0.1:8080
-}
-```
-
-### วิธีใช้งาน
-
-#### 1. จอใหญ่ (Host)
-1. เปิด `https://โดเมนของคุณ/host/<ชื่อห้อง>` บนทีวี/คอมพิวเตอร์ที่จะใช้เป็นจอบนใหญ่
-2. ใส่ **ชื่อห้อง** (เช่น `ปาร์ตี้`) และ **รหัสผ่าน** (ใช้สำหรับยึดจอคืน หรือเข้าโหมดผู้ดูแล) → กด **เปิดห้อง**
-3. ระบบแสดง **QR code + ลิงก์เข้าห้อง** บนหน้าจอ — เก็บหน้านี้ไว้ให้เห็นตลอด เพื่อให้คนอื่นสแกนเข้ามา
-
-#### 2. ผู้ฟัง (Guest, บนมือถือ)
-1. สแกน QR จากจอใหญ่ (หรือพิมพ์ชื่อห้องที่หน้าแรก)
-2. **วางลิงก์ YouTube** → เพลงเข้าคิวทันที หรือ **พิมพ์ชื่อเพลง** → เลือกจากผลค้นหา YouTube
-3. ลบ/ข้ามได้เฉพาะเพลงของตัวเอง ทุกเพลงจะเล่นตามลำดับที่เพิ่มเข้ามา (รอได้สูงสุด 3 เพลง/คน)
-
-#### 3. ผู้ดูแล (Admin / รีโมท)
-1. ที่หน้าผู้ฟัง กดปุ่ม **ผู้ดูแล** แล้วใส่ **รหัสผ่านห้อง**
-2. ใช้แถบควบคุมเพื่อ หยุด/เล่น, ข้าม, เริ่มใหม่, เพิ่ม/ลดเสียง, จัดลำดับ, ล้างคิว หรือปิดห้องทั้งหมด
-
-> ถ้าจอใหญ่ไม่ได้เชื่อมต่อเกิน 5 นาที ระบบจะปิดห้องให้เองอัตโนมัติ
-
-### API (คำนำหน้า `/fs`)
-
-- `GET  /fs/qr.svg?data=…` — สร้าง QR code (SVG)
-- `GET  /fs/search?q=…` — ผลค้นหาเพลงจาก YouTube
-- `GET  /fs/room?room=…&clientId=…` — สถานะห้อง (404 = ไม่พบ, 410 = ปิดแล้ว)
-- `GET  /fs/events?role=…&room=…&…` — SSE stream สถานะสด
-- `POST /fs/add` `{room, clientId, url | videoId}` — เพิ่มเพลงเข้าคิว
-- `POST /fs/remove` / `POST /fs/skip` — ลบ/ข้ามเพลง
-- `POST /fs/host/claim` `{room, password, force}` — ยึดจอใหญ่ (สร้างห้องใหม่ถ้ายังไม่มี)
-- `POST /fs/host/move|clear|pos|cmd` — จัดการคิว + ซิงก์สถานะ/คำสั่งควบคุม
-- `GET  /fs/host/check?room&token` — ตรวจสอบ session ของจอใหญ่
-- `POST /fs/admin/login` / `POST /fs/admin/close` — เข้า/ปิดห้องด้วยรหัสผ่านผู้ดูแล
-
-### โครงสร้างโปรเจกต์
-
-```
-FakSong/
-├── server.py           # เซิร์ฟเวอร์ Python (stdlib): ห้อง, คิว, ผู้ดูแล, SSE, ค้นหา YouTube, QR
-├── rooms.json          # สถานะตอนรัน (สร้างอัตโนมัติ สิทธิ์ 0600)
-├── requirements.txt
-├── README.md
-├── LICENSE             # GNU GPL v3
-└── public/
-    ├── index.html      # หน้าแรก
-    ├── landing.js
-    ├── guest.html      # /r/<ชื่อห้อง>    — หน้าผู้ฟัง
-    ├── guest.js
-    ├── host.html       # /host/<ชื่อห้อง> — จอใหญ่
-    ├── host.js
-    ├── i18n.js         # ระบบภาษาไทย/อังกฤษ
-    ├── style.css
-    ├── favicon.svg
-    └── guide/          # รูปคู่มือประกอบ
-```
-
-### หมายเหตุด้านความปลอดภัย
-- รหัสผ่านห้องถูกเข้ารหัสด้วย **salted scrypt hash** — ไม่มีการเก็บรหัสผ่านเป็นตัวอักษรจริง
-- โทเคน host/session เก็บเฉพาะ **SHA-256 hash** — ตัวโทเคนจริงถูกส่งมอบครั้งเดียวตอนล็อกอิน แล้วเก็บในคุกกี้ **HttpOnly / Secure / SameSite**
-- กันเดาสุ่มรหัส: กรอกรหัสผิด 5 ครั้งภายใน 40 วินาที จะถูกหน่วงไว้ชั่วคราว (นับรวมทั้งระบบต่อห้อง ไม่แยกราย IP)
-- ไฟล์ `rooms.json` ถูกเขียนด้วยสิทธิ์ `0600`
-
-### สัญญาอนุญาต
-เผยแพร่ภายใต้ [GNU General Public License v3.0](./LICENSE) (SPDX: `GPL-3.0-or-later`)
-— อ่านฉบับเต็มได้จากไฟล์ [`LICENSE`](./LICENSE) ใน repository นี้
+Released under the [GNU General Public License v3.0 or later](./LICENSE).
