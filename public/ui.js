@@ -16,7 +16,9 @@
         const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "ui-dialog-secondary"; cancel.textContent = options.cancelText || "ยกเลิก"; cancel.onclick = () => finish(false); actions.append(cancel);
       }
       const ok = document.createElement("button"); ok.type = "button"; ok.className = "ui-dialog-primary"; ok.textContent = options.okText || "ตกลง"; ok.onclick = () => finish(options.confirm ? true : undefined); actions.append(ok);
-      box.append(close, heading, text, actions); layer.append(box); document.body.append(layer);
+      box.append(close, heading, text, actions);
+      const fullscreenLayer = document.fullscreenElement || document.webkitFullscreenElement || document.body;
+      fullscreenLayer.append(layer);
       layer.addEventListener("click", (e) => { if (e.target === layer) finish(false); });
       document.addEventListener("keydown", onKey); ok.focus();
     });
