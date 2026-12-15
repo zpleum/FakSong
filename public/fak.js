@@ -207,7 +207,7 @@
         await call("msg", { text: msg.value, id });
         toast(id ? "จะเด้งตอนเพลงนั้นเล่น" : "ขึ้นจอแล้ว"); msg.value = ""; setPick(null);
       } finally { sendBtn.disabled = false; }
-    }, msgSheet, "main");
+    }, msgSheet, "main fak-send-message");
 
     // ---------- ดันคิว ----------
     el("h3", "", "ดันคิว (แตะเพลงที่อยากฟังก่อน)", qSheet);
