@@ -12,6 +12,7 @@ Pure Python stdlib + qrcode. Live updates over Server-Sent Events.
 import hashlib
 import json
 import os
+import random
 import re
 import secrets
 import threading
@@ -196,6 +197,7 @@ def bump(room: dict) -> None:
         room["seq"] += 1
         room["cond"].notify_all()
     schedule_save()
+    maybe_autoplay(room)
 
 
 def touch_guest(room: dict, client_id: str) -> None:
@@ -547,12 +549,168 @@ def make_item(info: dict, client_id: str) -> dict:
     }
 
 
+# --------------------------------------------------------------------------- #
+# Autoplay: คิวหมดแล้วหาเพลงต่อเอง
+# --------------------------------------------------------------------------- #
+
+AUTO_HISTORY = 50          # จำเพลงที่เล่นล่าสุด กันวนซ้ำ
+AUTO_MIN_SECS = 60         # ตัด Shorts / คลิปสั้น
+AUTO_MAX_SECS = 600        # ตัดคลิปรวมเพลง / ไลฟ์
+AUTO_RETRY_SECS = 15
+AUTO_BUSY: set = set()     # ไม่เก็บลง rooms.json
+AUTO_FAILED: dict = {}
+AUTO_LOCK = threading.Lock()
+
+
+def _title_key(title: str) -> str:
+    """ย่อชื่อเพลงไว้เทียบ กันได้เพลงเดิมที่อัปโหลดคนละคลิป"""
+    t = re.sub(r"\([^)]*\)|\[[^\]]*\]|【[^】]*】", "", (title or "").lower())
+    t = re.split(r"\bofficial\b|\bmv\b|\|", t)[0]
+    return re.sub(r"[\s\-_/.,'\"!?:]+", "", t)
+
+
+def yt_mix(video_id: str) -> list:
+    """รายการ Mix ที่ YouTube จัดต่อจากคลิปนี้"""
+    url = f"https://www.youtube.com/watch?v={video_id}&list=RD{video_id}"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1"},
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        html = resp.read().decode("utf-8", "replace")
+    marker = "var ytInitialData = "
+    start = html.index("{", html.index(marker))
+    data, _ = json.JSONDecoder().raw_decode(html[start:])
+
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            vr = node.get("playlistPanelVideoRenderer") or node.get("compactVideoRenderer")
+            if isinstance(vr, dict) and VIDEO_ID_RE.match(vr.get("videoId") or ""):
+                vid = vr["videoId"]
+                found.append(
+                    {
+                        "videoId": vid,
+                        "title": _text(vr.get("title")),
+                        "author": _text(vr.get("longBylineText"))
+                        or _text(vr.get("shortBylineText")),
+                        "duration": _dur_secs(_text(vr.get("lengthText"))),
+                        "thumb": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                    }
+                )
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(data)
+    return found
+
+
+def find_next_song(seed: dict, history: list):
+    """ลองตามลำดับ: Mix ของเพลงล่าสุด -> ศิลปินเดียวกัน -> songs.txt"""
+    played_ids = {h["videoId"] for h in history}
+    played_titles = {_title_key(h["title"]) for h in history} - {""}
+
+    def fallback_list():
+        lines = [x for x in fak.SONGS.read_text("utf-8").splitlines() if x.strip()]
+        random.shuffle(lines)
+        return [r for line in lines[:3] for r in yt_search(line, 3)]
+
+    sources = [lambda: yt_mix(seed["videoId"])]
+    if seed.get("author"):
+        sources.append(lambda: yt_search(seed["author"], 12))
+    sources.append(fallback_list)
+
+    for source in sources:
+        try:
+            results = source()
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+            continue
+        good = [
+            r for r in results
+            if r["videoId"] not in played_ids
+            and _title_key(r["title"]) not in played_titles
+            and AUTO_MIN_SECS <= (r.get("duration") or 0) <= AUTO_MAX_SECS
+        ]
+        if good:
+            return random.choice(good[:5])   # สุ่มจากอันดับต้น ๆ ไม่ให้ซ้ำทางเดิมทุกครั้ง
+    return None
+
+
+def take_auto(room: dict):
+    """หยิบเพลงที่เตรียมไว้ (ถ้ายังตรงกับเพลงล่าสุด)"""
+    ready = room.pop("auto_next", None)
+    history = room.get("history") or []
+    if ready and history and ready["seed"] == history[-1]["videoId"]:
+        return ready["item"]
+    return None
+
+
+def maybe_autoplay(room: dict) -> None:
+    """เรียกทุกครั้งที่ห้องเปลี่ยน: จดประวัติ, เตรียมเพลงถัดไปล่วงหน้า, เริ่มเล่นถ้าจอว่าง"""
+    with room["cond"]:
+        if room["closed"]:
+            return
+        history = room.setdefault("history", [])
+        now = room["now"]
+        if now:
+            entry = {"videoId": now["videoId"], "title": now["title"], "author": now.get("author", "")}
+            if history and history[-1]["videoId"] == now["videoId"]:
+                history[-1] = entry          # ชื่อจริงอาจเพิ่งดึงมาได้
+            else:
+                history.append(entry)
+                del history[:-AUTO_HISTORY]
+        if room["queue"] or not history or not host_active(room):
+            return
+        seed = dict(history[-1])
+        ready = room.get("auto_next")
+        if ready and ready["seed"] == seed["videoId"]:
+            if now is None:
+                advance(room)
+                bump(room)
+            return
+        with AUTO_LOCK:
+            key = id(room)
+            if key in AUTO_BUSY or time.time() - AUTO_FAILED.get(key, 0) < AUTO_RETRY_SECS:
+                return
+            AUTO_BUSY.add(key)
+        past = list(history)
+
+    def work():
+        info = None
+        try:
+            info = find_next_song(seed, past)
+        finally:
+            with AUTO_LOCK:
+                AUTO_BUSY.discard(key)
+                if info:
+                    AUTO_FAILED.pop(key, None)
+                else:
+                    AUTO_FAILED[key] = time.time()
+        if not info:
+            return
+        with room["cond"]:
+            if room["closed"]:
+                return
+            # ถ้าเพลงล่าสุดเปลี่ยนไปแล้ว bump จะสั่งหาใหม่ให้เอง
+            room["auto_next"] = {"seed": seed["videoId"], "item": make_item(info, "")}
+            maybe_autoplay(room)
+            schedule_save()
+
+    threading.Thread(target=work, daemon=True).start()
+
+
 def advance(room: dict) -> None:
     room["play_guard_until"] = time.time() + 8
-    if room["queue"]:
-        room["now"] = room["queue"].pop(0)
+    item = room["queue"].pop(0) if room["queue"] else take_auto(room)
+    if item:
+        room["now"] = item
         room["playing"] = True
-        room["dur"] = room["now"].get("duration") or 0
+        room["dur"] = item.get("duration") or 0
     else:
         room["now"] = None
         room["playing"] = False
@@ -590,6 +748,8 @@ def cleanup_worker():
                         save_rooms()
                 elif room.get("host_token_hash") and room["host_seen"] and now - room["host_seen"] > HOST_TIMEOUT:
                     close_room(room, "timeout")
+                else:
+                    maybe_autoplay(room)    # ลองใหม่ถ้าหาเพลงรอบก่อนไม่สำเร็จ
             except Exception:  # noqa: BLE001
                 traceback.print_exc()
 
