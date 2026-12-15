@@ -147,15 +147,13 @@ img { border-radius: 12px; }
   width: 1.4em; height: 1.4em; flex: none;
   fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
 }
-/* success: พื้น/ขอบเขียวทึบ + ติ๊กถูก */
-.toast.ok { background: #252525; border-color: #4ade80; color: #fafafa; }
-.toast.ok .tic { stroke: #86efac; }
-/* fail: พื้น/ขอบแดงทึบ + กากบาท */
-.toast.err { background: #7f1d1d; border-color: #f87171; color: #f0f0f0; }
-.toast.err .tic { stroke: #dadada; }
-/* info: พื้นน้ำเงินทึบ + ตัว i ในวงกลม */
-.toast.info { background: #202020; border-color: var(--accent-2); color: #f7f7f7; }
-.toast.info .tic { stroke: #d3d3d3; }
+/* Status tints stay subtle on the shared dark glass toast surface. */
+.toast.ok { background:linear-gradient(145deg,rgba(74,222,128,.08),rgba(255,255,255,.025)),rgba(20,24,22,.82); border-color:rgba(74,222,128,.42); color:#f4fff7; }
+.toast.ok .tic { stroke:#86efac; }
+.toast.err { background:linear-gradient(145deg,rgba(248,113,113,.10),rgba(255,255,255,.02)),rgba(29,20,21,.84); border-color:rgba(248,113,113,.48); color:#fff6f6; }
+.toast.err .tic { stroke:#ffb4b4; }
+.toast.info { background:linear-gradient(145deg,rgba(117,196,255,.09),rgba(255,255,255,.025)),rgba(19,23,28,.84); border-color:rgba(117,196,255,.42); color:#f4f9ff; }
+.toast.info .tic { stroke:#a9d8ff; }
 
 /* ---------- landing ---------- */
 #landing {
@@ -902,6 +900,7 @@ dialog.ui-dialog-backdrop::backdrop { background:#000a; backdrop-filter:blur(8px
 .takeover-card, .gate { border-radius:var(--popup-radius); }
 .miniForm { border-radius:var(--popup-radius); }
 .langmenu { border-radius:var(--popup-radius); }
-.toast, .fak-toast { background:rgba(29,30,32,.96); border:1px solid rgba(255,255,255,.12); box-shadow:0 14px 38px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.05); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
+.toast, .fak-toast { background:linear-gradient(155deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(20,21,23,.78); border:1px solid rgba(255,255,255,.12); box-shadow:0 16px 42px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.09); backdrop-filter:blur(24px) saturate(155%); -webkit-backdrop-filter:blur(24px) saturate(155%); }
+.toast { border-radius:var(--popup-radius); }
 .fak-toast { border-radius:var(--popup-radius); }
 .fak-summary .fak-summary-close { border-radius:50%; }
