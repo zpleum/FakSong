@@ -940,6 +940,11 @@ dialog.ui-dialog-backdrop::backdrop { background:#000a; backdrop-filter:blur(8px
 .fak-guest #queue .song:first-child { background:rgba(255,255,255,.055); border-color:rgba(255,255,255,.13); }
 .fak-guest #queue .song.mine { background:rgba(255,255,255,.055); outline:0; border-color:rgba(255,255,255,.14); }
 .fak-guest #now .empty, .fak-guest #queue .empty { border-color:rgba(255,255,255,.14); }
+.fak-guest #now [data-skip] {
+  color:var(--text); background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14);
+  box-shadow:none; text-shadow:none; filter:none;
+}
+.fak-guest #now [data-skip]:hover { background:rgba(255,255,255,.12); box-shadow:none; filter:none; }
 
 /* Match the host controls card to the adjacent queue panel. */
 .stage-col > .controls {
@@ -957,4 +962,10 @@ dialog.ui-dialog-backdrop::backdrop { background:#000a; backdrop-filter:blur(8px
   font-size:clamp(16px, 2.2vmin, 22px);
   font-weight:600;
   line-height:1.35;
+}
+.stage-col > .controls .control-main .btn,
+.stage-col > .controls .control-tools .btn,
+.stage-col > .controls .control-main .btn:hover,
+.stage-col > .controls .control-tools .btn:hover {
+  box-shadow:none; text-shadow:none; filter:none;
 }
