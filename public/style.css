@@ -13,9 +13,9 @@
   --ok: #34d27b;
   --danger: #ff6b6b;
   --radius: 14px;
-  --popup-bg: rgba(27, 28, 30, .96);
-  --popup-border: rgba(255, 255, 255, .12);
-  --popup-shadow: 0 24px 64px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 255, 255, .06);
+  --popup-bg: linear-gradient(155deg, rgba(255,255,255,.075), rgba(255,255,255,.025) 48%, rgba(255,255,255,.045)), rgba(20,21,23,.72);
+  --popup-border: rgba(255, 255, 255, .13);
+  --popup-shadow: 0 22px 54px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 255, 255, .10);
   --popup-radius: 20px;
   color-scheme: dark;
 }
@@ -892,7 +892,7 @@ dialog.ui-dialog-backdrop::backdrop { background:#000a; backdrop-filter:blur(8px
 .ui-dialog, .fak-panel, .takeover-card, .gate, .miniForm, .langmenu {
   color:var(--text); background:var(--popup-bg); border:1px solid var(--popup-border);
   border-radius:var(--popup-radius); box-shadow:var(--popup-shadow);
-  -webkit-backdrop-filter:blur(20px) saturate(145%); backdrop-filter:blur(20px) saturate(145%);
+  -webkit-backdrop-filter:blur(24px) saturate(160%); backdrop-filter:blur(24px) saturate(160%);
 }
 .ui-dialog { background:var(--popup-bg); border-color:var(--popup-border); border-radius:var(--popup-radius); box-shadow:var(--popup-shadow); }
 .fak-panel { border-radius:var(--popup-radius); }
@@ -900,8 +900,8 @@ dialog.ui-dialog-backdrop::backdrop { background:#000a; backdrop-filter:blur(8px
 .fak-summary { background:var(--popup-bg); border-color:var(--popup-border); border-radius:var(--popup-radius); }
 .fak-summary-card { border-radius:14px; background:rgba(255,255,255,.035); border-color:rgba(255,255,255,.09); }
 .takeover-card, .gate { border-radius:var(--popup-radius); }
-.miniForm { border-radius:16px; }
-.langmenu { border-radius:16px; }
+.miniForm { border-radius:var(--popup-radius); }
+.langmenu { border-radius:var(--popup-radius); }
 .toast, .fak-toast { background:rgba(29,30,32,.96); border:1px solid rgba(255,255,255,.12); box-shadow:0 14px 38px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.05); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
 .fak-toast { border-radius:var(--popup-radius); }
 .fak-summary .fak-summary-close { border-radius:50%; }
