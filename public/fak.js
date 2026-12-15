@@ -279,7 +279,7 @@
         : stage.querySelector(".fak-msg-stack");
       if (!stack) stack = el("div", host && display ? "fak-msg-stack fak-host-msg-stack" : "fak-msg-stack", "", display || stage);
       const n = el("div", "fak-fx fak-msg", "", stack);
-      el("b", "fak-msg-name", e.name, n);
+      el("b", "fak-msg-name", (window.FSLang === "en" ? "From " : "จาก ") + e.name, n);
       el("span", "fak-msg-text", e.text, n);
       el("i", "fak-msg-time", "", n);
       const messages = stack.querySelectorAll(".fak-msg");
