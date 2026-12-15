@@ -710,7 +710,9 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 .fak-summary-close { width: 40px; height: 40px; padding: 0; border-radius: 50%; display:grid; place-items:center; background:#ffffff12; color:var(--text); }
 .fak-summary-close .fak-ic { width:20px; height:20px; }
 .fak-summary { z-index: 60; inset: 6vh 12px; max-width: 520px; margin: auto; }
-.fak-toast { position: fixed; z-index: 70; top: calc(16px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: 90vw; padding: 11px 20px; border-radius: 99px; }
+.fak-toast { position: fixed; z-index: 90; top: calc(16px + env(safe-area-inset-top)); left: 50%; transform: translate(-50%, 8px); width: max-content; max-width: min(88vw, 480px); box-sizing: border-box; padding: 13px 20px; text-align: center; line-height: 1.5; opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; }
+.fak-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.fak-toast.dismiss { opacity: 0; transform: translate(-50%, -4px); }
 /* ขนาดแถบล่างและไอคอน */
 .fak-dock { position: relative; order: 10; flex: none; left: auto; right: auto; bottom: auto; width: calc(100% - 20px); margin: 6px auto calc(8px + env(safe-area-inset-bottom)); padding: 6px; gap: 6px; box-shadow: inset 0 1px 0 #ffffff2e, 0 6px 18px #0007; }
 .fak-dock .fak-reacts button { min-height: 44px; display: grid; place-items: center; }
@@ -721,7 +723,7 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 .fak-panel .fak-dd-head { justify-content: space-between; }
 .fak-panel .fak-dd-menu button { justify-content: flex-start; }
 .fak-sheet { bottom: calc(132px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 150px); }
-.fak-guest .toast { bottom: calc(136px + env(safe-area-inset-bottom)); }
+.fak-guest .toast, .fak-guest .fak-toast { top: auto; bottom: calc(136px + env(safe-area-inset-bottom)); }
 .fak-guest .miniForm { bottom: calc(132px + env(safe-area-inset-bottom)); z-index: 55; }
 .fak-chip:empty { display: none; }
 .fak-chip { align-self: center; color: var(--muted); font-size: 13px; }
@@ -905,7 +907,7 @@ dialog.ui-dialog-backdrop::backdrop { background:#000a; backdrop-filter:blur(8px
 .takeover-card, .gate { border-radius:var(--popup-radius); }
 .miniForm { border-radius:var(--popup-radius); }
 .langmenu { border-radius:var(--popup-radius); }
-.toast, .fak-toast { background:linear-gradient(155deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(20,21,23,.78); border:1px solid rgba(255,255,255,.12); box-shadow:0 16px 42px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.09); backdrop-filter:blur(24px) saturate(155%); -webkit-backdrop-filter:blur(24px) saturate(155%); }
+.toast, .fak-toast { background:var(--popup-bg); border:1px solid var(--popup-border); box-shadow:var(--popup-shadow); backdrop-filter:blur(24px) saturate(160%); -webkit-backdrop-filter:blur(24px) saturate(160%); color:var(--text); }
 .toast { border-radius:var(--popup-radius); }
 .fak-toast { border-radius:var(--popup-radius); }
 .fak-summary .fak-summary-close { border-radius:50%; }

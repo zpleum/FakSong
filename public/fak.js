@@ -40,7 +40,15 @@
     if (text) el("span", "", text, node);
     return node;
   };
-  const toast = (t) => { const e = el("div", "fak-toast", t, document.body); setTimeout(() => e.remove(), 2500); };
+  const toast = (t) => {
+    const e = el("div", "fak-toast", t, document.body);
+    requestAnimationFrame(() => e.classList.add("show"));
+    setTimeout(() => {
+      e.classList.remove("show");
+      e.classList.add("dismiss");
+      setTimeout(() => e.remove(), 220);
+    }, 2500);
+  };
   const btn = (text, fn, parent, cls) => {
     const b = el("button", cls, text, parent); b.type = "button";
     b.onclick = () => Promise.resolve(fn()).catch((e) => toast(e.message)); return b;
