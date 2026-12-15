@@ -557,6 +557,7 @@ AUTO_HISTORY = 50          # จำเพลงที่เล่นล่าส
 AUTO_MIN_SECS = 60         # ตัด Shorts / คลิปสั้น
 AUTO_MAX_SECS = 600        # ตัดคลิปรวมเพลง / ไลฟ์
 AUTO_RETRY_SECS = 15
+AUTO_SPREAD = 5            # พยายามไม่ซ้ำศิลปินกับกี่เพลงล่าสุด
 AUTO_BUSY: set = set()     # ไม่เก็บลง rooms.json
 AUTO_FAILED: dict = {}
 AUTO_LOCK = threading.Lock()
@@ -569,19 +570,8 @@ def _title_key(title: str) -> str:
     return re.sub(r"[\s\-_/.,'\"!?:]+", "", t)
 
 
-def yt_mix(video_id: str) -> list:
-    """รายการ Mix ที่ YouTube จัดต่อจากคลิปนี้"""
-    url = f"https://www.youtube.com/watch?v={video_id}&list=RD{video_id}"
-    req = urllib.request.Request(
-        url,
-        headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1"},
-    )
-    with urllib.request.urlopen(req, timeout=12) as resp:
-        html = resp.read().decode("utf-8", "replace")
-    marker = "var ytInitialData = "
-    start = html.index("{", html.index(marker))
-    data, _ = json.JSONDecoder().raw_decode(html[start:])
-
+def _panel_items(data) -> list:
+    """ดึงรายการเพลงจากผลของ YouTube / YouTube Music"""
     found = []
 
     def walk(node):
@@ -589,12 +579,12 @@ def yt_mix(video_id: str) -> list:
             vr = node.get("playlistPanelVideoRenderer") or node.get("compactVideoRenderer")
             if isinstance(vr, dict) and VIDEO_ID_RE.match(vr.get("videoId") or ""):
                 vid = vr["videoId"]
+                byline = _text(vr.get("longBylineText")) or _text(vr.get("shortBylineText"))
                 found.append(
                     {
                         "videoId": vid,
                         "title": _text(vr.get("title")),
-                        "author": _text(vr.get("longBylineText"))
-                        or _text(vr.get("shortBylineText")),
+                        "author": byline.split(" • ")[0],
                         "duration": _dur_secs(_text(vr.get("lengthText"))),
                         "thumb": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
                     }
@@ -609,36 +599,105 @@ def yt_mix(video_id: str) -> list:
     return found
 
 
+def yt_radio(video_id: str) -> list:
+    """วิทยุของ YouTube Music: เพลงแนวใกล้กัน หลายศิลปิน"""
+    body = {
+        "context": {"client": {"clientName": "WEB_REMIX", "clientVersion": "1.20240101.01.00",
+                               "hl": "th", "gl": "TH"}},
+        "videoId": video_id,
+        "playlistId": "RDAMVM" + video_id,
+        "isAudioOnly": True,
+    }
+    req = urllib.request.Request(
+        "https://music.youtube.com/youtubei/v1/next?prettyPrint=false",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"User-Agent": UA, "Content-Type": "application/json",
+                 "Origin": "https://music.youtube.com"},
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        return _panel_items(json.loads(resp.read().decode("utf-8", "replace")))
+
+
+def yt_mix(video_id: str) -> list:
+    """รายการ Mix ที่ YouTube จัดต่อจากคลิปนี้ (สำรอง)"""
+    url = f"https://www.youtube.com/watch?v={video_id}&list=RD{video_id}"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1"},
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        html = resp.read().decode("utf-8", "replace")
+    marker = "var ytInitialData = "
+    start = html.index("{", html.index(marker))
+    data, _ = json.JSONDecoder().raw_decode(html[start:])
+    return _panel_items(data)
+
+
+def _artist_keys(song: dict):
+    """คืน (ชื่อช่อง, ท่อนต่าง ๆ ของชื่อคลิป) ไว้เดาว่าเป็นศิลปินเดียวกันไหม"""
+    squash = lambda t: re.sub(r"[\s_.,'\"!?:]+", "", t)
+    author = (song.get("author") or "").lower()
+    author = squash(re.sub(r"- topic$|official|vevo|channel", "", author.strip()))
+    title = re.sub(r"\([^)]*\)|\[[^\]]*\]|【[^】]*】", " ", (song.get("title") or "").lower())
+    parts = re.split(r"\s[-–—]\s|[|｜]|\bfeat\b\.?|\bft\b\.?|\bofficial\b|\bmv\b", title)
+    return author, {squash(p) for p in parts} - {""}
+
+
+def _same_artist(a: dict, b: dict) -> bool:
+    author_a, parts_a = _artist_keys(a)
+    author_b, parts_b = _artist_keys(b)
+    if author_a and (author_a == author_b or author_a in parts_b):
+        return True
+    if author_b and author_b in parts_a:
+        return True
+    return any(len(p) >= 3 for p in parts_a & parts_b)
+
+
 def find_next_song(seed: dict, history: list):
-    """ลองตามลำดับ: Mix ของเพลงล่าสุด -> ศิลปินเดียวกัน -> songs.txt"""
+    """สุ่มเพลงแนวเดียวกับเพลงล่าสุด โดยเลี่ยงศิลปินที่เพิ่งเล่น"""
     played_ids = {h["videoId"] for h in history}
     played_titles = {_title_key(h["title"]) for h in history} - {""}
 
-    def fallback_list():
-        lines = [x for x in fak.SONGS.read_text("utf-8").splitlines() if x.strip()]
-        random.shuffle(lines)
-        return [r for line in lines[:3] for r in yt_search(line, 3)]
-
-    sources = [lambda: yt_mix(seed["videoId"])]
-    if seed.get("author"):
-        sources.append(lambda: yt_search(seed["author"], 12))
-    sources.append(fallback_list)
-
-    for source in sources:
-        try:
-            results = source()
-        except Exception:  # noqa: BLE001
-            traceback.print_exc()
-            continue
-        good = [
+    def usable(results):
+        return [
             r for r in results
             if r["videoId"] not in played_ids
             and _title_key(r["title"]) not in played_titles
             and AUTO_MIN_SECS <= (r.get("duration") or 0) <= AUTO_MAX_SECS
         ]
-        if good:
-            return random.choice(good[:5])   # สุ่มจากอันดับต้น ๆ ไม่ให้ซ้ำทางเดิมทุกครั้ง
-    return None
+
+    pool, seen = [], set()
+    for name, source in (("radio", yt_radio), ("mix", yt_mix)):
+        try:
+            results = usable(source(seed["videoId"]))
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+            continue
+        for r in results:
+            if r["videoId"] not in seen:
+                seen.add(r["videoId"])
+                pool.append(r)
+        # เข้มก่อน (ไม่ซ้ำหลายเพลงหลัง) แล้วค่อยผ่อนเป็นไม่ซ้ำเพลงล่าสุด
+        for spread in (AUTO_SPREAD, 1):
+            recent = history[-spread:]
+            good = [r for r in pool if not any(_same_artist(r, h) for h in recent)]
+            if good:
+                pick = random.choice(good[:20])
+                print(f"[autoplay] {name}: {pick['title']} ({pick['author']})", flush=True)
+                return pick
+
+    if not pool:
+        try:
+            lines = [x for x in fak.SONGS.read_text("utf-8").splitlines() if x.strip()]
+            random.shuffle(lines)
+            pool = usable([r for line in lines[:3] for r in yt_search(line, 3)])
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+    if not pool:
+        return None
+    pick = random.choice(pool[:20])
+    print(f"[autoplay] fallback: {pick['title']} ({pick['author']})", flush=True)
+    return pick
 
 
 def take_auto(room: dict):
