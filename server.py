@@ -35,7 +35,7 @@ ROOMS_FILE = BASE_DIR / "rooms.json"
 HOST = os.environ.get("FAKSONG_HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", os.environ.get("FAKSONG_PORT", "8080")))
 PUBLIC_URL = os.environ.get(
-    "FAKSONG_PUBLIC_URL", "https://waterserver.freeddns.org"
+    "FAKSONG_PUBLIC_URL", "https://faksongserver.freeddns.org"
 ).rstrip("/")
 BASE_PATH = (os.environ.get("FAKSONG_BASE") or "").rstrip("/")   # โดเมนเพลงเปิดที่ root ไม่ต้องมี /music
 
@@ -140,6 +140,7 @@ def new_room(key: str, password: str) -> dict:
         "seq": 0,
         "cmd_seq": 0,
         "cmd": None,
+        "cmd_value": None,
         "play_guard_until": 0.0,
         "playback_revision": 0,
         "last_skip": None,
@@ -256,7 +257,7 @@ def public_state(room: dict, viewer: str = "") -> dict:
             "at": room["at"],
             "dur": room["dur"] or (room["now"] or {}).get("duration") or 0,
         },
-        "cmd": {"action": room["cmd"], "seq": room["cmd_seq"]},
+        "cmd": {"action": room["cmd"], "value": room.get("cmd_value"), "seq": room["cmd_seq"]},
         "lastSkip": room.get("last_skip"),
         "accepting": room.get("accepting", True),
         "fullscreen": bool(room.get("fullscreen", False)),
@@ -1203,9 +1204,14 @@ class Handler(BaseHTTPRequestHandler):
                 if not self._is_staff(room, body.get("token", "")):
                     return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
                 action = body.get("action", "")
-                if action not in ("toggle", "restart", "volup", "voldown", "fullscreen"):
+                if action not in ("toggle", "restart", "volup", "voldown", "fullscreen", "set_volume", "seek"):
                     return self._json(400, {"error": "ไม่รู้จักคำสั่งนี้"})
                 room["cmd"] = action
+                if action in ("set_volume", "seek"):
+                    try:
+                        room["cmd_value"] = max(0, min(100 if action == "set_volume" else 86400, float(body.get("value", 0))))
+                    except (TypeError, ValueError):
+                        return self._json(400, {"error": "ค่าไม่ถูกต้อง"})
                 room["cmd_seq"] += 1
                 bump(room)
                 return self._json(200, "ok")

@@ -55,10 +55,11 @@
     box.setAttribute("aria-labelledby", "fakSummaryTitle");
     const head = el("header", "fak-summary-head", "", box);
     const titles = el("div", "", "", head);
-    el("h2", "", "สรุปท้ายงาน", titles).id = "fakSummaryTitle";
+    el("h2", "", "สรุปอันดับ", titles).id = "fakSummaryTitle";
     el("p", "fak-summary-subtitle", "ภาพรวมคำขอเพลง ปฏิกิริยา และโหวต", titles);
-    const close = btn("ปิด", () => backdrop.remove(), head, "fak-summary-close");
-    close.setAttribute("aria-label", "ปิดสรุปงาน");
+    const close = btn("", () => backdrop.remove(), head, "fak-summary-close");
+    label(close, "close", "");
+    close.setAttribute("aria-label", "ปิดสรุปอันดับ");
     const grid = el("div", "fak-summary-grid", "", box);
     for (const [title, rows] of Object.entries(d)) {
       const card = el("article", "fak-summary-card", "", grid);
@@ -93,9 +94,18 @@
     const menu = el("div", "fak-dd-menu", "", box);
     head.setAttribute("aria-haspopup", "listbox"); menu.setAttribute("role", "listbox");
     let opts = [], value = "";
+    let closeTimer;
     const toggle = (open) => {
-      menu.hidden = !open; head.setAttribute("aria-expanded", open);
-      if (open) (menu.querySelector("[aria-selected=true]") || menu.firstChild)?.focus();
+      clearTimeout(closeTimer);
+      head.setAttribute("aria-expanded", open);
+      if (open) {
+        menu.hidden = false; menu.classList.remove("menu-closing");
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { menu.style.opacity = "0"; menu.style.transform = "translateY(-5px) scale(.98)"; requestAnimationFrame(() => { menu.style.opacity = ""; menu.style.transform = ""; }); }
+        (menu.querySelector("[aria-selected=true]") || menu.firstChild)?.focus();
+      } else if (!menu.hidden) {
+        menu.classList.add("menu-closing");
+        closeTimer = setTimeout(() => { menu.hidden = true; menu.classList.remove("menu-closing"); }, 170);
+      }
     };
     const draw = () => {
       head.setAttribute("aria-label", label);
@@ -126,7 +136,7 @@
   let since = -1, sig = "", state = {}, list, target, skip, chip;
   if (host) {
     const controls = document.querySelector(".controls");
-    const sum = label(btn("", summary, controls, "btn small ghost"), "list", "สรุปงาน");
+    const sum = label(btn("", summary, controls, "btn small ghost"), "list", "สรุปอันดับ");
     chip = el("span", "fak-chip", "", controls);
     sum.classList.add("summary-btn");
     const toolRow = controls.querySelector(".control-tools");
@@ -206,7 +216,7 @@
       } finally { dice.disabled = false; }
     }, qSheet);
     label(dice, "dice", "สุ่มดวงเพลง");
-    btn("ดูสรุปงาน", summary, qSheet);
+    btn("ดูสรุปอันดับ", summary, qSheet);
     const tools = el("div", "fak-tools", "", qSheet);
     ["adminBtn", "hostBtn"].forEach((id) => { const b = document.getElementById(id); if (b) tools.append(b); });
 
@@ -219,8 +229,10 @@
     const setOpen = (w) => {
       openNow = w || "";
       msgSheet.hidden = openNow !== "msg"; qSheet.hidden = openNow !== "q";
-      label(openMsg, openNow === "msg" ? "close" : "mail", openNow === "msg" ? "ปิด" : "ฝากข้อความ");
-      label(openQ, openNow === "q" ? "close" : "up", openNow === "q" ? "ปิด" : "ดันคิว");
+      label(openMsg, openNow === "msg" ? "close" : "mail", openNow === "msg" ? "" : "ฝากข้อความ");
+      label(openQ, openNow === "q" ? "close" : "up", openNow === "q" ? "" : "ดันคิว");
+      openMsg.setAttribute("aria-label", openNow === "msg" ? "ปิดหน้าต่างฝากข้อความ" : "ฝากข้อความ");
+      openQ.setAttribute("aria-label", openNow === "q" ? "ปิดหน้าต่างดันคิว" : "ดันคิว");
       openMsg.setAttribute("aria-expanded", openNow === "msg"); openQ.setAttribute("aria-expanded", openNow === "q");
     };
     const openMsg = btn("", () => setOpen(openNow === "msg" ? "" : "msg"), acts, "main");

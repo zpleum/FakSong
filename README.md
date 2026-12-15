@@ -8,6 +8,8 @@ A shared YouTube queue for rooms, parties, and events. Put the host screen on a 
 
 FakSong เป็นเว็บเปิดเพลงร่วมกันผ่าน YouTube ผู้ดูแลเปิดจอหลักไว้บนทีวีหรือคอมพิวเตอร์ ส่วนผู้ร่วมงานเข้าห้องผ่าน QR Code เพื่อส่งเพลงเข้าคิวและโหวตดันคิว
 
+โปรเจกต์นี้พัฒนาต่อยอดจาก [WaterMusic โดย Tonwalter888](https://github.com/Tonwalter888/WaterMusic) ขอบคุณผู้พัฒนาต้นฉบับสำหรับแนวคิดและผลงานที่เป็นจุดเริ่มต้น
+
 ### ความสามารถ
 
 - จอหลักแสดงวิดีโอ คิวเพลง และ QR Code สำหรับเข้าห้อง
@@ -53,7 +55,7 @@ python server.py
 | `FAKSONG_HOST` | `0.0.0.0` | ที่อยู่สำหรับ bind เซิร์ฟเวอร์ |
 | `PORT` | ใช้ค่าจากผู้ให้บริการ หรือ `8080` | พอร์ตที่เซิร์ฟเวอร์รับการเชื่อมต่อ |
 | `FAKSONG_PORT` | `8080` | พอร์ตสำรองเมื่อไม่มี `PORT` |
-| `FAKSONG_PUBLIC_URL` | `https://waterserver.freeddns.org` | URL สาธารณะที่ใช้สร้างลิงก์ห้องและ QR บางส่วน |
+| `FAKSONG_PUBLIC_URL` | `https://faksongserver.freeddns.org` | URL สาธารณะที่ใช้สร้างลิงก์ห้องและ QR บางส่วน |
 | `FAKSONG_BASE` | ว่าง | path prefix หากติดตั้งใต้ path เช่น `/music` |
 
 เมื่อรันบน Render ให้สร้าง **Web Service** จาก repository นี้ แล้วตั้งค่า:
@@ -105,6 +107,8 @@ rooms.json         สถานะห้องขณะรัน (สร้า�
 เผยแพร่ภายใต้ [GNU GPL v3.0 หรือใหม่กว่า](./LICENSE)
 
 ## English
+
+FakSong builds on [WaterMusic by Tonwalter888](https://github.com/Tonwalter888/WaterMusic). Credit and thanks to the original project for the foundation and ideas behind this work.
 
 FakSong is a shared YouTube queue for parties and events. A host displays the room on a TV or computer; guests join by QR code, submit songs, and vote to move tracks up the queue.
 
@@ -158,7 +162,7 @@ Render Free uses an ephemeral filesystem for web services. Since room state is s
 | `FAKSONG_HOST` | `0.0.0.0` | Address to bind |
 | `PORT` | Provider-defined, otherwise `8080` | Listening port; takes precedence over `FAKSONG_PORT` |
 | `FAKSONG_PORT` | `8080` | Fallback listening port |
-| `FAKSONG_PUBLIC_URL` | `https://waterserver.freeddns.org` | Public URL used to build room links and some QR responses |
+| `FAKSONG_PUBLIC_URL` | `https://faksongserver.freeddns.org` | Public URL used to build room links and some QR responses |
 | `FAKSONG_BASE` | Empty | Optional path prefix, such as `/music` |
 
 ### Main routes

@@ -226,6 +226,9 @@
     // ปุ่มผู้ดูทำตามสถานะจริง: หยุดรับเพลง
     const accL = $("#adminAcceptLabel");
     if (accL) accL.textContent = window.t(S.accepting === false ? "เปิดรับเพลง" : "หยุดรับเพลง");
+    const remoteSeek = $("#adminSeek"), remoteVolume = $("#adminVolume");
+    if (remoteSeek) remoteSeek.disabled = !S.now || !(S.playback.dur || S.now.duration);
+    if (remoteVolume) remoteVolume.disabled = !S.now;
 
     // ช่วงหยุดรับเพลง: ปิดช่องเพิ่มของคนฟัง พร้อมข้อความบอกเหตุผล
     const locked = S.accepting === false && !isStaff;
@@ -279,8 +282,27 @@
     const prog = $("#prog"), p = $("#pos");
     if (prog) prog.style.width = dur ? Math.min(100, (capped / dur) * 100) + "%" : "0";
     if (p) p.textContent = dur ? `${fmt(capped)} / ${fmt(dur)}` : fmt(capped);
+    const seek = $("#adminSeek"), seekLabel = $("#adminSeekLabel");
+    if (seek && document.activeElement !== seek) {
+      seek.max = String(Math.max(1, Math.round(dur * 10)));
+      seek.value = String(Math.min(Number(seek.max), Math.round(capped * 10)));
+      seek.style.setProperty("--remote-level", (Number(seek.value) / Number(seek.max) * 100) + "%");
+    }
+    if (seekLabel) seekLabel.textContent = dur ? `${fmt(capped)} / ${fmt(dur)}` : fmt(capped);
   }
   setInterval(tick, 1000);
+  $("#adminVolume")?.addEventListener("input", (e) => {
+    const value = Number(e.currentTarget.value);
+    $("#adminVolumeLabel").textContent = value + "%";
+    e.currentTarget.style.setProperty("--remote-level", value + "%");
+  });
+  $("#adminVolume")?.addEventListener("change", (e) => cmd({ action: "set_volume", value: Number(e.currentTarget.value) }).catch((err) => toast(err.message, "err")));
+  $("#adminSeek")?.addEventListener("input", (e) => {
+    const dur = Number(S?.playback?.dur || S?.now?.duration || 0), value = Number(e.currentTarget.value) / 10;
+    e.currentTarget.style.setProperty("--remote-level", (Number(e.currentTarget.value) / Number(e.currentTarget.max) * 100) + "%");
+    $("#adminSeekLabel").textContent = `${fmt(value)} / ${fmt(dur)}`;
+  });
+  $("#adminSeek")?.addEventListener("change", (e) => cmd({ action: "seek", value: Number(e.currentTarget.value) / 10 }).catch((err) => toast(err.message, "err")));
 
   document.body.addEventListener("click", async (e) => {
     const rm = e.target.closest("[data-remove]"), sk = e.target.closest("[data-skip]");
@@ -292,12 +314,12 @@
         await api("/fs/skip", { room: ROOM, token: adminToken, id: S.now.id });
         toast("ข้ามแล้ว", "ok");
       }
-      if (ad && ad.dataset.admin === "clear" && confirm(window.t("ล้างคิวทั้งหมดของห้องนี้?"))) {
+      if (ad && ad.dataset.admin === "clear" && await window.FakUI.confirm(window.t("ล้างคิวทั้งหมดของห้องนี้?"))) {
         await api("/fs/host/clear", { room: ROOM, token: adminToken });
         toast("ล้างคิวแล้ว", "ok");
       }
       if (ad && ad.dataset.admin === "close") {
-        if (!confirm(`${window.t("ปิดห้อง")} ${ROOM}?`)) return;
+        if (!await window.FakUI.confirm(`${window.t("ปิดห้อง")} ${ROOM}?`)) return;
         await api("/fs/admin/close", { room: ROOM, token: adminToken });
         showClosed("admin");
       }
@@ -403,7 +425,7 @@
   $("#adminAccept").addEventListener("click", async () => {
     if (!S || !adminToken) return;
     const on = S.accepting === false;
-    if (!on && !confirm(window.t("หยุดรับเพลงชั่วคราว? (คิวเดิมยังอยู่)"))) return;
+    if (!on && !await window.FakUI.confirm(window.t("หยุดรับเพลงชั่วคราว? (คิวเดิมยังอยู่)"))) return;
     try {
       await api("/fs/host/accepting", { room: ROOM, token: adminToken, on });
       toast(on ? "เปิดรับเพลงแล้ว" : "หยุดรับเพลงแล้ว", "ok");

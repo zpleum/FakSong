@@ -948,6 +948,8 @@
     else if (a === "restart") restart();
     else if (a === "volup") setVolume(volume + 10);
     else if (a === "voldown") setVolume(volume - 10);
+    else if (a === "set_volume") setVolume(Number(S.cmd.value), true);
+    else if (a === "seek" && currentPlayerReady()) { try { player.seekTo(Number(S.cmd.value), true); } catch (_) {} }
     else if (a === "fullscreen") toggleFullscreen();
   }
 
@@ -1056,7 +1058,7 @@
   $("#cAccept").onclick = async () => {
     if (!S) return;
     const on = S.accepting === false;
-    if (!on && !confirm(window.t("หยุดรับเพลงชั่วคราว? (คิวเดิมยังอยู่)"))) return;
+    if (!on && !await window.FakUI.confirm(window.t("หยุดรับเพลงชั่วคราว? (คิวเดิมยังอยู่)"))) return;
     try {
       await post("/fs/host/accepting", { on });
       toast(on ? "เปิดรับเพลงแล้ว" : "หยุดรับเพลงแล้ว", "ok");
@@ -1064,14 +1066,14 @@
   };
   $("#cClear").onclick = async () => {
     if (!S || !S.queue.length) return;
-    if (!confirm(window.t("ล้างคิวทั้งหมดใช่ไหม?"))) return;
+    if (!await window.FakUI.confirm(window.t("ล้างคิวทั้งหมดใช่ไหม?"))) return;
     try {
       await post("/fs/host/clear");
       toast("ล้างคิวแล้ว", "ok");
     } catch (_) {}
   };
   $("#cClose").onclick = async () => {
-    if (!confirm(window.t("ปิดห้อง") + " " + ROOM + "?")) return;
+    if (!await window.FakUI.confirm(window.t("ปิดห้อง") + " " + ROOM + "?")) return;
     const sessionToken = token;
     try {
       await post("/fs/admin/close");

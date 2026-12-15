@@ -213,11 +213,12 @@
       wrap.innerHTML =
         '<button class="langbtn" type="button" id="langBtn">' +
         '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.3 2.4 3.5 5.3 3.5 8.5S14.3 18.1 12 20.5c-2.3-2.4-3.5-5.3-3.5-8.5S9.7 5.9 12 3.5z"/></svg>' +
+        '<span class="lang-code" id="langCurrent">' + (LANG === "en" ? "EN" : "TH") + '</span>' +
         '<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg>' +
         "</button>" +
-        '<div class="langmenu hidden" id="langMenu">' +
-        '<button type="button" data-lang="th">ไทย' + "</button>" +
-        '<button type="button" data-lang="en">English' + "</button>" +
+        '<div class="langmenu hidden" id="langMenu" role="menu" aria-label="เลือกภาษา">' +
+        '<button type="button" role="menuitemradio" data-lang="th">ไทย' + "</button>" +
+        '<button type="button" role="menuitemradio" data-lang="en">English' + "</button>" +
         "</div>";
       // ถ้ามี slot ในหัวหน้า (หน้าคิวเพลง) ให้ฝังในแถว, ไม่งั้นลอยมุมขวาบนตามปกติ
       const slot = document.getElementById("langSlot");
@@ -230,10 +231,21 @@
   
       const menu = document.getElementById("langMenu");
       const btn = document.getElementById("langBtn");
+      const setMenu = (open) => {
+        menu.classList.toggle("hidden", !open);
+        wrap.classList.toggle("open", open);
+        btn.setAttribute("aria-expanded", String(open));
+      };
+      btn.setAttribute("aria-haspopup", "menu");
+      btn.setAttribute("aria-expanded", "false");
+      menu.querySelectorAll("[data-lang]").forEach((item) => {
+        const selected = item.dataset.lang === LANG;
+        item.classList.toggle("on", selected);
+        item.setAttribute("aria-checked", String(selected));
+      });
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        const open = menu.classList.toggle("hidden") === false;
-        wrap.classList.toggle("open", open); // หมุนตัว v -> ^
+        setMenu(menu.classList.contains("hidden"));
       });
       menu.addEventListener("click", (e) => {
         const b = e.target.closest("button[data-lang]");
@@ -243,8 +255,7 @@
       });
       document.addEventListener("click", (e) => {
         if (!wrap.contains(e.target)) {
-          menu.classList.add("hidden");
-          wrap.classList.remove("open");
+          setMenu(false);
         }
       });
     }
