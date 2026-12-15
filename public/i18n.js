@@ -77,6 +77,7 @@
       "ยังไม่มีจอใหญ่ เพลงจะรออยู่ในคิว": "No big screen yet — songs will wait in the queue",
       "ยังไม่มีเพลงในตอนนี้": "No song right now",
       "คิวว่าง": "Queue is empty",
+      "คิวว่าง ไม่มีเพลงให้ล้าง": "The queue is empty — there are no songs to clear",
       "เพลง": "songs",
       "ของคุณ": "yours",
       "ออนไลน์": "online",
