@@ -842,6 +842,8 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 .fak-summary-name { min-width: 0; color: #fff; font-size: 14px; overflow-wrap: anywhere; }
 .fak-summary-count { min-width: 34px; padding: 4px 9px; border: 1px solid #ffffff20; border-radius: 999px; background: #ffffff0d; color: #fff; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
 .fak-summary-empty { padding: 10px 0 4px; color: #ffffff75; font-size: 13px; }
+.fak-summary, .fak-summary :where(*) { font-family:"Noto Sans Thai", "Segoe UI", system-ui, sans-serif; }
+.fak-summary h2, .fak-summary h3 { font-family:"Prompt", "Noto Sans Thai", system-ui, sans-serif; }
 @media (max-width: 620px) { .fak-summary-grid { grid-template-columns: 1fr; } .fak-summary-card { padding: 14px; } .fak-summary-card h3 { min-height: 0; margin-bottom: 8px; } }
 
 /* Custom confirmations and alerts */
