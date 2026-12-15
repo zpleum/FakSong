@@ -16,6 +16,7 @@
       }
       const ok = document.createElement("button"); ok.type = "button"; ok.className = "ui-dialog-primary"; ok.textContent = options.okText || "ตกลง"; ok.onclick = () => finish(options.confirm ? true : undefined); actions.append(ok);
       box.append(close, heading, text, actions);
+      layer.append(box);
       document.body.append(layer);
       layer.addEventListener("click", (e) => { if (e.target === layer) finish(false); });
       layer.addEventListener("cancel", (e) => { e.preventDefault(); finish(false); });
