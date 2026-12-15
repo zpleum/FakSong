@@ -1,0 +1,5 @@
+# Runtime room state and Python artifacts
+rooms.json
+__pycache__/
+*.py[cod]
+.venv/
