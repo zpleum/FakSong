@@ -1065,9 +1065,8 @@
     } catch (_) {}
   };
   $("#cClear").onclick = async () => {
-    if (!S) return;
+    if (!S || !await window.FakUI.confirm(window.t("ล้างคิวทั้งหมดใช่ไหม?"))) return;
     if (!S.queue.length) { toast("คิวว่าง ไม่มีเพลงให้ล้าง", "info"); return; }
-    if (!await window.FakUI.confirm(window.t("ล้างคิวทั้งหมดใช่ไหม?"))) return;
     try {
       await post("/fs/host/clear");
       toast("ล้างคิวแล้ว", "ok");
