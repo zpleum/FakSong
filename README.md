@@ -84,7 +84,7 @@ python server.py</code></pre>
 | Root Directory | เว้นว่างเมื่อ <code>server.py</code> อยู่ที่ root |
 | <code>FAKSONG_PUBLIC_URL</code> | URL สาธารณะของบริการ เช่น <code>https://ชื่อบริการ.onrender.com</code> |
 
-เซิร์ฟเวอร์อ่านพอร์ตจาก <code>PORT</code> ให้อัตโนมัติ หากตั้ง <code>FAKSONG_PUBLIC_URL</code> ใน Render ให้ใช้ URL เดียวกับบริการที่ deploy
+เซิร์ฟเวอร์อ่านพอร์ตจาก <code>PORT</code> และ URL จาก <code>RENDER_EXTERNAL_URL</code> ให้อัตโนมัติ หากตั้ง <code>FAKSONG_PUBLIC_URL</code> เอง ให้ใช้ URL จริงของบริการ
 
 > [!NOTE]
 > ห้องและคิวถูกบันทึกใน <code>rooms.json</code> บน filesystem ของบริการ Render Free ซึ่งอาจถูกล้างเมื่อ restart หรือ deploy ใหม่ หากต้องการเก็บข้อมูลถาวร ให้ใช้ persistent disk หรือฐานข้อมูล
@@ -96,7 +96,7 @@ python server.py</code></pre>
 | <code>FAKSONG_HOST</code> | <code>0.0.0.0</code> | ที่อยู่สำหรับ bind เซิร์ฟเวอร์ |
 | <code>PORT</code> | จากผู้ให้บริการ หรือ <code>8080</code> | พอร์ตที่ใช้ โดยมีลำดับก่อน <code>FAKSONG_PORT</code> |
 | <code>FAKSONG_PORT</code> | <code>8080</code> | พอร์ตสำรองเมื่อไม่มี <code>PORT</code> |
-| <code>FAKSONG_PUBLIC_URL</code> | <code>https://faksongserver.freeddns.org</code> | URL สำหรับสร้างลิงก์ห้องและ QR บางส่วน |
+| <code>FAKSONG_PUBLIC_URL</code> | ไม่กำหนด; ใช้ URL จาก Render หรือ host ที่เปิดเว็บ | URL สำหรับสร้างลิงก์ห้องและ QR บางส่วน |
 | <code>FAKSONG_BASE</code> | ว่าง | path prefix สำหรับติดตั้งใต้ path เช่น <code>/music</code> |
 
 ### เส้นทางหลัก
@@ -107,6 +107,7 @@ python server.py</code></pre>
 | <code>/host/&lt;ชื่อห้อง&gt;</code> | จอหลักและหน้าเปิดห้อง |
 | <code>/r/&lt;ชื่อห้อง&gt;</code> | หน้าผู้ฟัง |
 | <code>/fs/...</code> | API สำหรับห้อง คิว และข้อมูลสด |
+| <code>/robots.txt</code> / <code>/sitemap.xml</code> | คำแนะนำ crawler และรายการหน้าเว็บ |
 
 ห้องจะปิดเองเมื่อจอหลักขาดการเชื่อมต่อเกิน 5 นาที
 
@@ -184,7 +185,7 @@ Create a **Web Service** from this repository:
 | Root Directory | Leave blank when <code>server.py</code> is at the repository root |
 | <code>FAKSONG_PUBLIC_URL</code> | Service URL, for example <code>https://service-name.onrender.com</code> |
 
-FakSong reads the listening port from <code>PORT</code>. On Render Free, <code>rooms.json</code> is stored on an ephemeral filesystem and may be cleared on restart or redeploy. Use persistent storage or a database for durable room state.
+FakSong reads the listening port from <code>PORT</code> and its public URL from <code>RENDER_EXTERNAL_URL</code>. On Render Free, <code>rooms.json</code> is stored on an ephemeral filesystem and may be cleared on restart or redeploy. Use persistent storage or a database for durable room state.
 
 ### Configuration
 
@@ -193,7 +194,7 @@ FakSong reads the listening port from <code>PORT</code>. On Render Free, <code>r
 | <code>FAKSONG_HOST</code> | <code>0.0.0.0</code> | Address to bind |
 | <code>PORT</code> | Provider-defined, otherwise <code>8080</code> | Listening port; takes precedence over <code>FAKSONG_PORT</code> |
 | <code>FAKSONG_PORT</code> | <code>8080</code> | Fallback listening port |
-| <code>FAKSONG_PUBLIC_URL</code> | <code>https://faksongserver.freeddns.org</code> | Public URL for room links and some QR responses |
+| <code>FAKSONG_PUBLIC_URL</code> | Unset; falls back to Render URL or request host | Public URL for room links and some QR responses |
 | <code>FAKSONG_BASE</code> | Empty | Optional path prefix, such as <code>/music</code> |
 
 ### Routes
@@ -204,6 +205,7 @@ FakSong reads the listening port from <code>PORT</code>. On Render Free, <code>r
 | <code>/host/&lt;room-name&gt;</code> | Host screen and room setup |
 | <code>/r/&lt;room-name&gt;</code> | Guest page |
 | <code>/fs/...</code> | Room, queue, and live state API |
+| <code>/robots.txt</code> / <code>/sitemap.xml</code> | Crawler rules and public page list |
 
 Rooms close automatically after the host screen has been disconnected for more than five minutes.
 

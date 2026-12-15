@@ -74,6 +74,7 @@ img { border-radius: 12px; }
 .btn.icononly .ic { width: 1.35em; height: 1.35em; }
 
 .brand { font-weight: 800; letter-spacing: -0.02em; }
+.brand::before { content:""; display:inline-block; width:.78em; height:.78em; margin-right:.16em; vertical-align:-.08em; border-radius:.22em; background:url("/favicon.svg") center / contain no-repeat; }
 .brand b {
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
   -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -162,6 +163,7 @@ img { border-radius: 12px; }
 }
 #landing h1 { font-size: clamp(46px, 12vw, 92px); margin: 0 0 6px; letter-spacing: -0.02em; }
 #landing p { margin: 0 0 26px; font-size: 17px; }
+#landing p.seo-copy { max-width: 540px; margin: 0 auto 12px; color: #b8bdc6; font-size: 14px; line-height: 1.65; }
 .keyform {
   display: flex; gap: 8px; max-width: 380px; margin: 0 auto;
 }

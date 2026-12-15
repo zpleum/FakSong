@@ -51,6 +51,7 @@
   
       // หน้าแรก
       "ใส่ชื่อห้องที่ขึ้นบนจอใหญ่ หรือสแกน QR บนจอ": "Enter the room name shown on the big screen — or scan its QR",
+      "เว็บเปิดเพลงร่วมกันผ่าน YouTube ให้ทุกคนเพิ่มเพลงเข้าคิวและโหวตจากมือถือ เหมาะสำหรับงานเลี้ยงและกิจกรรม": "A shared YouTube music room where everyone can add songs and vote from their phone — made for parties and events.",
       "ใส่ชื่อห้องที่ขึ้นบนจอใหญ่": "Enter the room name shown on the big screen",
       'หน้าใหม่ใช่ไหม? กดปุ่ม "จอใหญ่" (มุมขวาล่าง) เพื่อเริ่มห้อง': 'New here? Tap "Big screen" (bottom-right) to start a room',
   

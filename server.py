@@ -34,8 +34,10 @@ ROOMS_FILE = BASE_DIR / "rooms.json"
 
 HOST = os.environ.get("FAKSONG_HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", os.environ.get("FAKSONG_PORT", "8080")))
-PUBLIC_URL = os.environ.get(
-    "FAKSONG_PUBLIC_URL", "https://faksongserver.freeddns.org"
+PUBLIC_URL = (
+    os.environ.get("FAKSONG_PUBLIC_URL")
+    or os.environ.get("RENDER_EXTERNAL_URL")
+    or ""
 ).rstrip("/")
 BASE_PATH = (os.environ.get("FAKSONG_BASE") or "").rstrip("/")   # โดเมนเพลงเปิดที่ root ไม่ต้องมี /music
 
@@ -829,6 +831,8 @@ STATIC = {
     "/fak.js": "fak.js",
     "/host.js": "host.js",
     "/favicon.svg": "favicon.svg",
+    "/robots.txt": "robots.txt",
+    "/sitemap.xml": "sitemap.xml",
 }
 
 CONTENT_TYPES = {
@@ -836,6 +840,8 @@ CONTENT_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".js": "application/javascript; charset=utf-8",
     ".svg": "image/svg+xml",
+    ".xml": "application/xml; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".png": "image/png",
@@ -848,6 +854,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         pass
+
+    def _public_origin(self):
+        if PUBLIC_URL:
+            return PUBLIC_URL
+        host = self.headers.get("Host", "")
+        if not re.fullmatch(r"[A-Za-z0-9.-]+(?::[0-9]{1,5})?", host):
+            return ""
+        forwarded = self.headers.get("X-Forwarded-Proto", "").split(",", 1)[0].strip().lower()
+        if forwarded not in ("http", "https"):
+            forwarded = "http" if host.startswith(("localhost", "127.")) else "https"
+        return f"{forwarded}://{host}"
 
     # ---- plumbing -------------------------------------------------------- #
 
@@ -1150,7 +1167,7 @@ class Handler(BaseHTTPRequestHandler):
                         "created": created,
                         "votePercent": room["vote_percent"],
                         "cmdSeq": room["cmd_seq"],
-                        "joinUrl": f"{PUBLIC_URL}{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}",
+                        "joinUrl": f"{self._public_origin()}{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}",
                     },
                     cookies=[self._set_auth_cookie(room["key"], host_raw)],
                 )
@@ -1323,10 +1340,14 @@ class Handler(BaseHTTPRequestHandler):
         file_path = PUBLIC_DIR / filename
         if not file_path.is_file():
             return self._send(404, b"not found", "text/plain")
-        return self._send(200, file_path.read_bytes(), CONTENT_TYPES.get(file_path.suffix, "application/octet-stream"))
+        body = file_path.read_bytes()
+        if filename in ("index.html", "sitemap.xml", "robots.txt"):
+            origin = self._public_origin().encode("utf-8")
+            body = body.replace(b"__FAKSONG_PUBLIC_URL__", origin)
+        return self._send(200, body, CONTENT_TYPES.get(file_path.suffix, "application/octet-stream"))
 
     def _qr(self, data: str):
-        data = (data or "").strip()[:600] or PUBLIC_URL
+        data = (data or "").strip()[:600] or self._public_origin()
         qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=10, border=1)
         qr.add_data(data)
         qr.make(fit=True)
@@ -1383,7 +1404,7 @@ def main():
     threading.Thread(target=cleanup_worker, daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
-    print(f"[faksong] listening on http://{HOST}:{PORT}  (public: {PUBLIC_URL})")
+    print(f"[faksong] listening on http://{HOST}:{PORT}  (public: {PUBLIC_URL or 'auto from request host'})")
     server.serve_forever()
 
 
