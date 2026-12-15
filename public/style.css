@@ -854,3 +854,25 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 }
 .host-page #langSw .langmenu { min-width:156px; padding:6px; background:rgba(20,22,26,.96); border-color:rgba(255,255,255,.11); }
 .host-page #langSw .langmenu button { min-height:38px; font-size:13px; }
+
+/* Native dialog top layer remains visible above browser fullscreen content. */
+dialog.ui-dialog-backdrop {
+  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+  margin:0; padding:20px; border:0; color:var(--text); background:transparent;
+  display:grid; place-items:center; overflow:auto;
+}
+dialog.ui-dialog-backdrop::backdrop { background:#000a; backdrop-filter:blur(8px); }
+.password-field { position:relative; display:block; min-width:0; }
+.password-field input { display:block; width:100%; padding-right:48px !important; margin-bottom:0 !important; }
+.password-toggle {
+  position:absolute; top:50%; right:8px; transform:translateY(-50%);
+  width:36px; height:36px; display:grid; place-items:center; padding:0;
+  border:0; border-radius:50%; background:transparent; color:var(--muted);
+  cursor:pointer; transition:background .14s ease, color .14s ease;
+}
+.password-toggle:hover { color:var(--text); background:#ffffff12; }
+.password-toggle svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.gate .password-field { margin-bottom:10px; }
+.gate .password-field input { margin:0; }
+.miniForm .password-field { flex:0 1 178px; width:178px; }
+.miniForm .password-field input { width:100%; }
