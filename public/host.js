@@ -731,7 +731,9 @@
         onStateChange: (e) => {
           if (e.target !== player || !currentPlayerReady()) return;
           if (e.data === YT.PlayerState.ENDED) {
-            if (hasPlayed && wantsPlayback()) reportEndedOnce();
+            // YouTube's ENDED event is authoritative. Don't drop it if the room's
+            // requested-playing flag briefly lags behind the player state.
+            if (hasPlayed) reportEndedOnce();
           } else if (e.data === YT.PlayerState.PLAYING) {
             if (!wantsPlayback()) {
               if (awaitingPause) {
@@ -886,7 +888,7 @@
   // ระบบสำรอง: ตรวจจับเพลงจบ แม้ YouTube ไม่ส่ง ENDED event
   // ส่งคำสั่งจบเพียงครั้งเดียวต่อเพลง
   setInterval(() => {
-    if (!wantsPlayback() || !currentPlayerReady() || !hasPlayed) return;
+    if (!currentPlayerReady() || !hasPlayed) return;
     try {
       if (player.getPlayerState() === YT.PlayerState.ENDED) reportEndedOnce();
     } catch (_) {}
