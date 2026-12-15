@@ -266,9 +266,9 @@
   }
 
   const show = (e) => {
-    const stage = document.fullscreenElement || document.body;
+    const stage = document.fullscreenElement || document.webkitFullscreenElement || document.body;
     if (e.type === "msg") {
-      const display = host ? document.querySelector("#stage") : null;
+      const display = host ? stage : null;
       let stack = host && display
         ? display.querySelector(".fak-host-msg-stack")
         : stage.querySelector(".fak-msg-stack");
