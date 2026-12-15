@@ -673,8 +673,8 @@ def find_next_song(seed: dict, history: list):
     for name, source in (("radio", yt_radio), ("mix", yt_mix)):
         try:
             results = usable(source(seed["videoId"]))
-        except Exception:  # noqa: BLE001
-            traceback.print_exc()
+        except Exception as exc:  # noqa: BLE001
+            print(f"[autoplay] {name} unavailable: {type(exc).__name__}: {exc}", flush=True)
             continue
         for r in results:
             if r["videoId"] not in seen:
@@ -694,8 +694,8 @@ def find_next_song(seed: dict, history: list):
             lines = [x for x in fak.SONGS.read_text("utf-8").splitlines() if x.strip()]
             random.shuffle(lines)
             pool = usable([r for line in lines[:3] for r in yt_search(line, 3)])
-        except Exception:  # noqa: BLE001
-            traceback.print_exc()
+        except Exception as exc:  # noqa: BLE001
+            print(f"[autoplay] fallback unavailable: {type(exc).__name__}: {exc}", flush=True)
     if not pool:
         return None
     pick = random.choice(pool[:20])
@@ -708,7 +708,10 @@ def take_auto(room: dict):
     ready = room.pop("auto_next", None)
     history = room.get("history") or []
     if ready and history and ready["seed"] == history[-1]["videoId"]:
+        print(f"[autoplay] starting: {ready['item']['title']} ({ready['item'].get('author', '')})", flush=True)
         return ready["item"]
+    if ready:
+        print("[autoplay] discarded recommendation for an older track", flush=True)
     return None
 
 
@@ -760,6 +763,7 @@ def maybe_autoplay(room: dict) -> None:
                 return
             # ถ้าเพลงล่าสุดเปลี่ยนไปแล้ว bump จะสั่งหาใหม่ให้เอง
             room["auto_next"] = {"seed": seed["videoId"], "item": make_item(info, "")}
+            print(f"[autoplay] ready: {info['title']} ({info.get('author', '')})", flush=True)
             maybe_autoplay(room)
             schedule_save()
 
