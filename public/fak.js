@@ -269,6 +269,11 @@
     const stage = document.fullscreenElement || document.webkitFullscreenElement || document.body;
     if (e.type === "msg") {
       const display = host ? stage : null;
+      let dim = host && display ? display.querySelector(".fak-host-msg-dim") : null;
+      if (host && display && !dim) {
+        dim = el("div", "fak-host-msg-dim", "", display);
+        dim.setAttribute("aria-hidden", "true");
+      }
       let stack = host && display
         ? display.querySelector(".fak-host-msg-stack")
         : stage.querySelector(".fak-msg-stack");
@@ -281,7 +286,10 @@
       if (messages.length > 3) messages[0].remove();
       n.onanimationend = () => {
         n.remove();
-        if (!stack.querySelector(".fak-msg") && !stack.classList.contains("fak-msg-slot")) stack.remove();
+        if (!stack.querySelector(".fak-msg")) {
+          stack.remove();
+          display?.querySelector(".fak-host-msg-dim")?.remove();
+        }
       };
       return;
     }
