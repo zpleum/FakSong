@@ -169,7 +169,7 @@
     let pick = null;
     const setPick = (p, text) => {
       pick = p; chosen.hidden = !p; chosen.textContent = "";
-      if (p) { el("span", "", text, chosen); btn("✕", () => setPick(null), chosen).setAttribute("aria-label", "เอาออก"); }
+      if (p) { el("span", "", text, chosen); btn("✕", () => setPick(null), chosen, "fak-remove-song").setAttribute("aria-label", "เอาออก"); }
       target.root.hidden = !!p;
     };
     const isLink = (v) => /youtu\.?be|youtube\.com|^[\w-]{11}$/.test(v);
@@ -240,7 +240,7 @@
       openQ.setAttribute("aria-label", openNow === "q" ? "ปิดหน้าต่างดันคิว" : "ดันคิว");
       openMsg.setAttribute("aria-expanded", openNow === "msg"); openQ.setAttribute("aria-expanded", openNow === "q");
     };
-    const openMsg = btn("", () => setOpen(openNow === "msg" ? "" : "msg"), acts, "main");
+    const openMsg = btn("", () => setOpen(openNow === "msg" ? "" : "msg"), acts, "main fak-sheet-toggle");
     const openQ = btn("", () => setOpen(openNow === "q" ? "" : "q"), acts);
     skip = btn("", () => state.now && call("skip", { id: state.now.id }), acts, "fak-skip");
     setOpen("");
