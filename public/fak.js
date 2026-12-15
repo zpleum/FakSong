@@ -141,9 +141,6 @@
     sum.classList.add("summary-btn");
     const toolRow = controls.querySelector(".control-tools");
     if (toolRow) toolRow.append(chip, sum);
-    const msgSlot = el("div", "fak-msg-stack fak-msg-slot", "", controls);
-    const seekControls = controls.querySelector(".seek-controls");
-    if (seekControls) controls.insertBefore(msgSlot, seekControls);
   } else {
     document.body.classList.add("fak-guest");
     const mkSheet = () => { const x = el("div", "fak-panel fak-sheet", "", document.body); x.hidden = true; return x; };
@@ -271,8 +268,11 @@
   const show = (e) => {
     const stage = document.fullscreenElement || document.body;
     if (e.type === "msg") {
-      let stack = host ? stage.querySelector(".fak-msg-slot") : stage.querySelector(".fak-msg-stack");
-      if (!stack) stack = el("div", host ? "fak-msg-stack fak-msg-slot" : "fak-msg-stack", "", stage);
+      const display = host ? document.querySelector("#stage") : null;
+      let stack = host && display
+        ? display.querySelector(".fak-host-msg-stack")
+        : stage.querySelector(".fak-msg-stack");
+      if (!stack) stack = el("div", host && display ? "fak-msg-stack fak-host-msg-stack" : "fak-msg-stack", "", display || stage);
       const n = el("div", "fak-fx fak-msg", "", stack);
       el("b", "fak-msg-name", e.name, n);
       el("span", "fak-msg-text", e.text, n);
