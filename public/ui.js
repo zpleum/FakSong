@@ -11,17 +11,18 @@
       let done = false;
       const finish = (value) => { if (done) return; done = true; if (layer.open) layer.close(); layer.remove(); resolve(value); };
       close.onclick = () => finish(false);
+      let cancel = null;
       if (options.confirm) {
-        const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "ui-dialog-secondary"; cancel.textContent = options.cancelText || "ยกเลิก"; cancel.onclick = () => finish(false); actions.append(cancel);
+        cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "ui-dialog-secondary"; cancel.textContent = options.cancelText || "ยกเลิก"; cancel.onclick = () => finish(false); actions.append(cancel);
       }
-      const ok = document.createElement("button"); ok.type = "button"; ok.className = "ui-dialog-primary"; ok.textContent = options.okText || "ตกลง"; ok.onclick = () => finish(options.confirm ? true : undefined); actions.append(ok);
+      const ok = document.createElement("button"); ok.type = "button"; ok.className = "ui-dialog-primary" + (options.danger ? " danger" : ""); ok.textContent = options.okText || "ตกลง"; ok.onclick = () => finish(options.confirm ? true : undefined); actions.append(ok);
       box.append(close, heading, text, actions);
       layer.append(box);
       document.body.append(layer);
       layer.addEventListener("click", (e) => { if (e.target === layer) finish(false); });
       layer.addEventListener("cancel", (e) => { e.preventDefault(); finish(false); });
       layer.showModal();
-      ok.focus();
+      (options.danger && cancel ? cancel : ok).focus();
     });
   }
   function addPasswordToggles() {

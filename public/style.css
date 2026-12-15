@@ -876,3 +876,10 @@ dialog.ui-dialog-backdrop::backdrop { background:#000a; backdrop-filter:blur(8px
 .gate .password-field input { margin:0; }
 .miniForm .password-field { flex:0 1 178px; width:178px; }
 .miniForm .password-field input { width:100%; }
+
+/* Destructive confirmation: neutral cancel on the left, red commit on the right. */
+.ui-dialog-primary.danger { color:#fff; background:#c83d49; border:1px solid #f06b75; box-shadow:0 5px 16px rgba(200,61,73,.2); }
+.ui-dialog-primary.danger:hover { background:#dc4652; }
+.ui-dialog-actions button { min-width:96px; }
+.ui-dialog-secondary { order:0; }
+.ui-dialog-primary { order:1; }

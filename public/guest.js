@@ -314,12 +314,12 @@
         await api("/fs/skip", { room: ROOM, token: adminToken, id: S.now.id });
         toast("ข้ามแล้ว", "ok");
       }
-      if (ad && ad.dataset.admin === "clear" && await window.FakUI.confirm(window.t("ล้างคิวทั้งหมดของห้องนี้?"))) {
+      if (ad && ad.dataset.admin === "clear" && await window.FakUI.confirm(window.t("ล้างคิวทั้งหมดของห้องนี้?"), { title: window.t("ยืนยันการล้างคิว"), okText: window.t("ล้างคิว"), cancelText: window.t("ยกเลิก"), danger: true })) {
         await api("/fs/host/clear", { room: ROOM, token: adminToken });
         toast("ล้างคิวแล้ว", "ok");
       }
       if (ad && ad.dataset.admin === "close") {
-        if (!await window.FakUI.confirm(`${window.t("ปิดห้อง")} ${ROOM}?`)) return;
+        if (!await window.FakUI.confirm(`${window.t("ปิดห้อง")} ${ROOM}?`, { title: window.t("ยืนยันการปิดห้อง"), okText: window.t("ปิดห้อง"), cancelText: window.t("ยกเลิก"), danger: true })) return;
         await api("/fs/admin/close", { room: ROOM, token: adminToken });
         showClosed("admin");
       }

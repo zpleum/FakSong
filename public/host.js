@@ -1065,7 +1065,7 @@
     } catch (_) {}
   };
   $("#cClear").onclick = async () => {
-    if (!S || !await window.FakUI.confirm(window.t("ล้างคิวทั้งหมดใช่ไหม?"))) return;
+    if (!S || !await window.FakUI.confirm(window.t("ล้างคิวทั้งหมดใช่ไหม?"), { title: window.t("ยืนยันการล้างคิว"), okText: window.t("ล้างคิว"), cancelText: window.t("ยกเลิก"), danger: true })) return;
     if (!S.queue.length) { toast("คิวว่าง ไม่มีเพลงให้ล้าง", "info"); return; }
     try {
       await post("/fs/host/clear");
@@ -1073,7 +1073,7 @@
     } catch (_) {}
   };
   $("#cClose").onclick = async () => {
-    if (!await window.FakUI.confirm(window.t("ปิดห้อง") + " " + ROOM + "?")) return;
+    if (!await window.FakUI.confirm(window.t("ปิดห้อง") + " " + ROOM + "?", { title: window.t("ยืนยันการปิดห้อง"), okText: window.t("ปิดห้อง"), cancelText: window.t("ยกเลิก"), danger: true })) return;
     const sessionToken = token;
     try {
       await post("/fs/admin/close");
