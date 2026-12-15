@@ -824,6 +824,7 @@ STATIC = {
     "/style.css": "style.css",
     "/landing.js": "landing.js",
     "/i18n.js": "i18n.js",
+    "/ui.js": "ui.js",
     "/guest.js": "guest.js",
     "/fak.js": "fak.js",
     "/host.js": "host.js",
