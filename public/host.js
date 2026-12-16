@@ -19,6 +19,11 @@
   if (!Number.isFinite(volume)) volume = 100;
   volume = Math.max(0, Math.min(100, volume));
   let muted = store.get("fs.muted") === "1";
+  let lyricsEnabled = store.get("fs.lyrics." + ROOM) === "1";
+  let lyricsTrackId = null, lyricsRequestForId = null, lyricsData = null, lyricsCreditFor = null;
+  let lyricsRenderedLineKey = null, lyricsSectionLineIndex = null, lyricsSectionTimer = null;
+  let lyricsSyncToastTimer = null;
+  let fullscreenAutoLyrics = false;
   let playbackSpeed = Number(store.get("fs.speed") || "1");
   if (![0.5, 0.75, 1, 1.25, 1.5, 2].includes(playbackSpeed)) playbackSpeed = 1;
   let speedDropdown = null;
@@ -446,12 +451,17 @@
     $("#idle").classList.toggle("hidden", !!now);
     $("#nowTitle").innerHTML = now ? esc(now.title) : window.t("ยังไม่มีเพลง");
     document.title = "FakSong";
+    updateLyricsTrack(now);
 
     renderPlayButton();
     $("#cPlay").disabled = !now;
     $("#cSkip").disabled = !now;
+    $("#cRestart").disabled = !now;
     const accL = $("#cAcceptLabel");
-    if (accL) accL.textContent = window.t(S.accepting === false ? "เปิดรับเพลง" : "หยุดรับเพลง");
+    const acceptingPaused = S.accepting === false;
+    if (accL) accL.textContent = window.t(acceptingPaused ? "เปิดรับเพลง" : "หยุดรับเพลง");
+    $("#cAccept").setAttribute("aria-pressed", String(acceptingPaused));
+    $("#cAccept").title = window.t(acceptingPaused ? "เปิดรับเพลง" : "หยุดรับเพลง");
 
     $("#guestCount").textContent = (S.guests || 0) + " " + window.t("ออนไลน์");
     $("#qcount").textContent = S.queue.length ? S.queue.length + " " + window.t("เพลง") : "";
@@ -488,6 +498,192 @@
     banner._t = setTimeout(() => $("#banner").classList.add("hidden"), 5200);
   }
 
+  function updateLyricsButton() {
+    const syncHint = lyricsEnabled ? " · " + window.t("ปรับซิงก์เนื้อเพลงด้วย") + " Shift+←/→ (1s)" : "";
+    const button = $("#lyricsToggle");
+    if (button) {
+      button.setAttribute("aria-pressed", String(lyricsEnabled));
+      button.classList.toggle("is-on", lyricsEnabled);
+      button.title = window.t(lyricsEnabled ? "ปิดเนื้อเพลง" : "เปิดเนื้อเพลง") + " (Shift+L)" + syncHint;
+    }
+    const fullscreenButton = $("#fullscreenLyricsToggle");
+    if (fullscreenButton) {
+      fullscreenButton.setAttribute("aria-pressed", String(lyricsEnabled));
+      fullscreenButton.setAttribute("aria-label", window.t(lyricsEnabled ? "ปิดเนื้อเพลง" : "เปิดเนื้อเพลง"));
+      fullscreenButton.title = window.t(lyricsEnabled ? "ปิดเนื้อเพลง" : "เปิดเนื้อเพลง") + " (Shift+L)" + syncHint;
+    }
+  }
+
+  function lyricsOffset() {
+    const videoId = S?.now?.videoId;
+    if (!videoId) return 0;
+    const value = Number(store.get("fs.lyricsOffset." + videoId));
+    return Number.isFinite(value) ? Math.max(-120, Math.min(120, value)) : 0;
+  }
+
+  function adjustLyricsOffset(delta) {
+    const videoId = S?.now?.videoId;
+    if (!videoId || !lyricsEnabled || !lyricsData) return;
+    const next = Math.round(Math.max(-120, Math.min(120, lyricsOffset() + delta)) * 10) / 10;
+    store.set("fs.lyricsOffset." + videoId, String(next));
+    renderLyricsAt(currentPosition());
+    clearTimeout(lyricsSyncToastTimer);
+    lyricsSyncToastTimer = setTimeout(() => {
+      const sign = next > 0 ? "+" : "";
+      toast(window.t("ปรับซิงก์เนื้อเพลงแล้ว") + " " + sign + next.toFixed(1) + "s", "info");
+    }, 350);
+  }
+
+  function updateLyricsTrack(now) {
+    const id = now?.id || null;
+    if (id === lyricsTrackId) return;
+    lyricsTrackId = id;
+    lyricsData = null;
+    lyricsCreditFor = null;
+    lyricsRequestForId = null;
+    resetLyricsPresentation();
+    renderLyricsAt(0);
+    if (id && lyricsEnabled) requestLyrics(now);
+  }
+
+  function resetLyricsPresentation() {
+    lyricsRenderedLineKey = null;
+    lyricsSectionLineIndex = null;
+    clearTimeout(lyricsSectionTimer);
+    lyricsSectionTimer = null;
+    const section = $("#lyricsSection");
+    const current = $("#lyricsCurrent");
+    if (current) current.textContent = "";
+    if (section) {
+      section.classList.remove("is-visible");
+      section.classList.add("hidden");
+      section.textContent = "";
+    }
+  }
+
+  async function requestLyrics(track) {
+    if (!track?.id || !lyricsEnabled || lyricsRequestForId === track.id) return;
+    lyricsRequestForId = track.id;
+    renderLyricsAt(0);
+    try {
+      const response = await fetch("/fs/lyrics?" + new URLSearchParams({ room: ROOM, token }));
+      if (!response.ok) throw new Error("lyrics lookup failed");
+      const data = await response.json();
+      if (lyricsTrackId !== track.id) return;
+      lyricsData = Array.isArray(data.lines) && data.lines.length ? data : null;
+      lyricsRequestForId = null;
+      if (!lyricsData) resetLyricsPresentation();
+      renderLyricsAt(currentPosition());
+      if (!lyricsData && lyricsEnabled) toast(window.t("ไม่พบเนื้อเพลง"));
+    } catch (error) {
+      if (error.name !== "AbortError" && lyricsTrackId === track.id && lyricsEnabled) {
+        lyricsData = null;
+        lyricsRequestForId = null;
+        renderLyricsAt(0);
+        toast(window.t("หาเนื้อเพลงไม่สำเร็จ"), "err");
+      }
+    } finally {
+      if (lyricsRequestForId === track.id) lyricsRequestForId = null;
+    }
+  }
+
+  function renderLyricsAt(position) {
+    const overlay = $("#lyricsOverlay");
+    if (!overlay) return;
+    const active = lyricsEnabled && !!S?.now && (!!lyricsData || lyricsRequestForId === S.now.id);
+    overlay.classList.toggle("hidden", !active);
+    overlay.setAttribute("aria-hidden", String(!active));
+    if (!active) return;
+
+    const credit = $("#lyricsCredit");
+    if (!lyricsData) {
+      $("#lyricsCurrent").textContent = lyricsRequestForId ? window.t("กำลังหาเนื้อเพลง…") : "";
+      $("#lyricsSection").classList.add("hidden");
+      if (lyricsCreditFor) credit.replaceChildren();
+      lyricsCreditFor = null;
+      credit.classList.add("hidden");
+      return;
+    }
+
+    const lines = lyricsData.lines;
+    const timed = lines.some((line) => line.time !== null && line.time !== undefined && Number.isFinite(Number(line.time)));
+    const lyricPosition = position - lyricsOffset();
+    let index = timed ? -1 : 0;
+    if (timed) {
+      for (let i = 0; i < lines.length; i++) {
+        if (Number(lines[i].time) <= lyricPosition) index = i;
+        else break;
+      }
+    }
+    const line = index >= 0 ? lines[index] : null;
+    const current = $("#lyricsCurrent");
+    const lineKey = line ? `${lyricsTrackId}:${index}:${line.text}` : `${lyricsTrackId}:waiting`;
+    if (lineKey !== lyricsRenderedLineKey) {
+      current.textContent = line?.text || "";
+      lyricsRenderedLineKey = lineKey;
+      if (line?.text && typeof current.animate === "function") {
+        current.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
+      }
+    }
+
+    const section = $("#lyricsSection");
+    if (line?.section && index !== lyricsSectionLineIndex) {
+      clearTimeout(lyricsSectionTimer);
+      lyricsSectionLineIndex = index;
+      section.textContent = line.section;
+      section.classList.remove("hidden", "is-visible");
+      requestAnimationFrame(() => section.classList.add("is-visible"));
+      lyricsSectionTimer = setTimeout(() => {
+        section.classList.remove("is-visible");
+        lyricsSectionTimer = setTimeout(() => section.classList.add("hidden"), 240);
+      }, 1900);
+    } else if (!line?.section && index !== lyricsSectionLineIndex) {
+      lyricsSectionLineIndex = null;
+    }
+
+    if (lyricsCreditFor !== lyricsData) {
+      const source = lyricsData.source || "Lyrics";
+      const sourceUrl = /^https:\/\//i.test(lyricsData.sourceUrl || "") ? lyricsData.sourceUrl : "https://lrclib.net/";
+      credit.replaceChildren();
+      const sourceLink = document.createElement("a");
+      sourceLink.href = sourceUrl;
+      sourceLink.target = "_blank";
+      sourceLink.rel = "noopener noreferrer";
+      sourceLink.textContent = source === "Unison" ? "Lyrics from Unison" : window.t("เนื้อเพลงจาก") + " " + source;
+      credit.append(sourceLink);
+      if (lyricsData.submitter) {
+        credit.append(document.createTextNode(" · "));
+        const submitter = document.createElement("a");
+        submitter.href = /^https:\/\//i.test(lyricsData.submitterUrl || "") ? lyricsData.submitterUrl : sourceUrl;
+        submitter.target = "_blank";
+        submitter.rel = "noopener noreferrer";
+        submitter.textContent = lyricsData.submitter;
+        credit.append(submitter);
+      }
+      lyricsCreditFor = lyricsData;
+    }
+    credit.classList.remove("hidden");
+  }
+
+  function setLyricsEnabled(enabled, announce = false) {
+    lyricsEnabled = !!enabled;
+    store.set("fs.lyrics." + ROOM, lyricsEnabled ? "1" : "0");
+    updateLyricsButton();
+    if (!lyricsEnabled) resetLyricsPresentation();
+    if (lyricsEnabled && S?.now && lyricsData && lyricsTrackId === S.now.id) renderLyricsAt(currentPosition());
+    else if (lyricsEnabled && S?.now) requestLyrics(S.now);
+    else renderLyricsAt(0);
+    if (announce) toast(window.t(lyricsEnabled ? "เปิดเนื้อเพลงแล้ว" : "ปิดเนื้อเพลงแล้ว"));
+  }
+  function toggleLyrics() {
+    fullscreenAutoLyrics = false;
+    setLyricsEnabled(!lyricsEnabled, true);
+  }
+  $("#lyricsToggle").addEventListener("click", toggleLyrics);
+  $("#fullscreenLyricsToggle").addEventListener("click", toggleLyrics);
+  $("#exitFullscreen").addEventListener("click", () => setVideoFullscreen(false));
+  updateLyricsButton();
+
   function tick() {
     if (!S || !S.now) {
       $("#prog").style.width = "0";
@@ -495,6 +691,8 @@
       $("#seekRange").disabled = true;
       $("#pos").textContent = "0:00";
       $("#dur").textContent = "0:00";
+      $("#seekRange").setAttribute("aria-valuetext", "0:00 / 0:00");
+      renderLyricsAt(0);
       return;
     }
     const pb = S.playback;
@@ -520,8 +718,15 @@
     if (!seeking) seek.value = dur ? String(Math.round(Math.min(1, pos / dur) * 1000)) : "0";
     $("#pos").textContent = fmt(pos);
     $("#dur").textContent = fmt(dur);
+    seek.setAttribute("aria-valuetext", fmt(pos) + " / " + fmt(dur));
+    renderLyricsAt(pos);
   }
   setInterval(tick, 1000);
+  setInterval(() => {
+    if (lyricsEnabled && lyricsData && S?.now && lyricsTrackId === S.now.id) {
+      renderLyricsAt(currentPosition());
+    }
+  }, 250);
 
   let player = null, playerReady = false, ytReady = false, currentItemId = null, seeking = false;
   let apiRequested = false, apiRequestedAt = 0, fbTimer = null, plainStart = 0;
@@ -544,6 +749,8 @@
     const playing = wantsPlayback();
     const label = $("#cPlayLabel");
     if (label) label.textContent = window.t(playing ? "หยุด" : "เล่น");
+    $("#cPlay").setAttribute("aria-pressed", String(playing));
+    $("#cPlay").title = window.t(playing ? "หยุด" : "เล่น") + " (Space)";
     const icon = $("#cPlay use");
     if (icon) icon.setAttribute("href", playing ? "#i-pause" : "#i-play");
   }
@@ -989,6 +1196,7 @@
     try { if (playerReady) player.setVolume(volume); } catch (_) {}
     $("#volumeRange").value = String(volume);
     $("#volumeRange").style.setProperty("--volume-level", volume + "%");
+    $("#volumeRange").setAttribute("aria-valuetext", volume + "%");
     $("#volumeLabel").textContent = volume + "%";
     if (!quiet) toast(window.t("ระดับเสียง") + " " + volume + "%");
   }
@@ -1111,16 +1319,23 @@
   function fsElement() {
     return document.fullscreenElement || document.webkitFullscreenElement || null;
   }
+  function fullscreenMode() {
+    const element = fsElement();
+    if (element === $("#stage") || document.body.classList.contains("video-fullscreen")) return "video";
+    if (element || document.body.classList.contains("immersive")) return "page";
+    return "";
+  }
   function fsActive() {
-    return !!(fsElement() || document.body.classList.contains("immersive"));
+    return !!fullscreenMode();
   }
   function syncStageToQrFrame() {
     const stage = $("#stage");
     const card = $(".join-card");
     if (!stage || !card) return;
+    const stageFullscreen = fsElement() === stage || document.body.classList.contains("video-fullscreen");
     const sideBySide =
       window.matchMedia("(orientation: landscape)").matches &&
-      !document.body.classList.contains("immersive");
+      !document.body.classList.contains("immersive") && !stageFullscreen;
     if (!sideBySide) {
       stage.style.height = "";
       return;
@@ -1141,18 +1356,47 @@
     }
   }, 300);
   function syncFsUI() {
-    const l = $("#cFullLabel");
-    const on = fsActive();
-    if (l) l.textContent = window.t(on ? "ออกจากเต็มจอ" : "เต็มจอ");
+    const mode = fullscreenMode();
+    const pageOn = mode === "page";
+    const videoOn = mode === "video";
+    const pageLabel = $("#cFullLabel");
+    const videoLabel = $("#cVideoFullLabel");
+    if (pageLabel) pageLabel.textContent = window.t(pageOn ? "ออกจากเต็มจอ" : "เต็มจอ");
+    if (videoLabel) videoLabel.textContent = window.t(videoOn ? "ออกจากเต็มคลิป" : "เต็มคลิป");
+    $("#cFull").setAttribute("aria-pressed", String(pageOn));
+    $("#cFull").title = window.t(pageOn ? "ออกจากเต็มจอ" : "เต็มจอ") + " (F)";
+    $("#cVideoFull").setAttribute("aria-pressed", String(videoOn));
+    $("#cVideoFull").title = window.t(videoOn ? "ออกจากเต็มคลิป" : "เต็มคลิป") + " (Shift+F)";
+    const exitVideo = $("#exitFullscreen");
+    if (exitVideo) {
+      exitVideo.setAttribute("aria-label", window.t("ออกจากเต็มคลิป"));
+      exitVideo.title = window.t("ออกจากเต็มคลิป");
+    }
+    const on = !!mode;
     if (on !== lastFsState) {
       lastFsState = on;
       report({ fullscreen: on });
     }
     syncStageToQrFrame();
   }
+  // Set localized button tooltips on first load, before the first resize or
+  // fullscreen change event can trigger a UI sync.
+  lastFsState = fsActive();
+  syncFsUI();
+
   async function setFullscreen(on) {
     try {
       if (on) {
+        if (fullscreenMode() === "page") return;
+        if (fullscreenMode() === "video") {
+          document.body.classList.remove("video-fullscreen");
+          const current = fsElement();
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (current && exit) {
+            try { await exit.call(document); } catch (_) {}
+          }
+          restoreFullscreenLyrics();
+        }
         const el = document.documentElement;
         const req = el.requestFullscreen || el.webkitRequestFullscreen;
         if (!fsElement() && req) {
@@ -1167,6 +1411,7 @@
           document.body.classList.add("immersive");
         }
       } else {
+        if (fullscreenMode() !== "page") return;
         document.body.classList.remove("immersive");
         const current = fsElement();
         if (current) {
@@ -1182,9 +1427,65 @@
     } catch (_) {}
     syncFsUI();
   }
-  function toggleFullscreen() { setFullscreen(!fsActive()); }
+  async function setVideoFullscreen(on) {
+    try {
+      if (on) {
+        if (fullscreenMode() === "video") return;
+        if (fullscreenMode() === "page") {
+          document.body.classList.remove("immersive");
+          const current = fsElement();
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (current && exit) {
+            try { await exit.call(document); } catch (_) {}
+          }
+        }
+        if (S?.now && !lyricsEnabled) {
+          fullscreenAutoLyrics = true;
+          setLyricsEnabled(true, false);
+        }
+        const el = $("#stage");
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (!fsElement() && req) {
+          try {
+            const p = req.call(el);
+            if (p && p.then) await p;
+            document.body.classList.remove("immersive", "video-fullscreen");
+          } catch (_) {
+            document.body.classList.add("video-fullscreen");
+          }
+        } else if (!req) {
+          document.body.classList.add("video-fullscreen");
+        }
+      } else {
+        if (fullscreenMode() !== "video") return;
+        document.body.classList.remove("video-fullscreen");
+        const current = fsElement();
+        if (current) {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exit) {
+            try {
+              const p = exit.call(document);
+              if (p && p.then) await p;
+            } catch (_) {}
+          }
+        }
+        restoreFullscreenLyrics();
+      }
+    } catch (_) {}
+    syncFsUI();
+  }
+  function restoreFullscreenLyrics() {
+    if (!fullscreenAutoLyrics) return;
+    fullscreenAutoLyrics = false;
+    setLyricsEnabled(false, false);
+  }
+  function toggleFullscreen() { setFullscreen(fullscreenMode() !== "page"); }
   function handleFsChange() {
-    if (!fsElement()) document.body.classList.remove("immersive");
+    if (!fsElement()) {
+      const wasVideo = document.body.classList.contains("video-fullscreen") || fullscreenAutoLyrics;
+      document.body.classList.remove("immersive", "video-fullscreen");
+      if (wasVideo) restoreFullscreenLyrics();
+    }
     syncFsUI();
   }
   document.addEventListener("fullscreenchange", handleFsChange);
@@ -1200,7 +1501,7 @@
     const seekFocused = e.target.id === "seekRange";
     if (e.target.closest?.("input, textarea, select, [contenteditable='true']") && !seekFocused) return;
     if (e.code === "Space" && e.target.closest?.("button")) return;
-    if (seekFocused && e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    if (seekFocused && e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.code !== "KeyF" && !(e.shiftKey && e.code === "KeyL")) return;
     // Use physical letter keys so shortcuts keep working with Thai input layout.
     const key = e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
     if (key === "h" && e.shiftKey && !e.repeat) {
@@ -1208,6 +1509,9 @@
       const surfaces = [...document.querySelectorAll("#idle, .join-card")];
       const hide = surfaces.some((surface) => !surface.classList.contains("qr-hidden"));
       surfaces.forEach((surface) => setQrVisibility(surface, hide));
+    } else if (key === "l" && e.shiftKey && !e.repeat) {
+      e.preventDefault();
+      toggleLyrics();
     } else if (e.code === "Space") {
       e.preventDefault();
       togglePlay();
@@ -1217,7 +1521,10 @@
     } else if (key === "r" && !e.repeat) {
       e.preventDefault();
       restart();
-    } else if (key === "f" && !e.repeat) {
+    } else if (key === "f" && e.shiftKey && !e.repeat) {
+      e.preventDefault();
+      setVideoFullscreen(fullscreenMode() !== "video");
+    } else if (key === "f" && !e.shiftKey && !e.repeat) {
       e.preventDefault();
       toggleFullscreen();
     } else if (key === "m" && !e.repeat) {
@@ -1229,6 +1536,9 @@
     } else if (key === "k" && !e.repeat) {
       e.preventDefault();
       document.querySelector(".control-meta .summary-btn")?.click();
+    } else if (!seekFocused && e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") && lyricsEnabled && lyricsData) {
+      e.preventDefault();
+      adjustLyricsOffset(e.key === "ArrowRight" ? 1 : -1);
     } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && currentPlayerReady()) {
       e.preventDefault();
       const duration = Number(player.getDuration() || S?.playback?.dur || S?.now?.duration || 0);
@@ -1242,7 +1552,8 @@
       setVolume(volume + (e.key === "ArrowUp" ? 5 : -5), true);
     }
   });
-  $("#cFull").onclick = () => toggleFullscreen();
+  $("#cFull").onclick = () => setFullscreen(fullscreenMode() !== "page");
+  $("#cVideoFull").onclick = () => setVideoFullscreen(fullscreenMode() !== "video");
   const hostSettingsDialog = $("#hostSettingsDialog");
   $("#openHostSettings").addEventListener("click", () => {
     if (!S) return;

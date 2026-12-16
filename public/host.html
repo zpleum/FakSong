@@ -32,6 +32,8 @@
   <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 4v8"/><path d="M7 6.5a7 7 0 1 0 10 0"/></symbol>
   <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M9 21h6"/><path d="M12 17v4"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.8 1.8 0 1 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 1 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3H3.7a1.8 1.8 0 1 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 1 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 1 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z"/></symbol>
+  <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 5.5h16M4 10h11M4 14.5h16M4 19h9"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
 </defs></svg>
 
 <div id="startOv">
@@ -88,26 +90,45 @@
         <div class="t" id="bT"></div>
         <div class="b" id="bB"></div>
       </div>
+      <div class="lyrics-overlay hidden" id="lyricsOverlay" aria-hidden="true">
+        <div class="lyrics-copy">
+          <div class="lyrics-current" id="lyricsCurrent"></div>
+          <div class="lyrics-section hidden" id="lyricsSection" aria-live="polite"></div>
+        </div>
+        <a class="lyrics-credit hidden" id="lyricsCredit" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+      <div class="stage-fullscreen-actions" id="stageFullscreenActions">
+        <button id="fullscreenLyricsToggle" type="button" aria-label="เปิดเนื้อเพลง" aria-pressed="false" title="เปิด/ปิดเนื้อเพลง (Shift+L)"><svg class="ic"><use href="#i-lyrics"></use></svg></button>
+        <button id="exitFullscreen" type="button" aria-label="ออกจากเต็มจอ" title="ออกจากเต็มจอ"><svg class="ic"><use href="#i-close"></use></svg></button>
+      </div>
     </div>
 
     <div class="controls">
       <div class="nowtitle" id="nowTitle">ยังไม่มีเพลง</div>
-      <div class="control-main" role="group" aria-label="Playback controls">
-        <button class="btn small ghost" id="cPlay" title="เล่น/หยุด (Space)"><svg class="ic solid"><use href="#i-pause"></use></svg><span id="cPlayLabel">หยุด</span><kbd>Space</kbd></button>
-        <button class="btn small ghost" id="cSkip" title="ข้ามเพลง (N)"><svg class="ic solid"><use href="#i-skip"></use></svg>ข้ามเพลง<kbd>N</kbd></button>
-        <button class="btn small ghost" id="cRestart" title="เริ่มใหม่ (R)"><svg class="ic"><use href="#i-restart"></use></svg>เริ่มใหม่<kbd>R</kbd></button>
+      <div class="control-main" role="group" aria-label="ควบคุมเพลงและเสียง">
+        <div class="playback-actions" role="group" aria-label="ควบคุมเพลง">
+          <button class="btn small ghost" id="cPlay" title="เล่น/หยุด (Space)"><svg class="ic solid"><use href="#i-pause"></use></svg><span id="cPlayLabel">หยุด</span><kbd>Space</kbd></button>
+          <button class="btn small ghost" id="cSkip" title="ข้ามเพลง (N)"><svg class="ic solid"><use href="#i-skip"></use></svg>ข้ามเพลง<kbd>N</kbd></button>
+          <button class="btn small ghost" id="cRestart" title="เริ่มใหม่ (R)"><svg class="ic"><use href="#i-restart"></use></svg>เริ่มใหม่<kbd>R</kbd></button>
+          <button class="btn small ghost lyrics-toggle" id="lyricsToggle" type="button" aria-pressed="false" title="เปิด/ปิดเนื้อเพลง (Shift+L)"><svg class="ic"><use href="#i-lyrics"></use></svg><span>เนื้อเพลง</span><kbd>Shift+L</kbd></button>
+        </div>
         <div class="audio-controls">
           <label class="volume-control" for="volumeRange" title="ปรับเสียงด้วยปุ่มลูกศรขึ้น/ลง"><svg class="ic"><use href="#i-vol"></use></svg><input id="volumeRange" type="range" min="0" max="100" step="1" value="100" aria-label="ระดับเสียง"><output id="volumeLabel" for="volumeRange">100%</output><kbd>↑↓</kbd></label>
           <button class="btn small ghost icononly" id="muteToggle" type="button" aria-label="ปิดเสียง" title="ปิดเสียง (M)"><svg class="ic"><use href="#i-vol"></use></svg></button>
           <div class="speed-control" title="ความเร็วคลิป"><span>ความเร็ว</span><div id="speedDropdownMount"></div></div>
         </div>
       </div>
-      <div class="control-tools" role="group" aria-label="Room controls">
+      <div class="control-tools" role="group" aria-label="ควบคุมห้อง">
         <div class="room-actions" role="group" aria-label="จัดการห้อง">
-          <button class="btn small ghost" id="cFull"><svg class="ic"><use href="#i-expand"></use></svg><span id="cFullLabel">เต็มจอ</span></button>
-          <button class="btn small ghost" id="cAccept"><svg class="ic"><use href="#i-lock"></use></svg><span id="cAcceptLabel">หยุดรับเพลง</span></button>
-          <button class="btn small danger" id="cClear"><svg class="ic"><use href="#i-trash"></use></svg>ล้างคิว</button>
-          <button class="btn small danger" id="cClose"><svg class="ic"><use href="#i-power"></use></svg>ปิดห้อง</button>
+          <div class="room-actions-primary">
+            <button class="btn small ghost" id="cFull" aria-pressed="false" title="เต็มจอ (F)"><svg class="ic"><use href="#i-expand"></use></svg><span id="cFullLabel">เต็มจอ</span></button>
+            <button class="btn small ghost" id="cVideoFull" aria-pressed="false" title="เต็มคลิป (Shift+F)"><svg class="ic"><use href="#i-monitor"></use></svg><span id="cVideoFullLabel">เต็มคลิป</span></button>
+            <button class="btn small ghost" id="cAccept" aria-pressed="false"><svg class="ic"><use href="#i-lock"></use></svg><span id="cAcceptLabel">หยุดรับเพลง</span></button>
+          </div>
+          <div class="room-actions-danger" role="group" aria-label="การทำงานที่ย้อนกลับไม่ได้">
+            <button class="btn small danger" id="cClear"><svg class="ic"><use href="#i-trash"></use></svg>ล้างคิว</button>
+            <button class="btn small danger" id="cClose"><svg class="ic"><use href="#i-power"></use></svg>ปิดห้อง</button>
+          </div>
         </div>
         <div class="control-meta" role="group" aria-label="ตั้งค่าและสรุปอันดับ">
           <button class="btn small ghost" id="openHostSettings" type="button" title="ตั้งค่าห้อง (I)"><svg class="ic"><use href="#i-settings"></use></svg>ตั้งค่าห้อง<kbd>I</kbd></button>

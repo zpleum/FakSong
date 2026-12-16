@@ -20,6 +20,7 @@ import time
 import traceback
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -51,6 +52,646 @@ VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 NAME_BAD_RE = re.compile(r'[/\\?#%&=+:;@$^*"<>|{}\[\]`]')
 MAX_QUEUE = 300
 GUEST_STALE = 75          # seconds until a guest is no longer counted online
+
+LYRICS_CACHE = {}
+LYRICS_CACHE_LOCK = threading.Lock()
+LYRICS_CACHE_TTL = 6 * 60 * 60
+LYRICS_MISS_CACHE_TTL = 2 * 60
+LYRICS_UA = "FakSong/1.0 (https://github.com/zpleum/FakSong)"
+
+
+def _lyrics_http(url: str, timeout: float = 2.5, headers=None) -> str:
+    request_headers = {"User-Agent": LYRICS_UA, "Accept": "application/json, application/xml, text/plain, */*"}
+    request_headers.update(headers or {})
+    req = urllib.request.Request(url, headers=request_headers)
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        return response.read(1_500_000).decode("utf-8", "replace")
+
+
+def _lyrics_time(value) -> float | None:
+    if value is None:
+        return None
+    value = str(value).strip()
+    try:
+        if value.endswith("ms"):
+            return float(value[:-2]) / 1000
+        if value.endswith("s"):
+            return float(value[:-1])
+        parts = value.split(":")
+        if len(parts) == 3:
+            return float(parts[0]) * 3600 + float(parts[1]) * 60 + float(parts[2])
+        if len(parts) == 2:
+            return float(parts[0]) * 60 + float(parts[1])
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _lyrics_section(value) -> str:
+    value = str(value or "").strip().strip("[](){}")
+    match = re.search(r"(?i)(pre[- ]?chorus|post[- ]?chorus|chorus|verse|bridge|intro|outro|hook|refrain|instrumental)(?:\s*\d+)?", value)
+    if not match:
+        return ""
+    label = re.sub(r"\s+", " ", match.group(0).replace("-", " ")).title()
+    return label.replace("Pre Chorus", "Pre-Chorus").replace("Post Chorus", "Post-Chorus")
+
+
+def _lyrics_duration_matches(item: dict, duration) -> bool:
+    delta = _lyrics_duration_delta(item, duration)
+    if delta is None:
+        return True
+    return delta <= _lyrics_duration_tolerance(duration)
+
+
+def _lyrics_duration_tolerance(duration) -> float:
+    try:
+        expected = float(duration or 0)
+    except (TypeError, ValueError):
+        expected = 0
+    return max(45, expected * 0.25)
+
+
+def _lyrics_duration_delta(item: dict, duration):
+    try:
+        expected = float(duration or 0)
+    except (TypeError, ValueError):
+        expected = 0
+    if expected <= 0:
+        return None
+    raw = item.get("duration") or item.get("duration_secs") or item.get("totalDuration")
+    actual = _lyrics_time(raw)
+    if actual is None:
+        return None
+    if actual > 10000:
+        actual /= 1000
+    return abs(actual - expected)
+
+
+def _lyrics_lrc(value: str) -> list[dict]:
+    rows = []
+    stamp = re.compile(r"\[(\d{1,3}):(\d{2}(?:\.\d+)?)\]")
+    pending_section = ""
+    for raw in (value or "").splitlines():
+        matches = list(stamp.finditer(raw))
+        if not matches:
+            if raw.strip().startswith(("[ar:", "[ti:", "[al:", "[by:", "[re:", "[ve:")):
+                continue
+            section = _lyrics_section(raw)
+            if section:
+                pending_section = section
+            continue
+        text = stamp.sub("", raw).strip()
+        inline_section = re.match(r"^\[([^\]]+)\]\s*", text)
+        if inline_section:
+            pending_section = _lyrics_section(inline_section.group(1)) or pending_section
+            text = text[inline_section.end():].strip()
+        if not text or text.startswith(("[ar:", "[ti:", "[al:", "[by:", "[re:", "[ve:")):
+            continue
+        for match in matches:
+            row = {"time": int(match.group(1)) * 60 + float(match.group(2)), "text": text}
+            if pending_section:
+                row["section"] = pending_section
+            rows.append(row)
+        pending_section = ""
+    rows.sort(key=lambda row: row["time"])
+    return rows
+
+
+def _lyrics_ttml(value: str) -> list[dict]:
+    try:
+        root = ET.fromstring(value)
+    except (ET.ParseError, ValueError, TypeError):
+        return []
+    rows = []
+    for node in root.iter():
+        if node.tag.rsplit("}", 1)[-1].lower() != "p":
+            continue
+        at = _lyrics_time(node.attrib.get("begin") or node.attrib.get("start"))
+        text = "".join(node.itertext()).replace("\n", " ").strip()
+        text = re.sub(r"\s+", " ", text)
+        if at is not None and text:
+            row = {"time": at, "text": text}
+            section = _lyrics_section(" ".join(node.attrib.values()))
+            if section:
+                row["section"] = section
+            rows.append(row)
+    rows.sort(key=lambda row: row["time"])
+    previous_section = ""
+    for row in rows:
+        section = row.get("section", "")
+        if section and section != previous_section:
+            previous_section = section
+        else:
+            row.pop("section", None)
+    return rows
+
+
+def _lyrics_plain(value: str) -> list[dict]:
+    return [{"time": None, "text": line.strip()} for line in (value or "").splitlines() if line.strip()]
+
+
+def _lyrics_kpoe(data: dict, duration_hint=0) -> list[dict]:
+    lyrics = data.get("lyrics") if isinstance(data, dict) else None
+    if not isinstance(lyrics, list):
+        return []
+    rows = []
+    metadata = data.get("metadata") or {}
+    duration = _lyrics_time(metadata.get("totalDuration")) if isinstance(metadata, dict) else None
+    duration = duration or float(duration_hint or 0)
+    raw_times = []
+    for line in lyrics:
+        if not isinstance(line, dict) or line.get("time") is None:
+            continue
+        try:
+            raw_times.append(float(line["time"]))
+        except (TypeError, ValueError):
+            pass
+    # LyricsPlus KPOE stores times in milliseconds; a few mirrors expose seconds instead.
+    millis = bool(raw_times and (max(raw_times) > duration + 10 if duration else max(raw_times) > 10000))
+    for line in lyrics:
+        if not isinstance(line, dict):
+            continue
+        raw_time = line.get("time", line.get("startTime"))
+        at = _lyrics_time(raw_time)
+        if at is not None and millis:
+            at /= 1000
+        text = line.get("text") or ""
+        if not text:
+            syllables = line.get("syllabus") or line.get("syllables") or []
+            if isinstance(syllables, list):
+                text = "".join(str(part.get("text") or "") for part in syllables if isinstance(part, dict))
+        text = re.sub(r"\s+", " ", str(text)).strip()
+        if text:
+            row = {"time": at, "text": text}
+            section = _lyrics_section(line.get("section"))
+            if section:
+                row["section"] = section
+            rows.append(row)
+    rows.sort(key=lambda row: row["time"] if row["time"] is not None else float("inf"))
+    return rows
+
+
+def _lyrics_result(lines, source: str, source_url: str, *, synced=True, quality=1, match="metadata", duration=None, submitter="", submitter_url=""):
+    if not lines:
+        return None
+    return {"lines": lines, "source": source, "sourceUrl": source_url,
+            "synced": bool(synced and any(line.get("time") is not None for line in lines)),
+            "quality": quality, "match": match, "duration": _lyrics_time(duration),
+            "submitter": submitter or "", "submitterUrl": submitter_url or ""}
+
+
+def _lyrics_metadata(track: dict) -> tuple[str, str]:
+    """Trim common YouTube packaging text before querying metadata-based sources."""
+    title = str(track.get("title") or "").strip()
+    artist = str(track.get("author") or "").strip()
+    title = re.sub(r"(?i)^\s*(?:\[?autoplay\]?\s*[:|\-]?\s*)?mix\s*:\s*", "", title)
+    title = re.sub(r"(?i)^\s*\[?autoplay\]?\s*[:|\-]\s*", "", title)
+    title = re.sub(
+        r"(?i)\s*[\[(（【](?:official\s+(?:music\s+)?(?:video|audio|mv)|lyrics?(?:\s+video)?|audio|visuali[sz]er|lyric\s+video|live\s+session|live|hd|4k|[^\])）】]*(?:music|records|official|channel))[^\])）】]*[\])）】]",
+        " ", title,
+    )
+    title = re.sub(
+        r"(?i)\s*[-|｜]?\s*(?:official\s+(?:music\s+)?(?:video|audio|mv)|lyrics?(?:\s+video)?|visuali[sz]er)\s*[|｜]?\s*$",
+        "", title,
+    )
+    # Thai lyric uploads commonly append labels such as “( เนื้อเพลง )”.
+    # Remove those before splitting “song - artist”, otherwise the label can
+    # make both sides look like Thai and prevent the artist from being parsed.
+    title = re.sub(
+        r"(?i)\s*[\[(（【][^\])）】]*(?:lyrics?|lyric|เนื้อเพลง|เนื้อร้อง|karaoke)[^\])）】]*[\])）】]",
+        " ", title,
+    )
+    title = re.sub(
+        r"(?i)\s*[-|｜–—:]*\s*(?:เนื้อเพลง|เนื้อร้อง|lyrics?(?:\s+video)?|lyric\s+video|song\s+lyrics?|karaoke)\s*$",
+        "", title,
+    )
+    title = re.sub(r"\s+", " ", title).strip(" \t-–—|｜")
+    artist = re.sub(r"(?i)\s*(?:-\s*)?(?:official\s+(?:channel|artist)|topic)\s*$", "", artist).strip()
+
+    # Music-video titles often contain the real artist while YouTube's
+    # `author` field contains only the label/channel (e.g. “song - artist |Official MV|”).
+    parts = re.split(r"\s+[-–—]\s+", title, maxsplit=1)
+    if len(parts) == 2:
+        left, right = (part.strip(" \t|｜") for part in parts)
+        left_thai = bool(re.search(r"[\u0e00-\u0e7f]", left))
+        right_thai = bool(re.search(r"[\u0e00-\u0e7f]", right))
+        if left and right and left_thai != right_thai:
+            title, artist = (left, right) if left_thai else (right, left)
+        else:
+            author_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", artist.lower())
+            left_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", left.lower())
+            right_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", right.lower())
+            if author_key and author_key in left_key:
+                title, artist = right, left
+            elif author_key and author_key in right_key:
+                title, artist = left, right
+    return title, artist
+
+
+def _lyrics_query_variants(track: dict) -> list[str]:
+    title, artist = _lyrics_metadata(track)
+    variants = []
+    # Try the common title/artist orders and a title-only query. The latter is
+    # important when YouTube's author field is a label/channel rather than the
+    # actual artist, and the reversed order helps providers with strict search.
+    for value in (f"{title} {artist}".strip(), title, f"{artist} {title}".strip()):
+        value = re.sub(r"\s+", " ", value).strip()
+        if value and value not in variants:
+            variants.append(value)
+    # YouTube titles commonly use either “song - artist” or “artist - song”.
+    parts = re.split(r"\s+[-–—|｜]\s+", title, maxsplit=1)
+    if len(parts) == 2:
+        for value in (f"{parts[0]} {parts[1]} {artist}".strip(), f"{parts[1]} {parts[0]} {artist}".strip()):
+            value = re.sub(r"\s+", " ", value).strip()
+            if value and value not in variants:
+                variants.append(value)
+    return variants
+
+
+def _lyrics_match_key(value) -> str:
+    """Normalize metadata for language-neutral, punctuation-tolerant matching."""
+    return re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", str(value or "").lower())
+
+
+def _lyrics_unison(track: dict):
+    video_id = track.get("videoId", "")
+    base = "https://unison.betterlyrics.org/lyrics?"
+    try:
+        data = json.loads(_lyrics_http(base + urllib.parse.urlencode({"v": video_id})))
+    except urllib.error.HTTPError as exc:
+        # Unison returns HTTP 404 when a video has no direct entry. Continue
+        # with its documented song + artist lookup instead of stopping here.
+        if exc.code != 404:
+            raise
+        data = {}
+    video_match = bool(data.get("success"))
+    if not data.get("success"):
+        title, artist = _lyrics_metadata(track)
+        if title and artist:
+            params = {"song": title, "artist": artist}
+            if track.get("album"):
+                params["album"] = track["album"]
+            if track.get("duration"):
+                params["duration"] = str(int(track["duration"]))
+            data = json.loads(_lyrics_http(base + urllib.parse.urlencode(params)))
+    if not data.get("success"):
+        return None
+    payload = data.get("data") or {}
+    value = payload.get("lyrics") or ""
+    fmt = (payload.get("format") or "").lower()
+    lines = _lyrics_ttml(value) if fmt == "ttml" else _lyrics_lrc(value) if fmt == "lrc" else _lyrics_plain(value)
+    matched_video_id = payload.get("videoId") or payload.get("video_id") or video_id
+    href = "https://unison.betterlyrics.org/song/" + urllib.parse.quote(str(matched_video_id), safe="")
+    submitter = payload.get("submitter") or payload.get("submittedBy") or payload.get("contributor") or ""
+    submitter_url = payload.get("submitterUrl") or payload.get("contributorUrl") or payload.get("curatorUrl") or ""
+    if isinstance(submitter, dict):
+        key_id = submitter.get("keyId") or ""
+        submitter_url = submitter_url or submitter.get("url") or submitter.get("profileUrl")
+        submitter_url = submitter_url or ("https://unison.betterlyrics.org/curator/" + urllib.parse.quote(str(key_id), safe="") if key_id else "")
+        submitter = submitter.get("displayName") or submitter.get("name") or submitter.get("username") or ""
+    sync_type = (payload.get("syncType") or "").lower()
+    quality = 4 if fmt == "ttml" and sync_type == "richsync" else 3 if fmt == "ttml" else 2 if fmt == "lrc" else 1
+    return _lyrics_result(lines, "Unison", href, synced=fmt in ("ttml", "lrc"), quality=quality,
+                          match="video" if video_match else "metadata",
+                          duration=payload.get("duration") or payload.get("trackDuration"),
+                          submitter=submitter, submitter_url=submitter_url)
+
+
+def _lyrics_betterlyrics(track: dict):
+    title, artist = _lyrics_metadata(track)
+    params = {"s": title, "a": artist, "al": track.get("album", ""),
+              "d": str(int(track.get("duration") or 0)), "v": track.get("videoId", "")}
+    data = json.loads(_lyrics_http("https://api.betterlyrics.org/getLyrics?" + urllib.parse.urlencode(params)))
+    value = data.get("ttml") or data.get("lyrics") or ""
+    lines = _lyrics_ttml(value)
+    quality = 4 if lines else 2
+    lines = lines or _lyrics_lrc(value)
+    return _lyrics_result(lines, "BetterLyrics", "https://betterlyrics.org/", synced=True, quality=quality, match="video")
+
+
+def _lyrics_lrc_red(track: dict):
+    title, artist = _lyrics_metadata(track)
+    all_hits = []
+
+    # The metadata match endpoint is more reliable than a free-text search when
+    # YouTube's title and channel name are reasonably clean.
+    if title and artist:
+        params = {"title": title, "artist": artist}
+        if track.get("duration"):
+            params["duration"] = str(int(track["duration"]))
+        try:
+            data = json.loads(_lyrics_http("https://lrc.red/match.json?" + urllib.parse.urlencode(params)))
+            all_hits.extend(data.get("hits") or [] if isinstance(data, dict) else [])
+        except Exception:
+            pass
+
+    # Search using both the cleaned title/artist and title alone. A lot of
+    # YouTube uploads put the label or channel in the author field.
+    for query in _lyrics_query_variants(track)[:3]:
+        try:
+            data = json.loads(_lyrics_http("https://lrc.red/search.json?" + urllib.parse.urlencode({"q": query, "in": "title,artist"})))
+        except Exception:
+            continue
+        hits = data if isinstance(data, list) else data.get("results") or data.get("hits") or data.get("data") or []
+        if isinstance(hits, dict):
+            hits = hits.get("results") or hits.get("hits") or []
+        if isinstance(hits, list):
+            all_hits.extend(hits)
+
+    wanted = _lyrics_match_key(title + artist)
+    wanted_title, wanted_artist = _lyrics_match_key(title), _lyrics_match_key(artist)
+    ranked = []
+    seen_isrc = set()
+    for hit in all_hits:
+        if not isinstance(hit, dict):
+            continue
+        duration_fit = _lyrics_duration_matches(hit, track.get("duration"))
+        isrc = hit.get("isrc") or hit.get("ISRC")
+        if not isrc or isrc in seen_isrc:
+            continue
+        seen_isrc.add(isrc)
+        hit_title = str(hit.get("title") or "")
+        hit_artist = str(hit.get("artist") or hit.get("artists") or "")
+        title_key, artist_key = _lyrics_match_key(hit_title), _lyrics_match_key(hit_artist)
+        title_match = bool(title_key and wanted_title and (title_key in wanted_title or wanted_title in title_key))
+        artist_match = bool(artist_key and wanted_artist and (artist_key in wanted_artist or wanted_artist in artist_key))
+        actual = _lyrics_match_key(hit_title + hit_artist)
+        score = (2 if title_match else 0) + (1 if artist_match else 0)
+        if wanted and actual and (actual in wanted or wanted in actual):
+            score += 2
+        # Keep a strong title+artist match even when an MV has extra intro or
+        # outro time that makes its total duration differ from the song.
+        if score <= 0 or (not duration_fit and not (title_match and artist_match)):
+            continue
+        ranked.append((score, duration_fit, hit, isrc))
+    if not ranked:
+        return None
+    ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    for _, _, hit, isrc in ranked[:5]:
+        href = "https://lrc.red/s/" + urllib.parse.quote(str(isrc), safe="")
+        try:
+            raw = _lyrics_http(href + ".ttml")
+            lines = _lyrics_ttml(raw) or _lyrics_lrc(raw)
+            if lines:
+                return _lyrics_result(lines, "lrc.red", href, synced=True, quality=3 if raw.lstrip().startswith("<") else 2,
+                                      duration=hit.get("duration"))
+        except Exception:
+            continue
+    return None
+
+
+def _lyrics_binimum(track: dict):
+    """Fallback through BiniLyrics' metadata index and its TTML storage URL."""
+    queries = _lyrics_query_variants(track)
+    if not queries:
+        return None
+    results = []
+    for query in queries[:3]:
+        try:
+            data = json.loads(_lyrics_http(
+                "https://lyrics-api.binimum.org/getLyrics?" + urllib.parse.urlencode({"q": query}),
+                timeout=4.0,
+            ))
+        except Exception:
+            continue
+        if isinstance(data, dict) and isinstance(data.get("results"), list):
+            results.extend(data["results"])
+    if not results:
+        return None
+
+    target_title, target_artist = _lyrics_metadata(track)
+    target_title_key, target_artist_key = _lyrics_match_key(target_title), _lyrics_match_key(target_artist)
+    target = _lyrics_match_key(target_title + target_artist)
+    ranked = []
+    seen = set()
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+        duration_fit = _lyrics_duration_matches(item, track.get("duration"))
+        isrc = str(item.get("isrc") or item.get("id") or "")
+        if not isrc or isrc in seen:
+            continue
+        seen.add(isrc)
+        item_title = str(item.get("track_name") or "")
+        item_artist = str(item.get("artist_name") or "")
+        item_title_key, item_artist_key = _lyrics_match_key(item_title), _lyrics_match_key(item_artist)
+        title_match = bool(item_title_key and target_title_key and (item_title_key in target_title_key or target_title_key in item_title_key))
+        artist_match = bool(item_artist_key and target_artist_key and (item_artist_key in target_artist_key or target_artist_key in item_artist_key))
+        actual = _lyrics_match_key(item_title + item_artist)
+        score = (2 if title_match else 0) + (1 if artist_match else 0)
+        if target and actual and (actual in target or target in actual):
+            score += 2
+        if score <= 0 or (not duration_fit and not (title_match and artist_match)):
+            continue
+        ranked.append((score, duration_fit, item, isrc))
+    ranked.sort(key=lambda row: (row[0], row[1]), reverse=True)
+
+    for _, _, item, isrc in ranked[:4]:
+        urls = [item.get("lyricsUrl")]
+        # Some index entries omit lyricsUrl even though the ISRC file exists.
+        urls.append("https://lyrics-storage.binimum.org/" + urllib.parse.quote(isrc, safe="") + ".ttml")
+        for url in urls:
+            if not isinstance(url, str) or urllib.parse.urlparse(url).hostname not in ("lrc.red", "lyrics-storage.binimum.org"):
+                continue
+            try:
+                raw = _lyrics_http(url, timeout=4.0)
+            except Exception:
+                continue
+            lines = _lyrics_ttml(raw) or _lyrics_lrc(raw)
+            if lines:
+                timing = str(item.get("timing_type") or "").lower()
+                quality = 4 if timing == "word" else 3
+                return _lyrics_result(lines, "BiniLyrics", url, synced=True, quality=quality,
+                                      duration=item.get("duration"))
+    return None
+
+
+def _lyrics_lyricsplus(track: dict):
+    title, artist = _lyrics_metadata(track)
+    params = {"title": title, "artist": artist,
+              "duration": str(int(track.get("duration") or 0))}
+    raw = _lyrics_http("https://lyricsplus.binimum.org/v2/lyrics/get?" + urllib.parse.urlencode(params),
+                       headers={"X-Client-Package": "FakSong <https://github.com/zpleum/FakSong>"})
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        data = {"lyrics": raw}
+    lines = _lyrics_kpoe(data, track.get("duration"))
+    if lines:
+        synced = (data.get("type") or "").lower() != "plain"
+        quality = 4 if (data.get("type") or "").lower() == "word" else 3 if synced else 1
+        metadata = data.get("metadata") or {}
+        return _lyrics_result(lines, "LyricsPlus", "https://lyricsplus.binimum.org/", synced=synced,
+                              quality=quality, duration=metadata.get("totalDuration") if isinstance(metadata, dict) else None)
+    value = data.get("ttml") or data.get("syncedLyrics") or data.get("lyrics") or ""
+    fmt = (data.get("format") or "").lower()
+    lines = _lyrics_ttml(value) or _lyrics_lrc(value) or _lyrics_plain(value)
+    quality = 4 if _lyrics_ttml(value) else 2 if _lyrics_lrc(value) else 1
+    metadata = data.get("metadata") or {}
+    return _lyrics_result(lines, "LyricsPlus", "https://lyricsplus.binimum.org/", synced=fmt != "plain",
+                          quality=quality, duration=metadata.get("totalDuration") if isinstance(metadata, dict) else None)
+
+
+def _lyrics_lrclib(track: dict):
+    title, artist = _lyrics_metadata(track)
+    params = {"track_name": title, "artist_name": artist}
+    duration = int(track.get("duration") or 0)
+    if duration:
+        params["duration"] = str(duration)
+    base = "https://lrclib.net/api/"
+    headers = {"User-Agent": "FakSong/1.0 (https://github.com/zpleum/FakSong)"}
+    candidates = []
+    exact_candidate = None
+    try:
+        exact = json.loads(_lyrics_http(base + "get?" + urllib.parse.urlencode(params), headers=headers))
+        if isinstance(exact, dict):
+            exact_candidate = exact
+            candidates.append((exact, "exact"))
+    except Exception:
+        pass
+    if not exact_candidate or not exact_candidate.get("syncedLyrics"):
+        for query in _lyrics_query_variants(track)[:3]:
+            try:
+                search = json.loads(_lyrics_http(base + "search?" + urllib.parse.urlencode({"q": query}), headers=headers))
+            except Exception:
+                continue
+            if isinstance(search, list):
+                candidates.extend((item, "metadata") for item in search[:5] if isinstance(item, dict))
+    expected_title = _lyrics_match_key(title)
+    expected_artist = _lyrics_match_key(artist)
+    ranked = []
+    for item, match_type in candidates:
+        if not isinstance(item, dict):
+            continue
+        duration_fit = _lyrics_duration_matches(item, duration)
+        item_title = _lyrics_match_key(item.get("trackName") or item.get("track_name") or item.get("name"))
+        item_artist = _lyrics_match_key(item.get("artistName") or item.get("artist_name") or item.get("artist"))
+        title_match = bool(item_title and expected_title and (item_title in expected_title or expected_title in item_title))
+        artist_match = bool(item_artist and expected_artist and (item_artist in expected_artist or expected_artist in item_artist))
+        if not duration_fit and not (title_match and artist_match):
+            continue
+        score = 0
+        if title_match:
+            score += 2
+        if artist_match:
+            score += 1
+        if match_type == "exact":
+            score += 2
+        if score:
+            delta = _lyrics_duration_delta(item, duration)
+            ranked.append((score, duration_fit, item, match_type, delta))
+    ranked.sort(key=lambda row: (
+        row[0], row[3] == "exact", row[1],
+        -row[4] if row[4] is not None else float("-inf"),
+    ), reverse=True)
+    best = None
+    best_match = "metadata"
+    best_duration = None
+    for _, _, item, match_type, _delta in ranked:
+        if not isinstance(item, dict):
+            continue
+        lyrics = item.get("syncedLyrics") or ""
+        lines = _lyrics_lrc(lyrics)
+        if lines:
+            best = lines
+            best_match = match_type
+            best_duration = item.get("duration")
+            break
+    if best:
+        return _lyrics_result(best, "LRCLIB", "https://lrclib.net/", synced=True, quality=2,
+                              match=best_match, duration=best_duration)
+    return None
+
+
+def _lyrics_youtube_music(track: dict):
+    try:
+        from ytmusicapi import YTMusic
+        client = YTMusic()
+        watch = client.get_watch_playlist(videoId=track.get("videoId", ""), limit=1) or {}
+        lyrics_info = watch.get("lyrics") or {}
+        browse_id = lyrics_info.get("browseId") if isinstance(lyrics_info, dict) else lyrics_info
+        if not browse_id:
+            return None
+        result = client.get_lyrics(browse_id, timestamps=True) or {}
+        value = result.get("lyrics") or result.get("timedLyrics") or ""
+        lines = []
+        if isinstance(value, list):
+            for item in value:
+                if isinstance(item, dict):
+                    text = item.get("text") or ""
+                    at = item.get("start_time", item.get("startTime", item.get("time")))
+                else:
+                    text = getattr(item, "text", "")
+                    at = getattr(item, "start_time", getattr(item, "startTime", getattr(item, "time", None)))
+                try:
+                    at = float(at) / 1000 if at is not None else None
+                except (TypeError, ValueError):
+                    at = None
+                if at is not None and text:
+                    lines.append({"time": at, "text": str(text).strip()})
+            lines.sort(key=lambda row: row["time"])
+        elif isinstance(value, str):
+            lines = _lyrics_lrc(value)
+        synced = bool(lines)
+        if not lines:
+            lines = _lyrics_plain(value if isinstance(value, str) else "")
+        return _lyrics_result(lines, "YouTube Music", "https://music.youtube.com/watch?v=" + urllib.parse.quote(track.get("videoId", "")),
+                              synced=synced, quality=2 if synced else 1, match="video")
+    except Exception:
+        return None
+
+
+def find_lyrics(track: dict):
+    video_id = track.get("videoId", "")
+    if not VIDEO_ID_RE.fullmatch(video_id or ""):
+        return None
+    cache_key = video_id + "|" + str(track.get("title", "")) + "|" + str(track.get("author", ""))
+    now = time.time()
+    with LYRICS_CACHE_LOCK:
+        cached = LYRICS_CACHE.get(cache_key)
+        ttl = LYRICS_CACHE_TTL if cached and cached[1] else LYRICS_MISS_CACHE_TTL
+        if cached and now - cached[0] < ttl:
+            return cached[1]
+
+    # Prefer synchronized lyrics tied to this exact video before metadata matches.
+    providers = (_lyrics_unison, _lyrics_betterlyrics, _lyrics_lrc_red,
+                 _lyrics_binimum, _lyrics_lyricsplus, _lyrics_lrclib, _lyrics_youtube_music)
+    results = []
+    for provider in providers:
+        try:
+            candidate = provider(track)
+            if candidate and candidate.get("lines") and candidate.get("synced"):
+                results.append(candidate)
+                if candidate.get("match") == "video" and candidate.get("quality", 1) >= 4 and len(candidate["lines"]) >= 8:
+                    break
+        except Exception as exc:
+            # Render logs identify the failing upstream without printing song
+            # lyrics or search URLs that contain user-provided metadata.
+            print(f"[lyrics] {provider.__name__} failed: {type(exc).__name__}")
+            continue
+    # Prefer synchronized results with a useful number of lines while retaining provider order on ties.
+    match_rank = {"metadata": 0, "exact": 1, "video": 2}
+    expected_duration = track.get("duration") or 0
+    def lyrics_rank(item):
+        delta = _lyrics_duration_delta({"duration": item.get("duration")}, expected_duration)
+        duration_fit = delta is not None and delta <= _lyrics_duration_tolerance(expected_duration)
+        return (
+            bool(item.get("synced")), match_rank.get(item.get("match"), 0),
+            duration_fit, -delta if delta is not None else float("-inf"),
+            item.get("quality", 1), min(len(item.get("lines", [])), 100),
+        )
+    results.sort(key=lyrics_rank, reverse=True)
+    result = results[0] if results else None
+    with LYRICS_CACHE_LOCK:
+        if len(LYRICS_CACHE) > 200:
+            for key, value in list(LYRICS_CACHE.items()):
+                ttl = LYRICS_CACHE_TTL if value[1] else LYRICS_MISS_CACHE_TTL
+                if now - value[0] >= ttl:
+                    LYRICS_CACHE.pop(key, None)
+            if len(LYRICS_CACHE) > 200:
+                LYRICS_CACHE.clear()
+        LYRICS_CACHE[cache_key] = (now, result)
+    return result
 
 # ---------------- ความปลอดภัย: hash + กันเดาสุ่ม ----------------
 
@@ -987,6 +1628,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self._qr(query.get("data", ""))
             if path == "/fs/search":
                 return self._json(200, {"results": yt_search(query.get("q", ""))})
+            if path == "/fs/lyrics":
+                room = get_room(query.get("room", ""))
+                if not room:
+                    return self._json(404, {"error": "ไม่พบห้องชื่อนี้"})
+                if room["closed"]:
+                    return self._room_closed(room["closed"])
+                if not self._is_host(room, query.get("token", "")):
+                    return self._json(401, {"error": "ไม่ใช่จอใหญ่ของห้องนี้"})
+                with room["cond"]:
+                    current = dict(room["now"] or {})
+                if not current.get("videoId"):
+                    return self._json(200, {"lines": [], "source": "", "synced": False})
+                result = find_lyrics(current)
+                return self._json(200, result or {"lines": [], "source": "", "synced": False})
 
             if path == "/fs/fak/fx":
                 return fak.handle(self, path, query, get_room, bump, yt_search, advance, guests_online)
