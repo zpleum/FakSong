@@ -653,9 +653,9 @@ def find_lyrics(track: dict):
         if cached and now - cached[0] < ttl:
             return cached[1]
 
-    # Prefer synchronized lyrics tied to this exact video before metadata matches.
-    providers = (_lyrics_unison, _lyrics_betterlyrics, _lyrics_lrc_red,
-                 _lyrics_binimum, _lyrics_lyricsplus, _lyrics_lrclib, _lyrics_youtube_music)
+    # Try BiniLyrics first; exact-video matches still outrank metadata matches below.
+    providers = (_lyrics_binimum, _lyrics_unison, _lyrics_betterlyrics,
+                 _lyrics_lrc_red, _lyrics_lyricsplus, _lyrics_lrclib, _lyrics_youtube_music)
     results = []
     for provider in providers:
         try:

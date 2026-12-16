@@ -109,6 +109,10 @@
   }
   function setQrVisibility(surface, hidden) {
     surface.classList.toggle("qr-hidden", hidden);
+    surface.querySelectorAll(".qr-link").forEach((item) => {
+      if (hidden) item.setAttribute("aria-hidden", "true");
+      else item.removeAttribute("aria-hidden");
+    });
     const button = surface.querySelector(".qr-toggle");
     if (button) paintQrToggle(button, hidden);
   }

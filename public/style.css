@@ -483,6 +483,7 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
 .qr-link::after { content:""; position:absolute; left:50%; top:50%; width:60%; height:6px; border-radius:99px; background:rgba(255,255,255,.14); transform:translate(-50%,-50%) scaleX(.4); opacity:0; pointer-events:none; transition:opacity .25s ease, transform .4s cubic-bezier(.22,1,.36,1); }
 .qr-hidden .qr-link { color:transparent; user-select:none; pointer-events:none; }
 .qr-hidden .qr-link::after { opacity:1; transform:translate(-50%,-50%) scaleX(1); }
+.join-card.qr-hidden .key.qr-link { color:transparent; }
 
 @media (hover:hover) and (pointer:fine) {
   .qr-wrap:hover .qr-toggle { opacity:1; }
