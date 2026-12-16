@@ -732,6 +732,56 @@ def _usable_lyrics(candidate):
     return bool(candidate and candidate.get("lines") and candidate.get("synced"))
 
 
+def _rank_unique_lyrics_candidates(candidates: list[dict], track: dict) -> list[dict]:
+    candidates.sort(key=lambda item: _lyrics_rank(item, track), reverse=True)
+    unique = []
+    seen = set()
+    for candidate in candidates:
+        identity = candidate.get("sourceKey") or candidate.get("source")
+        if identity in seen:
+            continue
+        seen.add(identity)
+        unique.append(candidate)
+    return unique
+
+
+def _finish_lyrics_provider(cache_key: str, lookup_id: str, track: dict,
+                            source_key: str, provider, future) -> None:
+    candidate = None
+    failed = False
+    try:
+        candidate = future.result()
+        if _usable_lyrics(candidate):
+            candidate = dict(candidate)
+            candidate["sourceKey"] = source_key
+        else:
+            candidate = None
+    except Exception as exc:
+        failed = True
+        print(f"[lyrics-options] {provider.__name__} failed: {type(exc).__name__}")
+
+    with LYRICS_CACHE_LOCK:
+        cached = LYRICS_CANDIDATES_CACHE.get(cache_key)
+        if not cached or len(cached) < 7 or cached[6] != lookup_id:
+            return
+        candidates = list(cached[1])
+        if candidate and not any(
+            (item.get("sourceKey") or item.get("source")) == source_key
+            for item in candidates
+        ):
+            candidates.append(candidate)
+        candidates = _rank_unique_lyrics_candidates(candidates, track)
+        failed_sources = cached[3] + int(failed)
+        outstanding = max(0, cached[5] - 1)
+        LYRICS_CANDIDATES_CACHE[cache_key] = (
+            time.time(), candidates, outstanding == 0, failed_sources,
+            cached[4], outstanding, lookup_id,
+        )
+        if candidate:
+            # A previous fast miss must not hide a result returned by a slow provider.
+            LYRICS_CACHE.pop(cache_key, None)
+
+
 def find_lyrics_candidates(track: dict):
     """Find alternate synchronized lyric sources on demand for the host picker."""
     video_id = track.get("videoId", "")
@@ -742,7 +792,7 @@ def find_lyrics_candidates(track: dict):
     with LYRICS_CACHE_LOCK:
         cached = LYRICS_CANDIDATES_CACHE.get(cache_key)
         cached_complete = len(cached) > 2 and cached[2] if cached else False
-        cached_ttl = LYRICS_CANDIDATES_CACHE_TTL if cached_complete else 20
+        cached_ttl = LYRICS_CANDIDATES_CACHE_TTL if cached_complete else 60
         if cached and now - cached[0] < cached_ttl:
             return cached[1]
 
@@ -764,20 +814,8 @@ def find_lyrics_candidates(track: dict):
         except Exception as exc:
             failed_sources += 1
             print(f"[lyrics-options] {provider.__name__} failed: {type(exc).__name__}")
-    for future in pending:
-        future.cancel()
-
-    # Keep the best matching rendition first and avoid offering duplicate rows
-    # from the same provider if an upstream returned more than one equivalent.
-    candidates.sort(key=lambda item: _lyrics_rank(item, track), reverse=True)
-    unique = []
-    seen = set()
-    for candidate in candidates:
-        identity = candidate.get("sourceKey") or candidate.get("source")
-        if identity in seen:
-            continue
-        seen.add(identity)
-        unique.append(candidate)
+    unique = _rank_unique_lyrics_candidates(candidates, track)
+    lookup_id = secrets.token_hex(8)
 
     with LYRICS_CACHE_LOCK:
         if len(LYRICS_CANDIDATES_CACHE) > 100:
@@ -786,7 +824,17 @@ def find_lyrics_candidates(track: dict):
                     LYRICS_CANDIDATES_CACHE.pop(key, None)
             if len(LYRICS_CANDIDATES_CACHE) > 100:
                 LYRICS_CANDIDATES_CACHE.clear()
-        LYRICS_CANDIDATES_CACHE[cache_key] = (now, unique, not pending, failed_sources, len(futures))
+        LYRICS_CANDIDATES_CACHE[cache_key] = (
+            now, unique, not pending, failed_sources, len(futures), len(pending), lookup_id,
+        )
+    # Keep slow providers alive and merge their results into the same lookup.
+    # The host can retry briefly and pick up a result without restarting every source.
+    for future in pending:
+        provider, source_key = futures[future]
+        def on_done(completed, key=cache_key, run_id=lookup_id, item=dict(track),
+                    source=source_key, fn=provider):
+            _finish_lyrics_provider(key, run_id, item, source, fn, completed)
+        future.add_done_callback(on_done)
     return unique
 
 
@@ -808,6 +856,10 @@ def find_lyrics(track: dict):
     candidates = find_lyrics_candidates(track)
     result = candidates[0] if candidates else None
     with LYRICS_CACHE_LOCK:
+        # A provider may have finished just after find_lyrics_candidates returned.
+        latest = LYRICS_CANDIDATES_CACHE.get(cache_key)
+        if not result and latest and latest[1]:
+            result = latest[1][0]
         if len(LYRICS_CACHE) > 200:
             for key, value in list(LYRICS_CACHE.items()):
                 ttl = LYRICS_CACHE_TTL if value[1] else LYRICS_MISS_CACHE_TTL
@@ -1796,6 +1848,7 @@ class Handler(BaseHTTPRequestHandler):
                         "title": title,
                         "artist": artist,
                         "queries": _lyrics_query_variants(current)[:3],
+                        "pending": lookup_cache[5] if lookup_cache and len(lookup_cache) > 5 else 0,
                     },
                 })
 

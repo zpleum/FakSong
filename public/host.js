@@ -21,6 +21,7 @@
   let muted = store.get("fs.muted") === "1";
   let lyricsEnabled = store.get("fs.lyrics." + ROOM) === "1";
   let lyricsTrackId = null, lyricsRequestForId = null, lyricsData = null, lyricsCreditFor = null;
+  let lyricsRetryTimer = null, lyricsRetryCount = 0;
   let lyricsAlternatives = null, lyricsAlternativesTrackId = null, lyricsSourcesRequestForId = null;
   let lyricsRenderedLineKey = null;
   let lyricsSyncToastTimer = null;
@@ -574,9 +575,33 @@
     }, 350);
   }
 
+  function clearLyricsRetry() {
+    clearTimeout(lyricsRetryTimer);
+    lyricsRetryTimer = null;
+    lyricsRetryCount = 0;
+    if (!lyricsData && lyricsRequestForId === lyricsTrackId) {
+      lyricsRequestForId = null;
+      renderLyricsAt(currentPosition());
+    }
+  }
+
+  function scheduleLyricsRetry(track) {
+    if (!lyricsEnabled || lyricsTrackId !== track.id || lyricsRetryTimer || lyricsRetryCount >= 8) return false;
+    lyricsRetryCount += 1;
+    lyricsRequestForId = track.id;
+    renderLyricsAt(currentPosition());
+    lyricsRetryTimer = setTimeout(() => {
+      lyricsRetryTimer = null;
+      if (lyricsRequestForId === track.id) lyricsRequestForId = null;
+      if (lyricsEnabled && lyricsTrackId === track.id && !lyricsData) requestLyrics(track, true);
+    }, 4000);
+    return true;
+  }
+
   function updateLyricsTrack(now) {
     const id = now?.id || null;
     if (id === lyricsTrackId) return;
+    clearLyricsRetry();
     lyricsTrackId = id;
     lyricsData = null;
     lyricsCreditFor = null;
@@ -596,7 +621,7 @@
     if (current) current.textContent = "";
   }
 
-  async function requestLyrics(track) {
+  async function requestLyrics(track, silentRetry = false) {
     if (!track?.id || !lyricsEnabled || lyricsRequestForId === track.id) return;
     lyricsRequestForId = track.id;
     renderLyricsAt(0);
@@ -609,7 +634,10 @@
       lyricsRequestForId = null;
       if (!lyricsData) resetLyricsPresentation();
       renderLyricsAt(currentPosition());
-      if (!lyricsData && lyricsEnabled) {
+      if (lyricsData) {
+        clearLyricsRetry();
+        if (silentRetry && lyricsEnabled) toast("พบเนื้อเพลงแล้ว", "ok");
+      } else if (lyricsEnabled) {
         const lookup = data.lookup || {};
         const hasLookupDiagnostics = Boolean(data.lookup && typeof data.lookup === "object");
         const reasonKeys = {
@@ -619,6 +647,7 @@
           some_sources_failed: "บางแหล่งค้นหาไม่สำเร็จ",
           no_synced_match: "ไม่พบเนื้อเพลงที่ซิงก์กับคลิปนี้",
         };
+        const hasPendingProviders = lookup.reason === "sources_timed_out" && Number(lookup.pending) > 0;
         const queries = Array.isArray(lookup.queries) ? lookup.queries.filter(Boolean).slice(0, 3) : [];
         const reasonKey = reasonKeys[lookup.reason] || (hasLookupDiagnostics
           ? "ไม่พบเนื้อเพลงที่ซิงก์กับคลิปนี้"
@@ -627,18 +656,22 @@
           ? "ไม่มีคำค้น"
           : hasLookupDiagnostics ? "ไม่มีคำค้น" : "เซิร์ฟเวอร์ไม่ได้ส่งคำค้นกลับมา";
         const queryText = queries.length ? queries.join(" · ") : window.t(queryKey);
-        const message = `${window.t("ไม่พบเนื้อเพลง")}\n${window.t("เหตุผล")}: ${window.t(reasonKey)}\n${window.t("คำค้น")}: ${queryText}`;
-        toast(message, "err", 6500);
+        const heading = window.t(hasPendingProviders ? "กำลังรอผลจากแหล่งที่เหลือ" : "ไม่พบเนื้อเพลง");
+        const message = `${heading}\n${window.t("เหตุผล")}: ${window.t(reasonKey)}\n${window.t("คำค้น")}: ${queryText}`;
+        const retrying = hasPendingProviders && scheduleLyricsRetry(track);
+        if (!retrying) clearLyricsRetry();
+        if (!silentRetry || !retrying) toast(message, "err", 6500);
       }
     } catch (error) {
       if (error.name !== "AbortError" && lyricsTrackId === track.id && lyricsEnabled) {
         lyricsData = null;
         lyricsRequestForId = null;
         renderLyricsAt(0);
+        clearLyricsRetry();
         toast(window.t("หาเนื้อเพลงไม่สำเร็จ"), "err");
       }
     } finally {
-      if (lyricsRequestForId === track.id) lyricsRequestForId = null;
+      if (lyricsRequestForId === track.id && !lyricsRetryTimer) lyricsRequestForId = null;
     }
   }
 
@@ -823,6 +856,7 @@
 
   function setLyricsEnabled(enabled, announce = false) {
     lyricsEnabled = !!enabled;
+    if (!lyricsEnabled) clearLyricsRetry();
     store.set("fs.lyrics." + ROOM, lyricsEnabled ? "1" : "0");
     updateLyricsButton();
     if (!lyricsEnabled) resetLyricsPresentation();

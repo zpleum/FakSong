@@ -38,6 +38,8 @@
       "เปลี่ยนแหล่งเนื้อเพลงแล้ว": "Lyrics source changed",
       "กำลังหาเนื้อเพลง…": "Looking for lyrics…",
       "ไม่พบเนื้อเพลง": "No lyrics found for this track",
+      "กำลังรอผลจากแหล่งที่เหลือ": "Waiting for the remaining lyric sources",
+      "พบเนื้อเพลงแล้ว": "Lyrics found",
       "คัดลอก error": "Copy error details",
       "คัดลอก error แล้ว": "Error details copied",
       "คัดลอกไม่สำเร็จ": "Couldn't copy error details",
