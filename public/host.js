@@ -1140,7 +1140,8 @@
     if (e.target.closest?.("input, textarea, select, [contenteditable='true']") && !seekFocused) return;
     if (e.code === "Space" && e.target.closest?.("button")) return;
     if (seekFocused && e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    const key = e.key.toLowerCase();
+    // Use physical letter keys so shortcuts keep working with Thai input layout.
+    const key = e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
     if (key === "h" && e.shiftKey && !e.repeat) {
       e.preventDefault();
       const surfaces = [...document.querySelectorAll("#idle, .join-card")];
