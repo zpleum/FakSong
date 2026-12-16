@@ -789,6 +789,15 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 .fak-msg-stack .fak-msg { position: relative; left: auto; bottom: auto; width: 100%; flex: none; }
 .fak-msg-name { padding-right:40px; color:var(--accent-2); font-size:.68em; font-weight:700; }
 .fak-msg-text { padding-top:.55vmin; border-top:1px solid rgba(255,255,255,.16); color:#f1f1f1; line-height:1.4; overflow-wrap:anywhere; }
+.fak-host-msg-stack .fak-msg {
+  padding:12px 52px 12px 8px; border:0; border-radius:0; background:transparent; box-shadow:none;
+  -webkit-backdrop-filter:none; backdrop-filter:none; overflow:visible; text-shadow:0 2px 18px #000;
+}
+.fak-host-msg-stack .fak-msg-name { padding-right:0; color:rgba(255,255,255,.76); }
+.fak-host-msg-stack .fak-msg-text { padding-top:2px; border:0; color:#fff; font-size:1em; line-height:1.4; }
+.fak-host-msg-stack .fak-msg-close { top:6px; right:4px; border:0; border-radius:50%; background:transparent; box-shadow:none; opacity:.78; }
+.fak-host-msg-stack .fak-msg-close:hover { border:0; background:transparent; opacity:1; }
+.fak-host-msg-stack .fak-msg-time { right:52px; left:8px; height:2px; background:rgba(255,255,255,.82); }
 .fak-msg-time { position:absolute; left:0; right:0; bottom:0; height:4px; background:linear-gradient(90deg,var(--accent),var(--accent-2)); transform-origin:left center; animation:fak-countdown 15s linear forwards; }
 @keyframes fak-up { to { transform: translateY(-80vh); opacity: 0; } }
 @keyframes fak-pop { 0% { opacity:0; } 3%, 86% { opacity:1; } 100% { opacity:0; } }
