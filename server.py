@@ -1070,9 +1070,11 @@ class Handler(BaseHTTPRequestHandler):
                 return fak.handle(self, path, body, get_room, bump, yt_search, advance, guests_online)
             if path == "/fs/add":
                 room = get_or_die(body.get("room", ""))
-                client_id = body.get("clientId", "")
+                client_id = str(body.get("clientId") or "")[:64]
                 touch_guest(room, client_id)
                 is_staff = self._is_staff(room, body.get("token", ""))
+                if not client_id and not is_staff:
+                    return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง"})
                 if not room.get("accepting", True) and not is_staff:
                     return self._json(403, {"error": "ห้องปิดรับเพลงชั่วคราว"})
                 info = None
@@ -1116,7 +1118,7 @@ class Handler(BaseHTTPRequestHandler):
                 with room["cond"]:
                     limit = max(1, min(10, int(room.get("song_limit", 3))))
                     mine_count = sum(1 for queued in room["queue"] if client_id and queued.get("by") == client_id)
-                    if not is_staff and mine_count >= limit:
+                    if client_id and mine_count >= limit:
                         return self._json(429, {"error": "คิวของคุณเต็มแล้ว ลบเพลงที่รอก่อนเพิ่มใหม่"})
                     fak.added(room, item)
                     pos = 0

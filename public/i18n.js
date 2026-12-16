@@ -71,6 +71,7 @@
       "ใส่กลับเข้าคิว": "Add to queue",
       "เพิ่มเพลงกลับเข้าคิวแล้ว": "Added back to queue",
       "คิวของคุณเต็มแล้ว ลบเพลงที่รอก่อนเพิ่มใหม่": "Your waiting queue is full. Remove a song before adding another.",
+      "ไม่พบรหัสอุปกรณ์ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง": "Device ID not found. Reload the page and try again.",
       "จำกัดเพลงต่อคนได้ตั้งแต่ 1-10 เพลง": "Set the guest song limit from 1 to 10.",
       "ตั้งค่าห้อง": "Room settings",
       "เกณฑ์โหวตดันคิว": "Queue promotion threshold",

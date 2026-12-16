@@ -97,8 +97,8 @@
         toast("ห้องปิดรับเพลงชั่วคราว", "err");
         return;
       }
-      toast("เพิ่มเพลงแล้ว", "ok");
       await api("/fs/add", Object.assign({ room: ROOM, clientId, token: adminToken }, payload));
+      toast("เพิ่มเพลงแล้ว", "ok");
       $("#q").value = "";
       $("#results").innerHTML = "";
     } catch (e) {
