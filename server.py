@@ -244,8 +244,14 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
         left, right = (part.strip(" \t|｜") for part in parts)
         left_thai = bool(re.search(r"[\u0e00-\u0e7f]", left))
         right_thai = bool(re.search(r"[\u0e00-\u0e7f]", right))
-        if left and right and left_thai != right_thai:
+        # A featured Thai artist makes both sides contain Thai characters.
+        # Treat an explicit feat./ft. on the right as an artist credit so the
+        # channel name does not get used as the song's artist.
+        right_has_feature = bool(re.search(r"(?i)\s+(?:feat\.?|ft\.?|featuring)\s+", right))
+        if left and right and (right_has_feature or left_thai != right_thai):
             title, artist = (left, right) if left_thai else (right, left)
+            if right_has_feature:
+                title, artist = left, right
         else:
             author_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", artist.lower())
             left_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", left.lower())
@@ -260,10 +266,19 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
 def _lyrics_query_variants(track: dict) -> list[str]:
     title, artist = _lyrics_metadata(track)
     variants = []
+    # When a video title credits a featured singer, try the primary artist
+    # without that feature credit too; lyric catalogs often index the song
+    # under the band alone.
+    primary_artist = re.split(r"(?i)\s+(?:feat\.?|ft\.?|featuring)\s+", artist, maxsplit=1)[0].strip()
     # Try the common title/artist orders and a title-only query. The latter is
     # important when YouTube's author field is a label/channel rather than the
     # actual artist, and the reversed order helps providers with strict search.
-    for value in (f"{title} {artist}".strip(), title, f"{artist} {title}".strip()):
+    for value in (
+        f"{title} {artist}".strip(), title,
+        f"{title} {primary_artist}".strip(),
+        f"{primary_artist} {title}".strip(),
+        f"{artist} {title}".strip(),
+    ):
         value = re.sub(r"\s+", " ", value).strip()
         if value and value not in variants:
             variants.append(value)
