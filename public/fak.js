@@ -332,6 +332,10 @@
       if (host && display && !dim) {
         dim = el("div", "fak-host-msg-dim", "", display);
         dim.setAttribute("aria-hidden", "true");
+        dim.addEventListener("click", () => {
+          display.querySelector(".fak-host-msg-stack")?.remove();
+          dim.remove();
+        });
       }
       let stack = host && display
         ? display.querySelector(".fak-host-msg-stack")
@@ -341,15 +345,17 @@
       el("b", "fak-msg-name", (window.FSLang === "en" ? "From " : "จาก ") + e.name, n);
       el("span", "fak-msg-text", e.text, n);
       el("i", "fak-msg-time", "", n);
-      const close = btn("", () => {
-        n.remove();
-        if (!stack.querySelector(".fak-msg")) {
-          stack.remove();
-          display?.querySelector(".fak-host-msg-dim")?.remove();
-        }
-      }, n, "fak-msg-close");
-      label(close, "close", "");
-      close.setAttribute("aria-label", window.t("ปิดข้อความ"));
+      if (!host) {
+        const close = btn("", () => {
+          n.remove();
+          if (!stack.querySelector(".fak-msg")) {
+            stack.remove();
+            display?.querySelector(".fak-host-msg-dim")?.remove();
+          }
+        }, n, "fak-msg-close");
+        label(close, "close", "");
+        close.setAttribute("aria-label", window.t("ปิดข้อความ"));
+      }
       const messages = stack.querySelectorAll(".fak-msg");
       if (messages.length > 3) messages[0].remove();
       n.onanimationend = () => {
