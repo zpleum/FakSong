@@ -1135,6 +1135,12 @@
     } else if (key === "f" && !e.repeat) {
       e.preventDefault();
       toggleFullscreen();
+    } else if (key === "i" && !e.repeat) {
+      e.preventDefault();
+      $("#openHostSettings").click();
+    } else if (key === "k" && !e.repeat) {
+      e.preventDefault();
+      document.querySelector(".control-meta .summary-btn")?.click();
     } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && currentPlayerReady()) {
       e.preventDefault();
       const duration = Number(player.getDuration() || S?.playback?.dur || S?.now?.duration || 0);

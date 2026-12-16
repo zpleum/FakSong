@@ -145,6 +145,8 @@
   if (host) {
     const controls = document.querySelector(".controls");
     const sum = label(btn("", summary, controls, "btn small ghost"), "list", "สรุปอันดับ");
+    sum.title = "สรุปอันดับ (K)";
+    el("kbd", "", "K", sum);
     chip = el("span", "fak-chip", "", controls);
     sum.classList.add("summary-btn");
     const metaRow = controls.querySelector(".control-meta");
