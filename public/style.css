@@ -874,6 +874,8 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 
 .fak-summary-backdrop { position: fixed; inset: 0; z-index: 2147483010; display: grid; place-items: center; padding: clamp(12px, 3vw, 32px); background: #050608c9; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .fak-summary { position: relative; inset: auto; width: min(900px, 100%); max-width: 900px; max-height: min(86dvh, 760px); margin: 0; padding: clamp(18px, 3vw, 30px); gap: 20px; border-radius: 24px; overflow-y: auto; background: linear-gradient(145deg, #25272d, #151619 70%); border-color: #ffffff26; }
+.fak-summary-backdrop { animation:ui-fade .14s ease-out; }
+.fak-summary { animation:ui-in .16s ease-out; }
 .fak-summary-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .fak-summary-head h2 { font-size: clamp(21px, 3vw, 30px); line-height: 1.2; }
 .fak-summary-subtitle { margin-top: 5px !important; color: #ffffff9c; font-size: 13px; }
