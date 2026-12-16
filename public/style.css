@@ -1082,17 +1082,19 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .stage-col > .controls .audio-controls { display:flex; flex:0 1 auto; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; min-width:0; margin-left:auto; }
 .stage-col > .controls .audio-controls .volume-control { flex:0 1 220px; width:min(220px,100%); margin:0; }
 .stage-col > .controls .audio-controls #muteToggle { width:40px; min-width:40px; padding:0; }
-.stage-col > .controls .speed-control { display:flex; align-items:center; gap:7px; min-height:40px; padding:0 10px; border:1px solid rgba(255,255,255,.10); border-radius:12px; background:rgba(255,255,255,.035); color:var(--muted); font-size:11px; white-space:nowrap; }
-.stage-col > .controls .speed-control #speedDropdownMount { min-width:72px; }
+.stage-col > .controls .speed-control { display:flex; flex:0 0 auto; align-items:center; justify-content:center; gap:7px; width:max-content; min-height:40px; padding:0 9px; border:1px solid rgba(255,255,255,.10); border-radius:12px; background:rgba(255,255,255,.035); color:var(--muted); font-size:11px; white-space:nowrap; }
+.stage-col > .controls .speed-control #speedDropdownMount { width:66px; min-width:66px; }
 .stage-col > .controls .speed-control .fak-dd { position:relative; display:block; }
-.stage-col > .controls .speed-control .fak-dd-head { min-height:30px; padding:4px 9px; border:1px solid rgba(255,255,255,.12); border-radius:9px; background:rgba(0,0,0,.20); color:var(--text); font-size:12px; font-weight:600; }
+.stage-col > .controls .speed-control .fak-dd-head { display:flex; align-items:center; justify-content:center; width:66px; min-height:30px; padding:4px 8px; border:1px solid rgba(255,255,255,.12); border-radius:9px; background:rgba(0,0,0,.20); color:var(--text); font-size:12px; font-weight:600; }
 .stage-col > .controls .speed-control .fak-dd-menu { position:absolute; top:auto; right:0; bottom:calc(100% + 7px); z-index:100; min-width:100%; padding:5px; border:1px solid var(--popup-border); border-radius:13px; background:var(--popup-bg); box-shadow:var(--popup-shadow); -webkit-backdrop-filter:blur(24px) saturate(160%); backdrop-filter:blur(24px) saturate(160%); }
 .stage-col > .controls .speed-control .fak-dd-menu button { min-height:32px; padding:6px 9px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--text); font-size:12px; text-align:left; }
 .stage-col > .controls .speed-control .fak-dd-menu button:hover,
 .stage-col > .controls .speed-control .fak-dd-menu button:focus-visible { background:rgba(255,255,255,.10); }
 .host-speed-menu { position:fixed; z-index:1000; display:grid; gap:4px; max-height:min(220px,50dvh); overflow-y:auto; padding:5px; border:1px solid var(--popup-border); border-radius:13px; background:var(--popup-bg); box-shadow:var(--popup-shadow); -webkit-backdrop-filter:blur(24px) saturate(160%); backdrop-filter:blur(24px) saturate(160%); }
 .host-speed-menu button { min-height:30px; padding:5px 9px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--text); font-size:12px; text-align:left; }
-.host-speed-menu button:hover, .host-speed-menu button:focus-visible { background:rgba(255,255,255,.10); }
+.host-speed-menu button:hover { background:rgba(255,255,255,.10); }
+.host-speed-menu button[aria-selected="true"], .host-speed-menu button:focus-visible { border-color:rgba(255,255,255,.22); outline:0; background:rgba(255,255,255,.14); color:#fff; }
+.host-speed-menu button[aria-selected="true"]::after { content:none; }
 .stage-col > .controls .control-tools .danger { background:rgba(153,45,56,.48); border-color:rgba(211,93,103,.64); color:#fff; }
 .stage-col > .controls .control-tools .danger:hover { background:rgba(173,51,63,.58); border-color:rgba(224,112,121,.75); }
 .stage-col > .controls .control-main .ic,
