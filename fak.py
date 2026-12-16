@@ -5,6 +5,24 @@ from pathlib import Path
 
 EMOJI = ["❤️", "🔥", "😂", "👏", "🥹", "🎉"]
 SONGS = Path(__file__).with_name("songs.txt")
+DEFAULT_SONGS = (
+    "ทรงอย่างแบด Paper Planes",
+    "ธาตุทองซาวด์ YOUNGOHM",
+    "ฤดูที่ฉันเหงา Flure",
+    "แสงสุดท้าย Bodyslam",
+    "คุกเข่า Cocktail",
+    "ลาลาลอย The TOYS",
+    "ทุกฤดู Lomosonic",
+    "พริบตา Stamp",
+)
+
+def song_choices():
+    try:
+        choices = [song.strip() for song in SONGS.read_text("utf-8").splitlines() if song.strip()]
+    except OSError:
+        choices = []
+    return choices or list(DEFAULT_SONGS)
+
 
 def data(room):
     d = room.setdefault("fak", {})
@@ -26,7 +44,7 @@ def handle(h, path, q, get_room, bump, search, advance, online):
     cid = str(q.get("clientId", ""))[:64]
     if act == "random":
         try:
-            pick = random.choice([s for s in SONGS.read_text("utf-8").splitlines() if s.strip()])
+            pick = random.choice(song_choices())
             return h._json(200, {"videoId": search(pick, 1)[0]["videoId"], "name": pick})
         except Exception:
             return h._json(502, {"error": "สุ่มไม่สำเร็จ ลองอีกครั้ง"})

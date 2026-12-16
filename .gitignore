@@ -1,5 +1,6 @@
 # Runtime room state and Python artifacts
 rooms.json
+songs.txt
 __pycache__/
 *.py[cod]
 .venv/
