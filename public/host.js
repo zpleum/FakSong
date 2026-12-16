@@ -22,7 +22,7 @@
   let lyricsEnabled = store.get("fs.lyrics." + ROOM) === "1";
   let lyricsTrackId = null, lyricsRequestForId = null, lyricsData = null, lyricsCreditFor = null;
   let lyricsAlternatives = null, lyricsAlternativesTrackId = null, lyricsSourcesRequestForId = null;
-  let lyricsRenderedLineKey = null, lyricsSectionLineIndex = null, lyricsSectionTimer = null;
+  let lyricsRenderedLineKey = null;
   let lyricsSyncToastTimer = null;
   let fullscreenAutoLyrics = false;
   let playbackSpeed = Number(store.get("fs.speed") || "1");
@@ -557,17 +557,8 @@
 
   function resetLyricsPresentation() {
     lyricsRenderedLineKey = null;
-    lyricsSectionLineIndex = null;
-    clearTimeout(lyricsSectionTimer);
-    lyricsSectionTimer = null;
-    const section = $("#lyricsSection");
     const current = $("#lyricsCurrent");
     if (current) current.textContent = "";
-    if (section) {
-      section.classList.remove("is-visible");
-      section.classList.add("hidden");
-      section.textContent = "";
-    }
   }
 
   async function requestLyrics(track) {
@@ -737,7 +728,6 @@
     const credit = $("#lyricsCredit");
     if (!lyricsData) {
       $("#lyricsCurrent").textContent = lyricsRequestForId ? window.t("กำลังหาเนื้อเพลง…") : "";
-      $("#lyricsSection").classList.add("hidden");
       if (lyricsCreditFor) credit.replaceChildren();
       lyricsCreditFor = null;
       sourceControl.classList.add("hidden");
@@ -763,21 +753,6 @@
       if (line?.text && typeof current.animate === "function") {
         current.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
       }
-    }
-
-    const section = $("#lyricsSection");
-    if (line?.section && index !== lyricsSectionLineIndex) {
-      clearTimeout(lyricsSectionTimer);
-      lyricsSectionLineIndex = index;
-      section.textContent = line.section;
-      section.classList.remove("hidden", "is-visible");
-      requestAnimationFrame(() => section.classList.add("is-visible"));
-      lyricsSectionTimer = setTimeout(() => {
-        section.classList.remove("is-visible");
-        lyricsSectionTimer = setTimeout(() => section.classList.add("hidden"), 240);
-      }, 1900);
-    } else if (!line?.section && index !== lyricsSectionLineIndex) {
-      lyricsSectionLineIndex = null;
     }
 
     if (lyricsCreditFor !== lyricsData) {

@@ -1157,12 +1157,6 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 12px rgba(0,0,0,.6);
 }
 .lyrics-current:empty { display:none; }
-.lyrics-section {
-  min-height:1.25em; color:rgba(255,255,255,.7); font-size:clamp(10px,1.35vmin,13px);
-  font-weight:600; letter-spacing:.08em; line-height:1.25; text-transform:uppercase;
-  opacity:0; transition:opacity .24s ease;
-}
-.lyrics-section.is-visible { opacity:1; }
 .lyrics-source-control {
   position:absolute; z-index:8; right:clamp(16px,4vw,54px); bottom:6px; display:flex; align-items:center; gap:3px;
   max-width:calc(100% - 32px); color:rgba(255,255,255,.64); font-size:10px; line-height:1.3; pointer-events:auto;
@@ -1199,7 +1193,6 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 }
 @media (prefers-reduced-motion:reduce) {
   .stage .lyrics-overlay:not(.hidden) { animation:none; }
-  .lyrics-section { transition:none; }
 }
 .stage:fullscreen,
 .stage:-webkit-full-screen {

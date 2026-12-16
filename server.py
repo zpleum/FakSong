@@ -92,15 +92,6 @@ def _lyrics_time(value) -> float | None:
         return None
 
 
-def _lyrics_section(value) -> str:
-    value = str(value or "").strip().strip("[](){}")
-    match = re.search(r"(?i)(pre[- ]?chorus|post[- ]?chorus|chorus|verse|bridge|intro|outro|hook|refrain|instrumental)(?:\s*\d+)?", value)
-    if not match:
-        return ""
-    label = re.sub(r"\s+", " ", match.group(0).replace("-", " ")).title()
-    return label.replace("Pre Chorus", "Pre-Chorus").replace("Post Chorus", "Post-Chorus")
-
-
 def _lyrics_duration_matches(item: dict, duration) -> bool:
     delta = _lyrics_duration_delta(item, duration)
     if delta is None:
@@ -135,29 +126,17 @@ def _lyrics_duration_delta(item: dict, duration):
 def _lyrics_lrc(value: str) -> list[dict]:
     rows = []
     stamp = re.compile(r"\[(\d{1,3}):(\d{2}(?:\.\d+)?)\]")
-    pending_section = ""
+    section_tag = re.compile(r"^\[(?:pre[- ]?chorus|post[- ]?chorus|chorus|verse|bridge|intro|outro|hook|refrain|instrumental)(?:\s*\d+)?\]\s*", re.IGNORECASE)
     for raw in (value or "").splitlines():
         matches = list(stamp.finditer(raw))
         if not matches:
-            if raw.strip().startswith(("[ar:", "[ti:", "[al:", "[by:", "[re:", "[ve:")):
-                continue
-            section = _lyrics_section(raw)
-            if section:
-                pending_section = section
             continue
         text = stamp.sub("", raw).strip()
-        inline_section = re.match(r"^\[([^\]]+)\]\s*", text)
-        if inline_section:
-            pending_section = _lyrics_section(inline_section.group(1)) or pending_section
-            text = text[inline_section.end():].strip()
+        text = section_tag.sub("", text).strip()
         if not text or text.startswith(("[ar:", "[ti:", "[al:", "[by:", "[re:", "[ve:")):
             continue
         for match in matches:
-            row = {"time": int(match.group(1)) * 60 + float(match.group(2)), "text": text}
-            if pending_section:
-                row["section"] = pending_section
-            rows.append(row)
-        pending_section = ""
+            rows.append({"time": int(match.group(1)) * 60 + float(match.group(2)), "text": text})
     rows.sort(key=lambda row: row["time"])
     return rows
 
@@ -175,19 +154,8 @@ def _lyrics_ttml(value: str) -> list[dict]:
         text = "".join(node.itertext()).replace("\n", " ").strip()
         text = re.sub(r"\s+", " ", text)
         if at is not None and text:
-            row = {"time": at, "text": text}
-            section = _lyrics_section(" ".join(node.attrib.values()))
-            if section:
-                row["section"] = section
-            rows.append(row)
+            rows.append({"time": at, "text": text})
     rows.sort(key=lambda row: row["time"])
-    previous_section = ""
-    for row in rows:
-        section = row.get("section", "")
-        if section and section != previous_section:
-            previous_section = section
-        else:
-            row.pop("section", None)
     return rows
 
 
@@ -227,11 +195,7 @@ def _lyrics_kpoe(data: dict, duration_hint=0) -> list[dict]:
                 text = "".join(str(part.get("text") or "") for part in syllables if isinstance(part, dict))
         text = re.sub(r"\s+", " ", str(text)).strip()
         if text:
-            row = {"time": at, "text": text}
-            section = _lyrics_section(line.get("section"))
-            if section:
-                row["section"] = section
-            rows.append(row)
+            rows.append({"time": at, "text": text})
     rows.sort(key=lambda row: row["time"] if row["time"] is not None else float("inf"))
     return rows
 
@@ -702,11 +666,7 @@ def _lyrics_liriqo(track: dict):
                 text = "".join(str(word.get("text") or "") for word in row["words"] if isinstance(word, dict))
             text = re.sub(r"\s+", " ", text).strip()
             if text:
-                line = {"time": at, "text": text}
-                section = _lyrics_section(row.get("songPart") or row.get("section"))
-                if section:
-                    line["section"] = section
-                lines.append(line)
+                lines.append({"time": at, "text": text})
         if not lines:
             continue
         lines.sort(key=lambda line: line["time"])
