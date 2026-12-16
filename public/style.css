@@ -148,6 +148,7 @@ img { border-radius: 12px; }
   width: 1.4em; height: 1.4em; flex: none;
   fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
 }
+.toast > span { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.45; text-align: left; }
 /* Status tints stay subtle on the shared dark glass toast surface. */
 .toast.ok { background:linear-gradient(145deg,rgba(74,222,128,.08),rgba(255,255,255,.025)),rgba(20,24,22,.82); border-color:rgba(74,222,128,.42); color:#f4fff7; }
 .toast.ok .tic { stroke:#86efac; }

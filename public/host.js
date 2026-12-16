@@ -65,7 +65,7 @@
     setTimeout(() => t.remove(), 700);
   }
 
-  function toast(msg, kind) {
+  function toast(msg, kind, duration = 2800) {
     for (const old of activeToasts) dismissToast(old);
     const k = kind === "ok" ? "ok" : kind === "err" ? "err" : "info";
     const t = document.createElement("div");
@@ -75,7 +75,7 @@
     document.body.appendChild(t);
     activeToasts.add(t);
     requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("show")));
-    t._kill = setTimeout(() => dismissToast(t), 2800);
+    t._kill = setTimeout(() => dismissToast(t), duration);
   }
 
   function gateError(msg) { $("#gateErr").textContent = window.t(msg || ""); }
@@ -574,7 +574,23 @@
       lyricsRequestForId = null;
       if (!lyricsData) resetLyricsPresentation();
       renderLyricsAt(currentPosition());
-      if (!lyricsData && lyricsEnabled) toast(window.t("ไม่พบเนื้อเพลง"));
+      if (!lyricsData && lyricsEnabled) {
+        const lookup = data.lookup || {};
+        const reasonKeys = {
+          missing_video: "ไม่มีรหัสวิดีโอให้ค้นหา",
+          all_sources_failed: "แหล่งค้นหาไม่ตอบกลับ",
+          sources_timed_out: "บางแหล่งไม่ตอบกลับทันเวลา",
+          some_sources_failed: "บางแหล่งค้นหาไม่สำเร็จ",
+          no_synced_match: "ไม่พบเนื้อเพลงที่ซิงก์กับคลิปนี้",
+        };
+        const queries = Array.isArray(lookup.queries) ? lookup.queries.filter(Boolean).slice(0, 3) : [];
+        const fallbackQuery = lookup.reason === "missing_video"
+          ? ""
+          : [lookup.title || track.title, lookup.artist || track.author].filter(Boolean).join(" ");
+        const queryText = queries.length ? queries.join(" · ") : fallbackQuery || window.t("ไม่มีคำค้น");
+        const message = `${window.t("ไม่พบเนื้อเพลง")}\n${window.t("เหตุผล")}: ${window.t(reasonKeys[lookup.reason] || "ไม่พบเนื้อเพลงที่ซิงก์กับคลิปนี้")}\n${window.t("คำค้น")}: ${queryText}`;
+        toast(message, "err", 6500);
+      }
     } catch (error) {
       if (error.name !== "AbortError" && lyricsTrackId === track.id && lyricsEnabled) {
         lyricsData = null;

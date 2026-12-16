@@ -752,6 +752,7 @@ def find_lyrics_candidates(track: dict):
     }
     done, pending = wait(futures, timeout=5.5)
     candidates = []
+    failed_sources = 0
     for future in done:
         provider, source_key = futures[future]
         try:
@@ -761,6 +762,7 @@ def find_lyrics_candidates(track: dict):
                 candidate["sourceKey"] = source_key
                 candidates.append(candidate)
         except Exception as exc:
+            failed_sources += 1
             print(f"[lyrics-options] {provider.__name__} failed: {type(exc).__name__}")
     for future in pending:
         future.cancel()
@@ -784,7 +786,7 @@ def find_lyrics_candidates(track: dict):
                     LYRICS_CANDIDATES_CACHE.pop(key, None)
             if len(LYRICS_CANDIDATES_CACHE) > 100:
                 LYRICS_CANDIDATES_CACHE.clear()
-        LYRICS_CANDIDATES_CACHE[cache_key] = (now, unique, not pending)
+        LYRICS_CANDIDATES_CACHE[cache_key] = (now, unique, not pending, failed_sources, len(futures))
     return unique
 
 
@@ -1762,11 +1764,40 @@ class Handler(BaseHTTPRequestHandler):
                 with room["cond"]:
                     current = dict(room["now"] or {})
                 if not current.get("videoId"):
-                    return self._json(200, {"lines": [], "source": "", "synced": False})
+                    return self._json(200, {
+                        "lines": [], "source": "", "synced": False,
+                        "lookup": {"reason": "missing_video", "queries": []},
+                    })
                 if query.get("sources") == "1":
                     return self._json(200, {"candidates": find_lyrics_candidates(current)})
                 result = find_lyrics(current)
-                return self._json(200, result or {"lines": [], "source": "", "synced": False})
+                if result:
+                    return self._json(200, result)
+                cache_key = _lyrics_cache_key(current)
+                with LYRICS_CACHE_LOCK:
+                    lookup_cache = LYRICS_CANDIDATES_CACHE.get(cache_key)
+                has_lookup_cache = lookup_cache is not None
+                completed = bool(lookup_cache and len(lookup_cache) > 2 and lookup_cache[2])
+                failed_sources = lookup_cache[3] if lookup_cache and len(lookup_cache) > 3 else 0
+                total_sources = lookup_cache[4] if lookup_cache and len(lookup_cache) > 4 else len(LYRICS_PROVIDERS)
+                if failed_sources >= total_sources and total_sources:
+                    reason = "all_sources_failed"
+                elif has_lookup_cache and not completed:
+                    reason = "sources_timed_out"
+                elif failed_sources:
+                    reason = "some_sources_failed"
+                else:
+                    reason = "no_synced_match"
+                title, artist = _lyrics_metadata(current)
+                return self._json(200, {
+                    "lines": [], "source": "", "synced": False,
+                    "lookup": {
+                        "reason": reason,
+                        "title": title,
+                        "artist": artist,
+                        "queries": _lyrics_query_variants(current)[:3],
+                    },
+                })
 
             if path == "/fs/fak/fx":
                 return fak.handle(self, path, query, get_room, bump, yt_search, advance, guests_online)
