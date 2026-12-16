@@ -8,6 +8,10 @@
 </p>
 
 <p align="center">
+  <a href="https://faksong.onrender.com"><strong>เปิดเว็บ FakSong</strong></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/zpleum/FakSong/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/zpleum/FakSong?style=for-the-badge&amp;logo=github&amp;color=17191d"></a>
   <a href="https://github.com/zpleum/FakSong/network/members"><img alt="GitHub forks" src="https://img.shields.io/github/forks/zpleum/FakSong?style=for-the-badge&amp;logo=github&amp;color=17191d"></a>
   <a href="./LICENSE"><img alt="License: GPL v3 or later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-4aa8ff?style=for-the-badge"></a>
