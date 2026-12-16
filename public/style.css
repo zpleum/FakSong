@@ -456,6 +456,9 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
     width: min(128px, 30%, 15vh);
     width: min(128px, 30%, 15dvh);
   }
+  .queue-panel { flex: 1 0 auto; }
+  .queue-panel #queue { overflow: visible; }
+}
 .qr-wrap { position:relative; display:grid; place-items:center; flex:none; }
 .qr-wrap .qr { display:block; transition:filter .16s ease; }
 .qr-toggle:focus-visible { opacity:1; background:rgba(0,0,0,.18); outline:2px solid #fff; outline-offset:3px; }
@@ -466,9 +469,6 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
 .qr-hidden .qr-wrap .qr { filter:brightness(.08); }
 .qr-hidden .qr-toggle { opacity:1; }
 .qr-hidden .qr-link { visibility:hidden; }
-  .queue-panel { flex: 1 0 auto; }
-  .queue-panel #queue { overflow: visible; }
-}
 
 /* host gate overlay */
 #startOv {
