@@ -783,21 +783,27 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 .fak-msg-close .fak-ic { width:19px; height:19px; }
 .fak-msg-stack { position: fixed; z-index: 2147483000; left: 4vw; bottom: 14vh; display: flex; flex-direction: column; gap: 10px; width: min(62vw, 760px); max-height: 65vh; overflow: hidden; pointer-events: none; }
 .fak-host-msg-dim { position:fixed; inset:0; z-index:2147482999; pointer-events:none; background:rgba(0,0,0,.62); animation:fak-dim 15s linear forwards; }
-.fak-host-msg-stack { position:fixed; left:50%; right:auto; top:50%; bottom:auto; width:min(62vw,760px); max-height:65vh; transform:translate(-50%,-50%); }
+.fak-host-msg-stack { position:fixed; left:50%; right:auto; top:50%; bottom:auto; width:min(84vw,900px); max-height:70vh; transform:translate(-50%,-50%); gap:16px; overflow-y:auto; }
 .fak-msg-stack:empty { display: none; }
 .fak-msg-slot { position: relative; z-index: auto; inset: auto; width: 100%; max-height: min(27dvh, 260px); margin: 0; overflow-y: auto; }
 .fak-msg-stack .fak-msg { position: relative; left: auto; bottom: auto; width: 100%; flex: none; }
 .fak-msg-name { padding-right:40px; color:var(--accent-2); font-size:.68em; font-weight:700; }
 .fak-msg-text { padding-top:.55vmin; border-top:1px solid rgba(255,255,255,.16); color:#f1f1f1; line-height:1.4; overflow-wrap:anywhere; }
 .fak-host-msg-stack .fak-msg {
-  padding:12px 52px 12px 8px; border:0; border-radius:0; background:transparent; box-shadow:none;
-  -webkit-backdrop-filter:none; backdrop-filter:none; overflow:visible; text-shadow:0 2px 18px #000;
+  display:grid; justify-items:center; gap:8px; padding:18px 58px 18px; border:0; border-radius:0; background:transparent; box-shadow:none;
+  -webkit-backdrop-filter:none; backdrop-filter:none; overflow:visible; text-align:center; text-shadow:0 2px 18px #000;
 }
-.fak-host-msg-stack .fak-msg-name { padding-right:0; color:rgba(255,255,255,.76); }
-.fak-host-msg-stack .fak-msg-text { padding-top:2px; border:0; color:#fff; font-size:1em; line-height:1.4; }
+.fak-host-msg-stack .fak-msg-name { padding:0; color:rgba(255,255,255,.68); font-size:clamp(13px,1.7vmin,18px); font-weight:600; letter-spacing:.02em; }
+.fak-host-msg-stack .fak-msg-text { width:min(100%,860px); padding:0; border:0; color:#fff; font-size:clamp(22px,4vmin,48px); font-weight:650; line-height:1.35; text-wrap:balance; }
 .fak-host-msg-stack .fak-msg-close { top:6px; right:4px; border:0; border-radius:50%; background:transparent; box-shadow:none; opacity:.78; }
 .fak-host-msg-stack .fak-msg-close:hover { border:0; background:transparent; opacity:1; }
-.fak-host-msg-stack .fak-msg-time { right:52px; left:8px; height:2px; background:rgba(255,255,255,.82); }
+.fak-host-msg-stack .fak-msg-time { right:25%; left:25%; height:2px; background:rgba(255,255,255,.62); }
+@media (max-width:560px) {
+  .fak-host-msg-stack { width:min(92vw,900px); }
+  .fak-host-msg-stack .fak-msg { padding:16px 48px; }
+  .fak-host-msg-stack .fak-msg-text { font-size:clamp(20px,5.8vmin,32px); }
+  .fak-host-msg-stack .fak-msg-time { right:20%; left:20%; }
+}
 .fak-msg-time { position:absolute; left:0; right:0; bottom:0; height:4px; background:linear-gradient(90deg,var(--accent),var(--accent-2)); transform-origin:left center; animation:fak-countdown 15s linear forwards; }
 @keyframes fak-up { to { transform: translateY(-80vh); opacity: 0; } }
 @keyframes fak-pop { 0% { opacity:0; } 3%, 86% { opacity:1; } 100% { opacity:0; } }
