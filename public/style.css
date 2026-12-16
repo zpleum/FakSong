@@ -480,6 +480,7 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
 @media (hover:none) {
   .qr-toggle { opacity:.72; background:rgba(0,0,0,.10); }
 }
+.qr-hidden .qr-wrap:hover .qr { --qr-brightness:0; }
 
 /* host gate overlay */
 #startOv {
