@@ -760,6 +760,15 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 .fak-toast { position: fixed; z-index: 90; top: calc(16px + env(safe-area-inset-top)); left: 50%; transform: translate(-50%, 8px); width: max-content; max-width: min(88vw, 480px); box-sizing: border-box; padding: 13px 20px; text-align: center; line-height: 1.5; opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; }
 .fak-toast.show { opacity: 1; transform: translate(-50%, 0); }
 .fak-toast.dismiss { opacity: 0; transform: translate(-50%, -4px); }
+.fak-toast { display:flex; align-items:center; gap:10px; }
+.fak-toast-status { display:grid; flex:none; place-items:center; width:20px; height:20px; }
+.fak-toast-status .fak-ic { width:18px; height:18px; }
+.fak-toast.ok { background:linear-gradient(145deg,rgba(74,222,128,.08),rgba(255,255,255,.025)),rgba(20,24,22,.86); border-color:rgba(74,222,128,.42); color:#f4fff7; }
+.fak-toast.ok .fak-toast-status { color:#86efac; }
+.fak-toast.err { background:linear-gradient(145deg,rgba(248,113,113,.10),rgba(255,255,255,.02)),rgba(29,20,21,.88); border-color:rgba(248,113,113,.48); color:#fff6f6; }
+.fak-toast.err .fak-toast-status { color:#ffb4b4; }
+.fak-toast.info { background:linear-gradient(145deg,rgba(117,196,255,.09),rgba(255,255,255,.025)),rgba(19,23,28,.88); border-color:rgba(117,196,255,.42); color:#f4f9ff; }
+.fak-toast.info .fak-toast-status { color:#a9d8ff; }
 /* ขนาดแถบล่างและไอคอน */
 .fak-dock { position: relative; order: 10; flex: none; left: auto; right: auto; bottom: auto; width: calc(100% - 20px); margin: 6px auto calc(8px + env(safe-area-inset-bottom)); padding: 6px; gap: 6px; box-shadow: inset 0 1px 0 #ffffff2e, 0 6px 18px #0007; }
 .fak-dock .fak-reacts button { min-height: 44px; display: grid; place-items: center; }
@@ -783,7 +792,10 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 .fak-msg-close .fak-ic { width:19px; height:19px; }
 .fak-msg-stack { position: fixed; z-index: 2147483000; left: 4vw; bottom: 14vh; display: flex; flex-direction: column; gap: 10px; width: min(62vw, 760px); max-height: 65vh; overflow: hidden; pointer-events: none; }
 .fak-host-msg-dim { position:fixed; inset:0; z-index:2147482999; pointer-events:auto; background:rgba(0,0,0,.82); animation:fak-dim 15s linear forwards; }
+.fak-host-msg-dim.is-closing { animation:none; opacity:0; pointer-events:none; transition:opacity .18s ease; }
 .fak-host-msg-stack { position:fixed; left:50%; right:auto; top:50%; bottom:auto; width:min(84vw,900px); max-height:70vh; transform:translate(-50%,-50%); gap:16px; overflow-y:auto; }
+.fak-host-msg-stack.is-closing { opacity:0; transform:translate(-50%,-50%) scale(.985); transition:opacity .18s ease, transform .18s ease; }
+.fak-host-msg-stack.is-closing .fak-msg { animation:none; }
 .fak-msg-stack:empty { display: none; }
 .fak-msg-slot { position: relative; z-index: auto; inset: auto; width: 100%; max-height: min(27dvh, 260px); margin: 0; overflow-y: auto; }
 .fak-msg-stack .fak-msg { position: relative; left: auto; bottom: auto; width: 100%; flex: none; }

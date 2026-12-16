@@ -32,6 +32,8 @@
     dice: "M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01",
     up: "M12 19V5M6 11l6-6 6 6",
     list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+    check: "M5 13l4.5 4.5L19 7.5",
+    info: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 11v5M12 7.5v.7",
   };
   const REACT = { "\u2764\uFE0F": ["heart", "หัวใจ"], "\u{1F525}": ["flame", "ไฟ"], "\u{1F602}": ["laugh", "ขำ"], "\u{1F44F}": ["thumb", "ถูกใจ"], "\u{1F979}": ["star", "ประทับใจ"], "\u{1F389}": ["spark", "ฉลอง"] };
   // ส่งค่า emoji เป็นรหัสให้เซิร์ฟเวอร์เหมือนเดิม (เขียนเป็น escape) แต่แสดงเป็นไอคอน
@@ -41,8 +43,12 @@
     if (text) el("span", "", text, node);
     return node;
   };
-  const toast = (t) => {
-    const e = el("div", "fak-toast", t, document.body);
+  const toast = (t, kind = "info") => {
+    const k = kind === "ok" ? "ok" : kind === "err" ? "err" : "info";
+    const e = el("div", `fak-toast ${k}`, "", document.body);
+    const status = el("span", "fak-toast-status", "", e);
+    label(status, k === "ok" ? "check" : k === "err" ? "close" : "info");
+    el("span", "fak-toast-text", t, e);
     requestAnimationFrame(() => e.classList.add("show"));
     setTimeout(() => {
       e.classList.remove("show");
@@ -52,7 +58,7 @@
   };
   const btn = (text, fn, parent, cls) => {
     const b = el("button", cls, text, parent); b.type = "button";
-    b.onclick = () => Promise.resolve(fn()).catch((e) => toast(e.message)); return b;
+    b.onclick = () => Promise.resolve(fn()).catch((e) => toast(e.message, "err")); return b;
   };
   const summary = async () => {
     if (summaryOpen || document.querySelector(".fak-summary-backdrop")) return;
@@ -203,7 +209,7 @@
     const chosen = el("div", "fak-chosen", "", msgSheet); chosen.hidden = true;
     let pick = null;
     const setPick = (p, text) => {
-      if (p && state.accepting === false) { toast("ห้องปิดรับเพลงชั่วคราว"); return; }
+      if (p && state.accepting === false) { toast("ห้องปิดรับเพลงชั่วคราว", "err"); return; }
       pick = p; chosen.hidden = !p; chosen.textContent = "";
       if (p) { el("span", "", text, chosen); btn("✕", () => setPick(null), chosen, "fak-remove-song").setAttribute("aria-label", "เอาออก"); }
       target.root.hidden = !!p;
@@ -224,7 +230,7 @@
         results.textContent = ""; songIn.value = "";
       }, results));
     };
-    songIn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); Promise.resolve(find()).catch((x) => toast(x.message)); } };
+    songIn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); Promise.resolve(find()).catch((x) => toast(x.message, "err")); } };
     const songSearch = btn("ค้นหา", find, srow);
     target = dropdown(msgSheet, "ส่งข้อความตอนไหน"); target.root = target.el;
     const songLockNote = el("p", "fak-song-lock-note", "ห้องปิดรับเพลงชั่วคราว", msgSheet);
@@ -246,7 +252,8 @@
           id = it ? it.id : "";
         }
         await call("msg", { text: msg.value, id });
-        toast(id ? "ข้อความจะขึ้นตอนเพลงนั้นเล่น" : "ข้อความขึ้นจอแล้ว"); msg.value = ""; setPick(null);
+        toast(id ? "ข้อความจะขึ้นตอนเพลงนั้นเล่น" : "ข้อความขึ้นจอแล้ว", "ok"); msg.value = ""; setPick(null);
+        if (!host) setOpen("");
       } finally { sendBtn.disabled = false; }
     }, msgSheet, "main fak-send-message");
     msgSheet._syncSongAccepting = (accepting) => {
@@ -266,7 +273,7 @@
       try {
         const s = await post("/fs/fak/random", args());
         await post("/fs/add", args({ url: "https://youtu.be/" + s.videoId }));
-        toast("ดวงคุณได้ " + s.name);
+        toast("ดวงคุณได้ " + s.name, "ok");
       } finally { dice.disabled = false; }
     }, qSheet);
     label(dice, "dice", "สุ่มดวงเพลง");
@@ -333,8 +340,14 @@
         dim = el("div", "fak-host-msg-dim", "", display);
         dim.setAttribute("aria-hidden", "true");
         dim.addEventListener("click", () => {
-          display.querySelector(".fak-host-msg-stack")?.remove();
-          dim.remove();
+          if (dim.classList.contains("is-closing")) return;
+          const stack = display.querySelector(".fak-host-msg-stack");
+          dim.classList.add("is-closing");
+          stack?.classList.add("is-closing");
+          setTimeout(() => {
+            stack?.remove();
+            dim.remove();
+          }, 180);
         });
       }
       let stack = host && display
