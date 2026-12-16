@@ -914,13 +914,13 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 /* Keep the language control quiet on the host screen. */
 .host-page #langSw .langbtn {
   height: 36px; min-width: 78px; gap: 7px; padding: 0 10px;
-  background: transparent; border-color: transparent;
-  color: #c8cbd0; box-shadow: none; opacity: .68;
+  background: transparent !important; border-color: transparent !important;
+  color: #c8cbd0; box-shadow: none !important; backdrop-filter:none; -webkit-backdrop-filter:none; opacity: .68;
 }
 .host-page #langSw .langbtn > .ic:first-child { width:16px; height:16px; color:#aeb5be; }
 .host-page #langSw .langbtn .chev { width:13px; height:13px; }
 .host-page #langSw .langbtn:hover, .host-page #langSw.open .langbtn {
-  background: transparent; border-color: transparent; opacity:1;
+  background: transparent !important; border-color: transparent !important; box-shadow:none !important; filter:none; opacity:1;
 }
 .host-page #langSw .langmenu { min-width:156px; padding:6px; background:rgba(20,22,26,.96); border-color:rgba(255,255,255,.11); }
 .host-page #langSw .langmenu button { min-height:38px; font-size:13px; }
