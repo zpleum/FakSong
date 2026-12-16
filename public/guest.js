@@ -168,12 +168,12 @@
     else if (!S.autoplayEnabled) label = "เล่นต่ออัตโนมัติปิดอยู่";
     else if (S.autoNext) {
       label = "เพลงแนะนำถัดไป";
-      detail = `${esc(S.autoNext.title)}${S.autoNext.author ? " · " + esc(S.autoNext.author) : ""}`;
+      detail = `<img class="autoplay-cover" src="${esc(S.autoNext.thumb || "")}" alt="" loading="lazy"><span class="autoplay-copy"><span class="autoplay-label">${window.t(label)}</span><span class="autoplay-detail">${esc(S.autoNext.title)}${S.autoNext.author ? " · " + esc(S.autoNext.author) : ""}</span></span>`;
     } else if (S.autoStatus === "searching") label = "กำลังหาเพลงแนะนำอัตโนมัติ…";
     else if (S.autoStatus === "unavailable") label = "ยังหาเพลงแนะนำไม่เจอ จะลองใหม่อีกครั้ง";
     else { note.hidden = true; note.innerHTML = ""; return; }
     note.hidden = false;
-    note.innerHTML = `<span class="autoplay-label">${window.t(label)}</span>${detail ? `<span class="autoplay-detail">${detail}</span>` : ""}`;
+    note.innerHTML = detail ? detail : `<span class="autoplay-label">${window.t(label)}</span>`;
   }
 
   function renderPlayedHistory() {
@@ -182,7 +182,7 @@
     list.innerHTML = S.played?.length
       ? S.played.map((it) => {
           const playedAt = it.playedAt ? new Date(it.playedAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-          return songRow(it, `<div class="tools"><span class="played-at">${esc(playedAt)}</span><button class="history-requeue" data-requeue="${esc(it.videoId)}" data-title="${esc(it.title)}" data-author="${esc(it.author)}" data-duration="${esc(it.duration ?? "")}" data-thumb="${esc(it.thumb)}" ${S.accepting === false && !adminToken ? "disabled" : ""}>${window.t("ใส่กลับเข้าคิว")}</button></div>`);
+          return `<article class="played-item"><img class="played-cover" src="${esc(it.thumb || "")}" alt="" loading="lazy"><div class="played-meta"><span class="played-title">${esc(it.title)}</span><span class="played-sub">${esc(it.author || "")}${playedAt ? `<span class="sep"></span>${esc(playedAt)}` : ""}</span></div><button class="history-requeue" data-requeue="${esc(it.videoId)}" data-title="${esc(it.title)}" data-author="${esc(it.author)}" data-duration="${esc(it.duration ?? "")}" data-thumb="${esc(it.thumb)}" ${S.accepting === false && !adminToken ? "disabled" : ""}>${window.t("เพิ่มไปยังคิว")}</button></article>`;
         }).join("")
       : `<p class="played-empty">${window.t("ยังไม่มีประวัติเพลง")}</p>`;
   }

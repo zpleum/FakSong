@@ -1287,6 +1287,40 @@ class Handler(BaseHTTPRequestHandler):
                 bump(room)
                 return self._json(200, "ok")
 
+            if path == "/fs/host/settings":
+                room = get_or_die(body.get("room", ""))
+                if not self._is_staff(room, body.get("token", "")):
+                    return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
+                vote_percent = room.get("vote_percent", 50)
+                song_limit = room.get("song_limit", 3)
+                if "votePercent" in body:
+                    try:
+                        vote_percent = int(body["votePercent"])
+                    except (TypeError, ValueError):
+                        return self._json(400, {"error": "เปอร์เซ็นต์โหวตต้องเป็นตัวเลข 1-100"})
+                    if not 1 <= vote_percent <= 100:
+                        return self._json(400, {"error": "เปอร์เซ็นต์โหวตต้องอยู่ระหว่าง 1-100"})
+                if "songLimit" in body:
+                    try:
+                        song_limit = int(body["songLimit"])
+                    except (TypeError, ValueError):
+                        return self._json(400, {"error": "จำกัดเพลงต่อคนได้ตั้งแต่ 1-10 เพลง"})
+                    if not 1 <= song_limit <= 10:
+                        return self._json(400, {"error": "จำกัดเพลงต่อคนได้ตั้งแต่ 1-10 เพลง"})
+                if "autoplay" in body and not isinstance(body["autoplay"], bool):
+                    return self._json(400, {"error": "ค่าการเล่นเพลงแนะนำไม่ถูกต้อง"})
+                room["vote_percent"] = vote_percent
+                room["song_limit"] = song_limit
+                if "autoplay" in body:
+                    room["autoplay_enabled"] = bool(body["autoplay"])
+                    if not room["autoplay_enabled"]:
+                        room["auto_next"] = None
+                        room["auto_status"] = "off"
+                    elif room.get("auto_status") == "off":
+                        room["auto_status"] = "idle"
+                bump(room)
+                return self._json(200, public_state(room, ""))
+
             if path == "/fs/host/cmd":
                 room = get_or_die(body.get("room", ""))
                 if not self._is_staff(room, body.get("token", "")):
