@@ -18,6 +18,7 @@
   <symbol id="i-skip" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7z"/><rect x="16" y="5" width="3" height="14" rx="1"/></symbol>
   <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.9-6.4"/><path d="M3 4.5V10h5.5"/></symbol>
   <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="m16 9 5 6m0-6-5 6"/></symbol>
   <symbol id="i-vol-down" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 12h5"/></symbol>
   <symbol id="i-vol-up" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 12h5"/><path d="M18 9.5v5"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9.5v-5h5"/><path d="M20 14.5v5h-5"/><path d="M20 9.5v-5h-5"/><path d="M4 14.5v5h5"/></symbol>
@@ -95,7 +96,11 @@
         <button class="btn small ghost" id="cPlay" title="เล่น/หยุด (Space)"><svg class="ic solid"><use href="#i-pause"></use></svg><span id="cPlayLabel">หยุด</span><kbd>Space</kbd></button>
         <button class="btn small ghost" id="cSkip" title="ข้ามเพลง (N)"><svg class="ic solid"><use href="#i-skip"></use></svg>ข้ามเพลง<kbd>N</kbd></button>
         <button class="btn small ghost" id="cRestart" title="เริ่มใหม่ (R)"><svg class="ic"><use href="#i-restart"></use></svg>เริ่มใหม่<kbd>R</kbd></button>
-        <label class="volume-control" for="volumeRange" title="ปรับเสียงด้วยปุ่มลูกศรขึ้น/ลง"><svg class="ic"><use href="#i-vol"></use></svg><input id="volumeRange" type="range" min="0" max="100" step="1" value="100" aria-label="ระดับเสียง"><output id="volumeLabel" for="volumeRange">100%</output><kbd>↑↓</kbd></label>
+        <div class="audio-controls">
+          <label class="volume-control" for="volumeRange" title="ปรับเสียงด้วยปุ่มลูกศรขึ้น/ลง"><svg class="ic"><use href="#i-vol"></use></svg><input id="volumeRange" type="range" min="0" max="100" step="1" value="100" aria-label="ระดับเสียง"><output id="volumeLabel" for="volumeRange">100%</output><kbd>↑↓</kbd></label>
+          <button class="btn small ghost icononly" id="muteToggle" type="button" aria-label="ปิดเสียง" title="ปิดเสียง (M)"><svg class="ic"><use href="#i-vol"></use></svg></button>
+          <label class="speed-control" title="ความเร็วคลิป"><span>ความเร็ว</span><select id="playbackSpeed" aria-label="ความเร็วคลิป"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+        </div>
       </div>
       <div class="control-tools" role="group" aria-label="Room controls">
         <div class="room-actions" role="group" aria-label="จัดการห้อง">

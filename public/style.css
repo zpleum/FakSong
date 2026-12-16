@@ -1079,6 +1079,12 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .stage-col > .controls .control-main #cPlay { background:#e5e7eb; border-color:#e5e7eb; color:#17181b; }
 .stage-col > .controls .control-main #cPlay:hover { background:#f0f1f3; border-color:#f0f1f3; }
 .stage-col > .controls .control-main #cPlay:disabled { opacity:.52; }
+.stage-col > .controls .audio-controls { display:flex; flex:0 1 auto; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; min-width:0; margin-left:auto; }
+.stage-col > .controls .audio-controls .volume-control { flex:0 1 220px; width:min(220px,100%); margin:0; }
+.stage-col > .controls .audio-controls #muteToggle { width:40px; min-width:40px; padding:0; }
+.stage-col > .controls .speed-control { display:flex; align-items:center; gap:7px; min-height:40px; padding:0 10px; border:1px solid rgba(255,255,255,.10); border-radius:12px; background:rgba(255,255,255,.035); color:var(--muted); font-size:11px; white-space:nowrap; }
+.stage-col > .controls .speed-control select { min-width:54px; padding:4px 18px 4px 6px; border:0; outline:0; background:transparent; color:var(--text); font-size:12px; font-weight:600; cursor:pointer; }
+.stage-col > .controls .speed-control option { background:#1b1c20; color:var(--text); }
 .stage-col > .controls .control-tools .danger { background:rgba(153,45,56,.48); border-color:rgba(211,93,103,.64); color:#fff; }
 .stage-col > .controls .control-tools .danger:hover { background:rgba(173,51,63,.58); border-color:rgba(224,112,121,.75); }
 .stage-col > .controls .control-main .ic,
@@ -1127,7 +1133,8 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   .stage-col > .controls .control-main { gap:7px; }
   .stage-col > .controls .control-main .btn,
   .stage-col > .controls .control-tools .btn { min-height:38px; padding-inline:10px; font-size:12px; }
-  .stage-col > .controls .control-main .volume-control { flex:1 1 100%; width:100%; margin-left:0; }
+  .stage-col > .controls .audio-controls { flex:1 1 100%; width:100%; margin-left:0; }
+  .stage-col > .controls .audio-controls .volume-control { flex:1 1 140px; width:auto; }
   .stage-col > .controls .room-actions { gap:6px; }
   .stage-col > .controls .room-actions .btn { flex:1 1 auto; }
   .stage-col > .controls .control-meta { width:100%; justify-content:flex-end; }

@@ -18,9 +18,13 @@
   let volume = parseInt(store.get("fs.vol") || "100", 10);
   if (!Number.isFinite(volume)) volume = 100;
   volume = Math.max(0, Math.min(100, volume));
+  let muted = store.get("fs.muted") === "1";
+  let playbackSpeed = Number(store.get("fs.speed") || "1");
+  if (![0.5, 0.75, 1, 1.25, 1.5, 2].includes(playbackSpeed)) playbackSpeed = 1;
   $("#volumeRange").value = String(volume);
   $("#volumeRange").style.setProperty("--volume-level", volume + "%");
   $("#volumeLabel").textContent = volume + "%";
+  $("#playbackSpeed").value = String(playbackSpeed);
   let lastNowId = null, lastCmdSeq = null;
 
   const joinUrl = () => location.origin + "/r/" + encodeURIComponent(ROOM);
@@ -659,7 +663,10 @@
 
   function restorePauseSound() {
     if (!mutedForPause) return;
-    try { player.unMute(); } catch (_) {}
+    try {
+      player.unMute();
+      if (muted) player.mute();
+    } catch (_) {}
     mutedForPause = false;
   }
 
@@ -787,6 +794,8 @@
             playerReady = true;
             killCaptions();
             player.setVolume(volume);
+            if (muted) player.mute();
+            applyPlaybackSpeed();
             try {
               const frame = $("#stage iframe.plain") || $("#stage") && $("#stage").querySelector("iframe");
               if (frame) frame.setAttribute("allow", "autoplay");
@@ -822,6 +831,7 @@
               requestPlayback(true, currentPosition());
             }
             restorePauseSound();
+            applyPlaybackSpeed();
             hasPlayed = true;
             errRetries = 0;
             killCaptions();
@@ -983,6 +993,49 @@
     if (!quiet) toast(window.t("ระดับเสียง") + " " + volume + "%");
   }
 
+  function renderMuteButton() {
+    const button = $("#muteToggle");
+    const use = $("#muteToggle use");
+    if (!button || !use) return;
+    use.setAttribute("href", muted ? "#i-mute" : "#i-vol");
+    button.setAttribute("aria-pressed", String(muted));
+    button.setAttribute("aria-label", muted ? "เปิดเสียง" : "ปิดเสียง");
+    button.title = muted ? "เปิดเสียง" : "ปิดเสียง";
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    store.set("fs.muted", muted ? "1" : "0");
+    try {
+      if (playerReady && !player?.plain) {
+        if (muted) player.mute();
+        else { player.unMute(); player.setVolume(volume); }
+      }
+    } catch (_) {}
+    renderMuteButton();
+    toast(muted ? "ปิดเสียงแล้ว" : "เปิดเสียงแล้ว", "ok");
+  }
+
+  function applyPlaybackSpeed() {
+    if (!playerReady || !player || player.plain) return false;
+    try {
+      const available = player.getAvailablePlaybackRates?.() || [];
+      if (available.length && !available.some((rate) => Math.abs(rate - playbackSpeed) < 0.001)) return false;
+      player.setPlaybackRate(playbackSpeed);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function setPlaybackSpeed(value, announce = false) {
+    const speed = Number(value);
+    if (![0.5, 0.75, 1, 1.25, 1.5, 2].includes(speed)) return;
+    playbackSpeed = speed;
+    store.set("fs.speed", String(speed));
+    $("#playbackSpeed").value = String(speed);
+    applyPlaybackSpeed();
+    if (announce) toast("ตั้งความเร็ว " + speed + "×", "ok");
+  }
+
   function togglePlay() {
     if (!S?.now) return;
     if (!wantsPlayback()) return resumePlayback();
@@ -1043,6 +1096,9 @@
     } catch (_) {}
   };
   $("#cRestart").onclick = restart;
+  $("#muteToggle").addEventListener("click", toggleMute);
+  renderMuteButton();
+  $("#playbackSpeed").addEventListener("change", (e) => setPlaybackSpeed(e.currentTarget.value, true));
   $("#volumeRange").addEventListener("input", (e) => setVolume(Number(e.currentTarget.value), true));
   $("#volumeRange").addEventListener("change", () => toast(window.t("ระดับเสียง") + " " + volume + "%"));
 
@@ -1159,6 +1215,9 @@
     } else if (key === "f" && !e.repeat) {
       e.preventDefault();
       toggleFullscreen();
+    } else if (key === "m" && !e.repeat) {
+      e.preventDefault();
+      toggleMute();
     } else if (key === "i" && !e.repeat) {
       e.preventDefault();
       $("#openHostSettings").click();
