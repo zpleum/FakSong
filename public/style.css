@@ -926,6 +926,7 @@ dialog.ui-dialog-backdrop {
   margin:0; padding:20px; border:0; color:var(--text); background:transparent;
   display:grid; place-items:center; overflow:auto;
 }
+dialog.ui-dialog-backdrop:not([open]) { display:none; }
 dialog.ui-dialog-backdrop::backdrop { background:#000a; backdrop-filter:blur(8px); }
 .password-field { position:relative; display:block; min-width:0; }
 .password-field input { display:block; width:100%; padding-right:48px !important; margin-bottom:0 !important; }
