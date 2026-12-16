@@ -790,7 +790,8 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 .played-history[open] summary::after { margin-bottom:-4px; transform:rotate(225deg); }
 .played-list { display:grid; gap:4px; max-height:min(32dvh,260px); overflow-y:auto; padding-top:7px; }
 .queue-panel .played-history[open] { flex:none; max-height:none; overflow:visible; }
-.queue-panel .played-history[open] .played-list { max-height:min(28dvh,170px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
+.queue-panel .played-history[open] .played-list { height:clamp(72px,24dvh,140px); max-height:clamp(72px,24dvh,140px); min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
+@media (orientation:landscape) { .queue-panel { overflow:hidden; } }
 .played-item { display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:10px; min-width:0; padding:7px; border:1px solid rgba(255,255,255,.08); border-radius:13px; background:rgba(255,255,255,.025); }
 .played-cover { width:42px; height:42px; border-radius:9px; object-fit:cover; background:#25262a; }
 .played-meta { display:grid; gap:3px; min-width:0; }
