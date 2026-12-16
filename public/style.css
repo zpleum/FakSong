@@ -459,28 +459,40 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
   .queue-panel { flex: 1 0 auto; }
   .queue-panel #queue { overflow: visible; }
 }
-.qr-wrap { position:relative; display:grid; place-items:center; flex:none; }
+
+.qr-wrap { --qr-ease:cubic-bezier(.22,1,.36,1); position:relative; display:grid; place-items:center; flex:none; border-radius:22px; isolation:isolate; }
 .qr-wrap.idleqr-wrap { width:min(320px,60%,52cqh); }
 .qr-wrap.joinqr-wrap { width:min(384px,100%,36dvh); }
-.qr-wrap .qr { width:100%; }
-.qr-wrap .qr { --qr-brightness:1; display:block; filter:brightness(var(--qr-brightness)); transition:filter .18s ease; }
-.qr-toggle:focus-visible { opacity:1; background:rgba(0,0,0,.18); outline:2px solid #fff; outline-offset:3px; }
-.qr-toggle { position:absolute; inset:0; display:grid; place-items:center; border:0; border-radius:inherit; background:transparent; opacity:0; color:#fff; cursor:pointer; transition:opacity .16s ease,background .16s ease; }
-.qr-toggle svg { width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-.qr-toggle:focus-visible { opacity:1; background:rgba(0,0,0,.12); }
-.qr-hidden .qr-wrap .qr { --qr-brightness:0; }
+
+/* แผ่นกระจกที่อยู่หลัง QR จะเห็นเมื่อ QR จางออก */
+.qr-wrap::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; background:var(--popup-bg); border:1px solid var(--popup-border); box-shadow:inset 0 1px 0 rgba(255,255,255,.10); opacity:0; transition:opacity .35s ease; }
+.qr-wrap .qr { display:block; width:100%; transition:opacity .35s ease, filter .35s ease, transform .5s var(--qr-ease); }
+
+.qr-toggle { position:absolute; inset:0; display:grid; place-items:center; padding:0; border:0; border-radius:inherit; background:transparent; color:#fff; opacity:0; transition:opacity .2s ease; }
+.qr-toggle:focus-visible { opacity:1; outline:2px solid #fff; outline-offset:3px; }
+.qr-toggle svg { grid-area:1/1; box-sizing:content-box; width:22px; height:22px; padding:11px; border-radius:50%; background:rgba(10,10,12,.72); border:1px solid rgba(255,255,255,.16); fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; transition:opacity .25s ease, transform .4s var(--qr-ease); }
+.qr-toggle .eye-off, .qr-hidden .qr-toggle .eye { opacity:0; transform:scale(.7); }
+.qr-hidden .qr-toggle .eye-off { opacity:1; transform:none; }
+
+.qr-hidden .qr-wrap::before { opacity:1; }
+.qr-hidden .qr-wrap .qr { opacity:0; filter:blur(14px); transform:scale(.94); }
 .qr-hidden .qr-toggle { opacity:1; }
-.qr-link { transition:color .16s ease,background .16s ease,border-color .16s ease; }
-.qr-hidden .qr-link { color:transparent !important; text-shadow:none; background:rgba(5,6,8,.96); border-color:rgba(255,255,255,.10); user-select:none; pointer-events:none; }
-.qr-hidden #urlSmall.qr-link { width:fit-content; max-width:100%; min-height:1.5em; margin-inline:auto; padding:2px 8px; border:1px solid rgba(255,255,255,.10); border-radius:8px; }
+
+/* ลิงก์: เปลี่ยนแค่สี ไม่เปลี่ยนขนาดกล่อง เลย์เอาต์จึงไม่กระตุก */
+.qr-link { position:relative; transition:color .25s ease; }
+.qr-link::after { content:""; position:absolute; left:50%; top:50%; width:60%; height:6px; border-radius:99px; background:rgba(255,255,255,.14); transform:translate(-50%,-50%) scaleX(.4); opacity:0; pointer-events:none; transition:opacity .25s ease, transform .4s cubic-bezier(.22,1,.36,1); }
+.qr-hidden .qr-link { color:transparent; user-select:none; pointer-events:none; }
+.qr-hidden .qr-link::after { opacity:1; transform:translate(-50%,-50%) scaleX(1); }
+
 @media (hover:hover) and (pointer:fine) {
-  .qr-wrap:hover .qr { --qr-brightness:.38; }
-  .qr-wrap:hover .qr-toggle { opacity:1; background:rgba(0,0,0,.08); }
+  .qr-wrap:hover .qr-toggle { opacity:1; }
+  body:not(.qr-hidden) .qr-wrap:hover .qr { filter:brightness(.6); }
+  .qr-hidden .qr-wrap:hover .qr { filter:blur(14px); }
 }
-@media (hover:none) {
-  .qr-toggle { opacity:.72; background:rgba(0,0,0,.10); }
+@media (hover:none) { .qr-toggle { opacity:.8; } }
+@media (prefers-reduced-motion:reduce) {
+  .qr-wrap::before, .qr-wrap .qr, .qr-toggle, .qr-toggle svg, .qr-link, .qr-link::after { transition:none; }
 }
-.qr-hidden .qr-wrap:hover .qr { --qr-brightness:0; }
 
 /* host gate overlay */
 #startOv {
