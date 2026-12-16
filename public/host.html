@@ -38,10 +38,32 @@
     <p>อุปกรณ์นี้จะเป็น "จอใหญ่" ทุกคนจะเพิ่มเพลงมาขึ้นที่นี่</p>
     <input id="pwKey" placeholder="ชื่อห้อง" autocapitalize="off" autocorrect="off">
     <input id="pw" type="password" placeholder="รหัสห้อง (ถ้าเป็นห้องใหม่ ตั้งเองได้เลย)">
-    <label class="vote-setting" for="votePercent">เสียงโหวตดันคิวขั้นต่ำ (% ของคนในห้อง)</label>
-    <div class="vote-setting-row"><input id="votePercent" type="number" min="1" max="100" step="1" value="50" inputmode="numeric"><span>%</span></div>
-    <label class="vote-setting" for="songLimit">จำนวนเพลงรอสูงสุดต่อคน</label>
-    <div class="vote-setting-row"><input id="songLimit" type="number" min="1" max="10" step="1" value="3" inputmode="numeric"><span>เพลง</span></div>
+    <div class="gate-settings" aria-label="ตั้งค่าห้อง">
+      <div class="gate-setting">
+        <div class="gate-setting-copy">
+          <label for="votePercent">เกณฑ์โหวตดันคิว</label>
+          <p>สัดส่วนของคนออนไลน์ที่ต้องเห็นด้วย</p>
+        </div>
+        <div class="gate-stepper">
+          <button class="gate-step" type="button" data-step-id="votePercent" data-delta="-5" aria-label="ลดเกณฑ์โหวตทีละ 5%">−</button>
+          <input id="votePercent" type="number" min="1" max="100" step="1" value="50" inputmode="numeric">
+          <button class="gate-step" type="button" data-step-id="votePercent" data-delta="5" aria-label="เพิ่มเกณฑ์โหวตทีละ 5%">+</button>
+          <span class="gate-unit">%</span>
+        </div>
+      </div>
+      <div class="gate-setting">
+        <div class="gate-setting-copy">
+          <label for="songLimit">เพลงรอสูงสุดต่อคน</label>
+          <p>จำนวนเพลงที่แต่ละคนใส่คิวพร้อมกัน</p>
+        </div>
+        <div class="gate-stepper">
+          <button class="gate-step" type="button" data-step-id="songLimit" data-delta="-1" aria-label="ลดจำนวนเพลงต่อคน">−</button>
+          <input id="songLimit" type="number" min="1" max="10" step="1" value="3" inputmode="numeric">
+          <button class="gate-step" type="button" data-step-id="songLimit" data-delta="1" aria-label="เพิ่มจำนวนเพลงต่อคน">+</button>
+          <span class="gate-unit">เพลง</span>
+        </div>
+      </div>
+    </div>
     <label class="gate-check"><input id="autoplayEnabled" type="checkbox" checked><span>เล่นเพลงแนะนำอัตโนมัติเมื่อคิวหมด</span></label>
     <button class="btn" id="startBtn"><svg class="ic"><use href="#i-door"></use></svg><span id="startLabel">เปิดห้อง</span></button>
     <button class="btn danger hidden" id="takeBtn">ยึดจอใหญ่ของห้องนี้แทน</button>

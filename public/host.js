@@ -119,6 +119,16 @@
   $("#votePercent").addEventListener("input", (e) => { e.currentTarget.dataset.edited = "true"; });
   $("#songLimit").addEventListener("input", (e) => { e.currentTarget.dataset.edited = "true"; });
   $("#autoplayEnabled").addEventListener("change", (e) => { e.currentTarget.dataset.edited = "true"; });
+  document.querySelectorAll(".gate-step").forEach((button) => {
+    button.addEventListener("click", () => {
+      const input = $("#" + button.dataset.stepId);
+      if (!input) return;
+      const min = Number(input.min), max = Number(input.max), delta = Number(button.dataset.delta);
+      const value = Number(input.value || min);
+      input.value = String(Math.max(min, Math.min(max, value + delta)));
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  });
   loadRoomSettings(ROOM);
 
   function openGate(msg) {
