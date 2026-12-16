@@ -99,7 +99,7 @@
         <div class="audio-controls">
           <label class="volume-control" for="volumeRange" title="ปรับเสียงด้วยปุ่มลูกศรขึ้น/ลง"><svg class="ic"><use href="#i-vol"></use></svg><input id="volumeRange" type="range" min="0" max="100" step="1" value="100" aria-label="ระดับเสียง"><output id="volumeLabel" for="volumeRange">100%</output><kbd>↑↓</kbd></label>
           <button class="btn small ghost icononly" id="muteToggle" type="button" aria-label="ปิดเสียง" title="ปิดเสียง (M)"><svg class="ic"><use href="#i-vol"></use></svg></button>
-          <label class="speed-control" title="ความเร็วคลิป"><span>ความเร็ว</span><select id="playbackSpeed" aria-label="ความเร็วคลิป"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+          <div class="speed-control" title="ความเร็วคลิป"><span>ความเร็ว</span><div id="speedDropdownMount"></div></div>
         </div>
       </div>
       <div class="control-tools" role="group" aria-label="Room controls">

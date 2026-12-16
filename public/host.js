@@ -21,10 +21,10 @@
   let muted = store.get("fs.muted") === "1";
   let playbackSpeed = Number(store.get("fs.speed") || "1");
   if (![0.5, 0.75, 1, 1.25, 1.5, 2].includes(playbackSpeed)) playbackSpeed = 1;
+  let speedDropdown = null;
   $("#volumeRange").value = String(volume);
   $("#volumeRange").style.setProperty("--volume-level", volume + "%");
   $("#volumeLabel").textContent = volume + "%";
-  $("#playbackSpeed").value = String(playbackSpeed);
   let lastNowId = null, lastCmdSeq = null;
 
   const joinUrl = () => location.origin + "/r/" + encodeURIComponent(ROOM);
@@ -1031,7 +1031,7 @@
     if (![0.5, 0.75, 1, 1.25, 1.5, 2].includes(speed)) return;
     playbackSpeed = speed;
     store.set("fs.speed", String(speed));
-    $("#playbackSpeed").value = String(speed);
+    speedDropdown?.setValue(String(speed));
     applyPlaybackSpeed();
     if (announce) toast("ตั้งความเร็ว " + speed + "×", "ok");
   }
@@ -1098,7 +1098,12 @@
   $("#cRestart").onclick = restart;
   $("#muteToggle").addEventListener("click", toggleMute);
   renderMuteButton();
-  $("#playbackSpeed").addEventListener("change", (e) => setPlaybackSpeed(e.currentTarget.value, true));
+  document.addEventListener("DOMContentLoaded", () => {
+    if (!window.FakDropdown || !$("#speedDropdownMount")) return;
+    speedDropdown = window.FakDropdown.create($("#speedDropdownMount"), "ความเร็วคลิป", (value) => setPlaybackSpeed(value, true));
+    speedDropdown.set([["0.5", "0.5×"], ["0.75", "0.75×"], ["1", "1×"], ["1.25", "1.25×"], ["1.5", "1.5×"], ["2", "2×"]]);
+    speedDropdown.setValue(String(playbackSpeed));
+  }, { once: true });
   $("#volumeRange").addEventListener("input", (e) => setVolume(Number(e.currentTarget.value), true));
   $("#volumeRange").addEventListener("change", () => toast(window.t("ระดับเสียง") + " " + volume + "%"));
 

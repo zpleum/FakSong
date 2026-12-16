@@ -1083,8 +1083,13 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .stage-col > .controls .audio-controls .volume-control { flex:0 1 220px; width:min(220px,100%); margin:0; }
 .stage-col > .controls .audio-controls #muteToggle { width:40px; min-width:40px; padding:0; }
 .stage-col > .controls .speed-control { display:flex; align-items:center; gap:7px; min-height:40px; padding:0 10px; border:1px solid rgba(255,255,255,.10); border-radius:12px; background:rgba(255,255,255,.035); color:var(--muted); font-size:11px; white-space:nowrap; }
-.stage-col > .controls .speed-control select { min-width:54px; padding:4px 18px 4px 6px; border:0; outline:0; background:transparent; color:var(--text); font-size:12px; font-weight:600; cursor:pointer; }
-.stage-col > .controls .speed-control option { background:#1b1c20; color:var(--text); }
+.stage-col > .controls .speed-control #speedDropdownMount { min-width:72px; }
+.stage-col > .controls .speed-control .fak-dd { position:relative; display:block; }
+.stage-col > .controls .speed-control .fak-dd-head { min-height:30px; padding:4px 9px; border:1px solid rgba(255,255,255,.12); border-radius:9px; background:rgba(0,0,0,.20); color:var(--text); font-size:12px; font-weight:600; }
+.stage-col > .controls .speed-control .fak-dd-menu { position:absolute; top:auto; right:0; bottom:calc(100% + 7px); z-index:100; min-width:100%; padding:5px; border:1px solid var(--popup-border); border-radius:13px; background:var(--popup-bg); box-shadow:var(--popup-shadow); -webkit-backdrop-filter:blur(24px) saturate(160%); backdrop-filter:blur(24px) saturate(160%); }
+.stage-col > .controls .speed-control .fak-dd-menu button { min-height:32px; padding:6px 9px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--text); font-size:12px; text-align:left; }
+.stage-col > .controls .speed-control .fak-dd-menu button:hover,
+.stage-col > .controls .speed-control .fak-dd-menu button:focus-visible { background:rgba(255,255,255,.10); }
 .stage-col > .controls .control-tools .danger { background:rgba(153,45,56,.48); border-color:rgba(211,93,103,.64); color:#fff; }
 .stage-col > .controls .control-tools .danger:hover { background:rgba(173,51,63,.58); border-color:rgba(224,112,121,.75); }
 .stage-col > .controls .control-main .ic,

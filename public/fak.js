@@ -96,7 +96,7 @@
   };
 
   // dropdown แบบกำหนดเอง มี .value และ .set(options)
-  function dropdown(parent, label) {
+  function dropdown(parent, label, onChange) {
     const box = el("div", "fak-dd", "", parent);
     const head = btn("", () => toggle(menu.hidden), box, "fak-dd-head");
     const menu = el("div", "fak-dd-menu", "", box);
@@ -120,7 +120,7 @@
       head.textContent = (opts.find((o) => o[0] === value) || opts[0] || ["", ""])[1];
       menu.textContent = "";
       opts.forEach(([v, text]) => {
-        const o = btn(text, () => { value = v; draw(); toggle(false); head.focus(); }, menu);
+        const o = btn(text, () => { value = v; draw(); toggle(false); head.focus(); if (onChange) onChange(value); }, menu);
         o.setAttribute("role", "option"); o.setAttribute("aria-selected", v === value);
       });
     };
@@ -138,8 +138,11 @@
       el: box,
       get value() { return value; },
       set(next) { opts = next; if (!opts.some((o) => o[0] === value)) value = ""; draw(); },
+      setValue(next) { if (opts.some((o) => o[0] === String(next))) { value = String(next); draw(); } },
     };
   }
+
+  window.FakDropdown = { create: dropdown };
 
   let since = -1, sig = "", state = {}, list, target, skip, chip;
   if (host) {
