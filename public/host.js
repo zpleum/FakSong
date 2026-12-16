@@ -21,6 +21,7 @@
   let muted = store.get("fs.muted") === "1";
   let lyricsEnabled = store.get("fs.lyrics." + ROOM) === "1";
   let lyricsTrackId = null, lyricsRequestForId = null, lyricsData = null, lyricsCreditFor = null;
+  let lyricsAlternatives = null, lyricsAlternativesTrackId = null, lyricsSourcesRequestForId = null;
   let lyricsRenderedLineKey = null, lyricsSectionLineIndex = null, lyricsSectionTimer = null;
   let lyricsSyncToastTimer = null;
   let fullscreenAutoLyrics = false;
@@ -545,6 +546,10 @@
     lyricsData = null;
     lyricsCreditFor = null;
     lyricsRequestForId = null;
+    lyricsAlternatives = null;
+    lyricsAlternativesTrackId = null;
+    lyricsSourcesRequestForId = null;
+    closeLyricsSourceMenu();
     resetLyricsPresentation();
     renderLyricsAt(0);
     if (id && lyricsEnabled) requestLyrics(now);
@@ -591,13 +596,133 @@
     }
   }
 
+  function lyricsSourceKey(data) {
+    return data?.sourceKey || data?.sourceUrl || data?.source || "lyrics";
+  }
+
+  function closeLyricsSourceMenu(restoreFocus = false) {
+    const menu = $("#lyricsSourceMenu");
+    const toggle = $("#lyricsSourceToggle");
+    if (!menu || !toggle) return;
+    menu.classList.add("hidden");
+    toggle.setAttribute("aria-expanded", "false");
+    if (restoreFocus) toggle.focus();
+  }
+
+  function renderLyricsSourceOptions() {
+    const menu = $("#lyricsSourceMenu");
+    if (!menu || !lyricsAlternatives) return;
+    menu.replaceChildren();
+    if (!lyricsAlternatives.length) {
+      const empty = document.createElement("div");
+      empty.className = "lyrics-source-empty";
+      empty.textContent = window.t("ไม่พบแหล่งอื่น");
+      menu.append(empty);
+      return;
+    }
+    const activeKey = lyricsSourceKey(lyricsData);
+    lyricsAlternatives.forEach((candidate) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "lyrics-source-option";
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", String(lyricsSourceKey(candidate) === activeKey));
+      option.textContent = candidate.source || "Lyrics";
+      option.addEventListener("click", () => {
+        if (lyricsTrackId !== lyricsAlternativesTrackId) return;
+        lyricsData = candidate;
+        lyricsCreditFor = null;
+        resetLyricsPresentation();
+        closeLyricsSourceMenu();
+        renderLyricsAt(currentPosition());
+        toast(window.t("เปลี่ยนแหล่งเนื้อเพลงแล้ว"));
+      });
+      menu.append(option);
+    });
+    if (lyricsAlternatives.length === 1) {
+      const empty = document.createElement("div");
+      empty.className = "lyrics-source-empty";
+      empty.textContent = window.t("ไม่พบแหล่งอื่น");
+      menu.append(empty);
+    }
+  }
+
+  async function loadLyricsAlternatives(trackId) {
+    if (!trackId || lyricsAlternativesTrackId === trackId || lyricsSourcesRequestForId === trackId) return;
+    lyricsSourcesRequestForId = trackId;
+    const menu = $("#lyricsSourceMenu");
+    menu.replaceChildren();
+    const loading = document.createElement("div");
+    loading.className = "lyrics-source-loading";
+    loading.textContent = window.t("กำลังหาแหล่งอื่น…");
+    menu.append(loading);
+    try {
+      const response = await fetch("/fs/lyrics?" + new URLSearchParams({ room: ROOM, token, sources: "1" }));
+      if (!response.ok) throw new Error("lyrics sources lookup failed");
+      const data = await response.json();
+      if (lyricsTrackId !== trackId) return;
+      const candidates = Array.isArray(data.candidates) ? data.candidates : [];
+      const merged = [];
+      const seen = new Set();
+      const add = (candidate) => {
+        if (!candidate?.lines?.length) return;
+        const key = lyricsSourceKey(candidate);
+        if (seen.has(key)) return;
+        seen.add(key);
+        merged.push(candidate);
+      };
+      // Keep the automatic choice available even if an upstream timed out while
+      // the alternatives were being collected.
+      add(lyricsData);
+      candidates.forEach(add);
+      lyricsAlternatives = merged;
+      lyricsAlternativesTrackId = trackId;
+      renderLyricsSourceOptions();
+    } catch (_) {
+      if (lyricsTrackId !== trackId) return;
+      lyricsAlternatives = [];
+      lyricsAlternativesTrackId = trackId;
+      renderLyricsSourceOptions();
+    } finally {
+      if (lyricsSourcesRequestForId === trackId) lyricsSourcesRequestForId = null;
+    }
+  }
+
+  async function toggleLyricsSourceMenu() {
+    const menu = $("#lyricsSourceMenu");
+    const toggle = $("#lyricsSourceToggle");
+    if (!menu || !toggle || !lyricsData || !S?.now) return;
+    const opening = menu.classList.contains("hidden");
+    if (!opening) {
+      closeLyricsSourceMenu();
+      return;
+    }
+    menu.classList.remove("hidden");
+    toggle.setAttribute("aria-expanded", "true");
+    if (lyricsAlternativesTrackId === lyricsTrackId) renderLyricsSourceOptions();
+    else await loadLyricsAlternatives(lyricsTrackId);
+  }
+
+  $("#lyricsSourceToggle").addEventListener("click", toggleLyricsSourceMenu);
+  $("#lyricsSourceToggle").setAttribute("aria-label", window.t("เปลี่ยนแหล่งเนื้อเพลง"));
+  $("#lyricsSourceToggle").title = window.t("เปลี่ยนแหล่งเนื้อเพลง");
+  $("#lyricsSourceMenu").setAttribute("aria-label", window.t("เลือกแหล่งเนื้อเพลง"));
+  document.addEventListener("pointerdown", (event) => {
+    if (!event.target.closest?.("#lyricsSourceControl")) closeLyricsSourceMenu();
+  });
+
   function renderLyricsAt(position) {
     const overlay = $("#lyricsOverlay");
     if (!overlay) return;
+    const sourceControl = $("#lyricsSourceControl");
     const active = lyricsEnabled && !!S?.now && (!!lyricsData || lyricsRequestForId === S.now.id);
     overlay.classList.toggle("hidden", !active);
     overlay.setAttribute("aria-hidden", String(!active));
-    if (!active) return;
+    if (!active) {
+      sourceControl.classList.add("hidden");
+      closeLyricsSourceMenu();
+      return;
+    }
 
     const credit = $("#lyricsCredit");
     if (!lyricsData) {
@@ -605,7 +730,7 @@
       $("#lyricsSection").classList.add("hidden");
       if (lyricsCreditFor) credit.replaceChildren();
       lyricsCreditFor = null;
-      credit.classList.add("hidden");
+      sourceControl.classList.add("hidden");
       return;
     }
 
@@ -648,25 +773,12 @@
     if (lyricsCreditFor !== lyricsData) {
       const source = lyricsData.source || "Lyrics";
       const sourceUrl = /^https:\/\//i.test(lyricsData.sourceUrl || "") ? lyricsData.sourceUrl : "https://lrclib.net/";
-      credit.replaceChildren();
-      const sourceLink = document.createElement("a");
-      sourceLink.href = sourceUrl;
-      sourceLink.target = "_blank";
-      sourceLink.rel = "noopener noreferrer";
-      sourceLink.textContent = source === "Unison" ? "Lyrics from Unison" : window.t("เนื้อเพลงจาก") + " " + source;
-      credit.append(sourceLink);
-      if (lyricsData.submitter) {
-        credit.append(document.createTextNode(" · "));
-        const submitter = document.createElement("a");
-        submitter.href = /^https:\/\//i.test(lyricsData.submitterUrl || "") ? lyricsData.submitterUrl : sourceUrl;
-        submitter.target = "_blank";
-        submitter.rel = "noopener noreferrer";
-        submitter.textContent = lyricsData.submitter;
-        credit.append(submitter);
-      }
+      credit.href = sourceUrl;
+      credit.textContent = (source === "Unison" ? "Lyrics from Unison" : window.t("เนื้อเพลงจาก") + " " + source) +
+        (lyricsData.submitter ? " · " + lyricsData.submitter : "");
       lyricsCreditFor = lyricsData;
     }
-    credit.classList.remove("hidden");
+    sourceControl.classList.remove("hidden");
   }
 
   function setLyricsEnabled(enabled, announce = false) {
@@ -1496,6 +1608,10 @@
   document.addEventListener("webkitfullscreenchange", handleFsChange);
   window.addEventListener("resize", () => syncFsUI());
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("#lyricsSourceMenu").classList.contains("hidden")) {
+      closeLyricsSourceMenu(true);
+      return;
+    }
     if (e.key === "F11") {
       e.preventDefault();
       toggleFullscreen();

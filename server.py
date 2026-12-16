@@ -21,6 +21,7 @@ import traceback
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor, wait
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -54,10 +55,14 @@ MAX_QUEUE = 300
 GUEST_STALE = 75          # seconds until a guest is no longer counted online
 
 LYRICS_CACHE = {}
+LYRICS_CANDIDATES_CACHE = {}
 LYRICS_CACHE_LOCK = threading.Lock()
+LYRICS_CANDIDATES_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="lyrics-options")
 LYRICS_CACHE_TTL = 6 * 60 * 60
+LYRICS_CANDIDATES_CACHE_TTL = 30 * 60
 LYRICS_MISS_CACHE_TTL = 2 * 60
 LYRICS_UA = "FakSong/1.0 (https://github.com/zpleum/FakSong)"
+
 
 
 def _lyrics_http(url: str, timeout: float = 2.5, headers=None) -> str:
@@ -366,7 +371,7 @@ def _lyrics_betterlyrics(track: dict):
     lines = _lyrics_ttml(value)
     quality = 4 if lines else 2
     lines = lines or _lyrics_lrc(value)
-    return _lyrics_result(lines, "BetterLyrics", "https://betterlyrics.org/", synced=True, quality=quality, match="video")
+    return _lyrics_result(lines, "BetterLyrics", "https://betterlyrics.org/", synced=True, quality=quality, match="metadata")
 
 
 def _lyrics_lrc_red(track: dict):
@@ -641,11 +646,177 @@ def _lyrics_youtube_music(track: dict):
         return None
 
 
+def _lyrics_liriqo(track: dict):
+    """Last-resort aggregator covering additional regional lyric providers."""
+    title, artist = _lyrics_metadata(track)
+    params = {
+        "v": track.get("videoId", ""),
+        "title": title,
+        "artist": artist,
+        "fast": "1",
+    }
+    if track.get("duration"):
+        params["duration"] = str(int(track["duration"]))
+    url = "https://api.liriqo-alfarrizi.my.id/v1/lyrics?" + urllib.parse.urlencode(params)
+    headers = {
+        "User-Agent": "FakSong/1.0 (+https://github.com/zpleum/FakSong)",
+        "X-Client-ID": "faksong-lyrics-integration",
+    }
+    data = json.loads(_lyrics_http(url, timeout=5.0, headers=headers))
+    tracks = data.get("tracks") if isinstance(data, dict) else None
+    primary = data.get("primary") if isinstance(data, dict) else None
+    candidates = ([primary] if isinstance(primary, dict) else [])
+    if isinstance(tracks, list):
+        candidates.extend(item for item in tracks if isinstance(item, dict) and item is not primary)
+
+    source_names = {
+        "apple_music_liriqo": "Apple Music",
+        "unison_community": "Unison",
+        "netease": "NetEase",
+        "petitlyrics": "PetitLyrics",
+        "kugou_legato": "KuGou",
+        "kuwo": "Kuwo",
+        "migu": "Migu",
+        "qq_portato": "QQ Music",
+        "lrclib": "LRCLIB",
+        "ytm_line": "YouTube Music",
+    }
+    metadata = data.get("metadata") if isinstance(data, dict) else {}
+    if not isinstance(metadata, dict):
+        metadata = {}
+    for item in candidates:
+        timed = item.get("timed") or []
+        if not isinstance(timed, list):
+            continue
+        lines = []
+        for row in timed:
+            if not isinstance(row, dict):
+                continue
+            raw_at = row.get("start", row.get("startTimeMs", row.get("time")))
+            try:
+                at = _lyrics_time(raw_at) if isinstance(raw_at, str) and ":" in raw_at else float(raw_at) / 1000
+            except (TypeError, ValueError):
+                continue
+            text = str(row.get("text") or "")
+            if not text and isinstance(row.get("words"), list):
+                text = "".join(str(word.get("text") or "") for word in row["words"] if isinstance(word, dict))
+            text = re.sub(r"\s+", " ", text).strip()
+            if text:
+                line = {"time": at, "text": text}
+                section = _lyrics_section(row.get("songPart") or row.get("section"))
+                if section:
+                    line["section"] = section
+                lines.append(line)
+        if not lines:
+            continue
+        lines.sort(key=lambda line: line["time"])
+        provider = str(item.get("upstreamProvider") or item.get("lyricsSource") or item.get("provider") or "")
+        provider_name = source_names.get(provider, provider.replace("_", " ").strip().title())
+        source = f"{provider_name} via LiriQo" if provider_name else "LiriQo"
+        source_url = item.get("sourceUrl") or "https://github.com/AlFarrizi-Studio/LiriQo"
+        if not str(source_url).startswith("https://"):
+            source_url = "https://github.com/AlFarrizi-Studio/LiriQo"
+        sync_level = str(item.get("syncLevel") or "").lower()
+        quality = 4 if sync_level == "word" else 3 if sync_level == "line" else 2
+        return _lyrics_result(
+            lines, source, source_url, synced=True, quality=quality,
+            match="metadata", duration=item.get("duration") or (metadata or {}).get("duration"),
+        )
+    return None
+
+
+LYRICS_PROVIDERS = (
+    (_lyrics_unison, "unison"),
+    (_lyrics_youtube_music, "youtube_music"),
+    (_lyrics_betterlyrics, "betterlyrics"),
+    (_lyrics_binimum, "binimum"),
+    (_lyrics_lyricsplus, "lyricsplus"),
+    (_lyrics_lrclib, "lrclib"),
+    (_lyrics_lrc_red, "lrc_red"),
+    (_lyrics_liriqo, "liriqo"),
+)
+
+
+def _lyrics_cache_key(track: dict) -> str:
+    return track.get("videoId", "") + "|" + str(track.get("title", "")) + "|" + str(track.get("author", ""))
+
+
+def _lyrics_rank(item: dict, track: dict):
+    match_rank = {"metadata": 0, "exact": 1, "video": 2}
+    expected_duration = track.get("duration") or 0
+    delta = _lyrics_duration_delta({"duration": item.get("duration")}, expected_duration)
+    duration_fit = delta is not None and delta <= _lyrics_duration_tolerance(expected_duration)
+    return (
+        bool(item.get("synced")), match_rank.get(item.get("match"), 0),
+        duration_fit, -delta if delta is not None else float("-inf"),
+        item.get("quality", 1), min(len(item.get("lines", [])), 100),
+    )
+
+
+def _usable_lyrics(candidate):
+    return bool(candidate and candidate.get("lines") and candidate.get("synced"))
+
+
+def find_lyrics_candidates(track: dict):
+    """Find alternate synchronized lyric sources on demand for the host picker."""
+    video_id = track.get("videoId", "")
+    if not VIDEO_ID_RE.fullmatch(video_id or ""):
+        return []
+    cache_key = _lyrics_cache_key(track)
+    now = time.time()
+    with LYRICS_CACHE_LOCK:
+        cached = LYRICS_CANDIDATES_CACHE.get(cache_key)
+        if cached and now - cached[0] < LYRICS_CANDIDATES_CACHE_TTL:
+            return cached[1]
+
+    futures = {
+        LYRICS_CANDIDATES_POOL.submit(provider, track): (provider, source_key)
+        for provider, source_key in LYRICS_PROVIDERS
+    }
+    done, pending = wait(futures, timeout=5.5)
+    candidates = []
+    for future in done:
+        provider, source_key = futures[future]
+        try:
+            candidate = future.result()
+            if _usable_lyrics(candidate):
+                candidate = dict(candidate)
+                candidate["sourceKey"] = source_key
+                candidates.append(candidate)
+        except Exception as exc:
+            print(f"[lyrics-options] {provider.__name__} failed: {type(exc).__name__}")
+    for future in pending:
+        future.cancel()
+
+    # Keep the best matching rendition first and avoid offering duplicate rows
+    # from the same provider if an upstream returned more than one equivalent.
+    candidates.sort(key=lambda item: _lyrics_rank(item, track), reverse=True)
+    unique = []
+    seen = set()
+    for candidate in candidates:
+        identity = candidate.get("sourceKey") or candidate.get("source")
+        if identity in seen:
+            continue
+        seen.add(identity)
+        unique.append(candidate)
+
+    with LYRICS_CACHE_LOCK:
+        if len(LYRICS_CANDIDATES_CACHE) > 100:
+            for key, value in list(LYRICS_CANDIDATES_CACHE.items()):
+                if now - value[0] >= LYRICS_CANDIDATES_CACHE_TTL:
+                    LYRICS_CANDIDATES_CACHE.pop(key, None)
+            if len(LYRICS_CANDIDATES_CACHE) > 100:
+                LYRICS_CANDIDATES_CACHE.clear()
+        if not pending:
+            LYRICS_CANDIDATES_CACHE[cache_key] = (now, unique)
+    return unique
+
+
 def find_lyrics(track: dict):
     video_id = track.get("videoId", "")
     if not VIDEO_ID_RE.fullmatch(video_id or ""):
         return None
-    cache_key = video_id + "|" + str(track.get("title", "")) + "|" + str(track.get("author", ""))
+    cache_key = _lyrics_cache_key(track)
     now = time.time()
     with LYRICS_CACHE_LOCK:
         cached = LYRICS_CACHE.get(cache_key)
@@ -653,34 +824,59 @@ def find_lyrics(track: dict):
         if cached and now - cached[0] < ttl:
             return cached[1]
 
-    # Try BiniLyrics first; exact-video matches still outrank metadata matches below.
-    providers = (_lyrics_binimum, _lyrics_unison, _lyrics_betterlyrics,
-                 _lyrics_lrc_red, _lyrics_lyricsplus, _lyrics_lrclib, _lyrics_youtube_music)
+    # Exact-video lookups first, then higher-resolution timed sources, followed
+    # by broader line-synced databases. BiniLyrics and lrc.red overlap, so the
+    # latter stays as an endpoint fallback. LiriQo is the final multi-source fallback.
+    providers = tuple(provider for provider, _ in LYRICS_PROVIDERS[:-1])
+    source_keys = {provider: source_key for provider, source_key in LYRICS_PROVIDERS}
     results = []
+    strong_metadata_providers = {
+        _lyrics_betterlyrics, _lyrics_binimum, _lyrics_lyricsplus,
+        _lyrics_lrclib, _lyrics_lrc_red,
+    }
     for provider in providers:
         try:
             candidate = provider(track)
             if candidate and candidate.get("lines") and candidate.get("synced"):
+                candidate = dict(candidate)
+                candidate["sourceKey"] = source_keys[provider]
                 results.append(candidate)
-                if candidate.get("match") == "video" and candidate.get("quality", 1) >= 4 and len(candidate["lines"]) >= 8:
+                line_count = len(candidate["lines"])
+                quality = candidate.get("quality", 1)
+                delta = _lyrics_duration_delta({"duration": candidate.get("duration")}, track.get("duration"))
+                duration_fit = delta is None or delta <= _lyrics_duration_tolerance(track.get("duration"))
+                video_match = candidate.get("match") == "video"
+                strong_metadata_match = (
+                    provider in strong_metadata_providers and duration_fit and
+                    quality >= 3 and line_count >= 8
+                )
+                broad_line_match = (
+                    provider in (_lyrics_lrclib, _lyrics_lrc_red) and
+                    duration_fit and line_count >= 8
+                )
+                # Stop once a video-specific match or a strong timed metadata
+                # result is available; lower-ranked providers only add delay.
+                if (video_match and line_count >= 8) or strong_metadata_match or broad_line_match:
                     break
         except Exception as exc:
             # Render logs identify the failing upstream without printing song
             # lyrics or search URLs that contain user-provided metadata.
             print(f"[lyrics] {provider.__name__} failed: {type(exc).__name__}")
             continue
-    # Prefer synchronized results with a useful number of lines while retaining provider order on ties.
-    match_rank = {"metadata": 0, "exact": 1, "video": 2}
-    expected_duration = track.get("duration") or 0
-    def lyrics_rank(item):
-        delta = _lyrics_duration_delta({"duration": item.get("duration")}, expected_duration)
-        duration_fit = delta is not None and delta <= _lyrics_duration_tolerance(expected_duration)
-        return (
-            bool(item.get("synced")), match_rank.get(item.get("match"), 0),
-            duration_fit, -delta if delta is not None else float("-inf"),
-            item.get("quality", 1), min(len(item.get("lines", [])), 100),
-        )
-    results.sort(key=lyrics_rank, reverse=True)
+    # LiriQo fans out to several additional services, so only call it after
+    # the direct providers miss to keep successful lookups responsive.
+    if not results:
+        try:
+            candidate = _lyrics_liriqo(track)
+            if candidate and candidate.get("lines") and candidate.get("synced"):
+                candidate = dict(candidate)
+                candidate["sourceKey"] = "liriqo"
+                results.append(candidate)
+        except Exception as exc:
+            print(f"[lyrics] _lyrics_liriqo failed: {type(exc).__name__}")
+    # Prefer video association, duration fit, then timing quality. Python's
+    # stable sort keeps the order above when candidates are otherwise tied.
+    results.sort(key=lambda item: _lyrics_rank(item, track), reverse=True)
     result = results[0] if results else None
     with LYRICS_CACHE_LOCK:
         if len(LYRICS_CACHE) > 200:
@@ -1640,6 +1836,8 @@ class Handler(BaseHTTPRequestHandler):
                     current = dict(room["now"] or {})
                 if not current.get("videoId"):
                     return self._json(200, {"lines": [], "source": "", "synced": False})
+                if query.get("sources") == "1":
+                    return self._json(200, {"candidates": find_lyrics_candidates(current)})
                 result = find_lyrics(current)
                 return self._json(200, result or {"lines": [], "source": "", "synced": False})
 

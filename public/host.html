@@ -95,7 +95,13 @@
           <div class="lyrics-current" id="lyricsCurrent"></div>
           <div class="lyrics-section hidden" id="lyricsSection" aria-live="polite"></div>
         </div>
-        <a class="lyrics-credit hidden" id="lyricsCredit" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+      <div class="lyrics-source-control hidden" id="lyricsSourceControl">
+        <a class="lyrics-credit" id="lyricsCredit" target="_blank" rel="noopener noreferrer"></a>
+        <button class="lyrics-source-toggle" id="lyricsSourceToggle" type="button" aria-label="เปลี่ยนแหล่งเนื้อเพลง" aria-expanded="false" title="เปลี่ยนแหล่งเนื้อเพลง">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+        </button>
+        <div class="lyrics-source-menu hidden" id="lyricsSourceMenu" role="listbox" aria-label="เลือกแหล่งเนื้อเพลง"></div>
       </div>
       <div class="stage-fullscreen-actions" id="stageFullscreenActions">
         <button id="fullscreenLyricsToggle" type="button" aria-label="เปิดเนื้อเพลง" aria-pressed="false" title="เปิด/ปิดเนื้อเพลง (Shift+L)"><svg class="ic"><use href="#i-lyrics"></use></svg></button>
