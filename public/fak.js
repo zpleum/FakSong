@@ -147,8 +147,11 @@
     const sum = label(btn("", summary, controls, "btn small ghost"), "list", "สรุปอันดับ");
     chip = el("span", "fak-chip", "", controls);
     sum.classList.add("summary-btn");
-    const toolRow = controls.querySelector(".control-tools");
-    if (toolRow) toolRow.append(chip, sum);
+    const metaRow = controls.querySelector(".control-meta");
+    if (metaRow) {
+      metaRow.prepend(chip);
+      metaRow.append(sum);
+    }
   } else {
     document.body.classList.add("fak-guest");
     const mkSheet = () => { const x = el("div", "fak-panel fak-sheet", "", document.body); x.hidden = true; return x; };

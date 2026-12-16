@@ -98,11 +98,15 @@
         <label class="volume-control" for="volumeRange"><svg class="ic"><use href="#i-vol"></use></svg><input id="volumeRange" type="range" min="0" max="100" step="1" value="100" aria-label="ระดับเสียง"><output id="volumeLabel" for="volumeRange">100%</output></label>
       </div>
       <div class="control-tools" role="group" aria-label="Room controls">
-        <button class="btn small ghost" id="cFull"><svg class="ic"><use href="#i-expand"></use></svg><span id="cFullLabel">เต็มจอ</span></button>
-        <button class="btn small ghost" id="cAccept"><svg class="ic"><use href="#i-lock"></use></svg><span id="cAcceptLabel">หยุดรับเพลง</span></button>
-        <button class="btn small danger" id="cClear"><svg class="ic"><use href="#i-trash"></use></svg>ล้างคิว</button>
-        <button class="btn small danger" id="cClose"><svg class="ic"><use href="#i-power"></use></svg>ปิดห้อง</button>
-        <button class="btn small ghost" id="openHostSettings" type="button"><svg class="ic"><use href="#i-settings"></use></svg>ตั้งค่าห้อง</button>
+        <div class="room-actions" role="group" aria-label="จัดการห้อง">
+          <button class="btn small ghost" id="cFull"><svg class="ic"><use href="#i-expand"></use></svg><span id="cFullLabel">เต็มจอ</span></button>
+          <button class="btn small ghost" id="cAccept"><svg class="ic"><use href="#i-lock"></use></svg><span id="cAcceptLabel">หยุดรับเพลง</span></button>
+          <button class="btn small danger" id="cClear"><svg class="ic"><use href="#i-trash"></use></svg>ล้างคิว</button>
+          <button class="btn small danger" id="cClose"><svg class="ic"><use href="#i-power"></use></svg>ปิดห้อง</button>
+        </div>
+        <div class="control-meta" role="group" aria-label="ตั้งค่าและสรุปอันดับ">
+          <button class="btn small ghost" id="openHostSettings" type="button"><svg class="ic"><use href="#i-settings"></use></svg>ตั้งค่าห้อง</button>
+        </div>
       </div>
       <div class="seek-controls">
         <div class="bar seekbar"><i id="prog"></i><input id="seekRange" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek song position"></div>

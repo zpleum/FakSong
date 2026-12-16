@@ -1004,6 +1004,94 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .ui-dialog-close:hover, .fak-summary .fak-summary-close:hover { background:rgba(255,255,255,.11); }
 .ui-dialog-close svg { width:19px; height:19px; }
 
+/* Clear, compact hierarchy for the host playback and room controls. */
+.stage-col > .controls { gap:10px; padding:clamp(12px,1.2vw,18px); }
+.stage-col > .controls .nowtitle {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+  padding:0 3px 10px;
+  color:var(--text);
+}
+.stage-col > .controls .control-main {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  padding:0 2px 2px;
+}
+.stage-col > .controls .control-main .btn,
+.stage-col > .controls .control-tools .btn {
+  min-height:40px;
+  padding:8px 14px;
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:12px;
+  background:rgba(255,255,255,.055);
+  color:var(--text);
+  font-size:13px;
+  font-weight:600;
+  transition:background .14s ease,border-color .14s ease;
+}
+.stage-col > .controls .control-main .btn:hover,
+.stage-col > .controls .control-tools .btn:hover { background:rgba(255,255,255,.10); border-color:rgba(255,255,255,.22); }
+.stage-col > .controls .control-main .btn:active,
+.stage-col > .controls .control-tools .btn:active { transform:none; }
+.stage-col > .controls .control-main #cPlay { background:#e5e7eb; border-color:#e5e7eb; color:#17181b; }
+.stage-col > .controls .control-main #cPlay:hover { background:#f0f1f3; border-color:#f0f1f3; }
+.stage-col > .controls .control-main #cPlay:disabled { opacity:.52; }
+.stage-col > .controls .control-tools .danger { background:rgba(153,45,56,.48); border-color:rgba(211,93,103,.64); color:#fff; }
+.stage-col > .controls .control-tools .danger:hover { background:rgba(173,51,63,.58); border-color:rgba(224,112,121,.75); }
+.stage-col > .controls .control-main .ic,
+.stage-col > .controls .control-tools .ic { width:16px; height:16px; flex:none; }
+.stage-col > .controls .control-main .volume-control {
+  flex:0 1 250px;
+  width:min(250px,100%);
+  min-height:40px;
+  margin:0 0 0 auto;
+  padding:0 10px;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:12px;
+  background:rgba(255,255,255,.035);
+}
+.stage-col > .controls .control-tools {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  width:100%;
+  padding:10px 2px 0;
+  border-top:1px solid rgba(255,255,255,.07);
+}
+.stage-col > .controls .room-actions,
+.stage-col > .controls .control-meta { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.stage-col > .controls .control-meta { margin-left:auto; }
+.stage-col > .controls .control-tools .summary-btn { margin-left:0; }
+.stage-col > .controls .control-meta .fak-chip { color:var(--muted); font-size:12px; }
+.stage-col > .controls .seek-controls { gap:3px; }
+.stage-col > .controls .seekbar { height:22px; background:linear-gradient(to bottom,transparent 8px,#343a43 8px,#343a43 14px,transparent 14px); }
+.stage-col > .controls .seekbar > i { top:8px; height:6px; }
+.stage-col > .controls .seekbar input { height:22px; }
+.stage-col > .controls .seekbar input::-webkit-slider-runnable-track { height:22px; }
+.stage-col > .controls .seekbar input::-moz-range-track { height:22px; }
+.stage-col > .controls .seekbar input::-webkit-slider-thumb { margin-top:11px; }
+.stage-col > .controls .times { padding:0 2px; font-size:12px; }
+.stage-col > .controls :is(button,input):focus-visible { outline:2px solid rgba(255,255,255,.72); outline-offset:2px; }
+@container hostcontrols (max-width:760px) {
+  .stage-col > .controls .room-actions { flex:1 1 100%; }
+  .stage-col > .controls .control-meta { margin-left:auto; }
+}
+@container hostcontrols (max-width:520px) {
+  .stage-col > .controls .control-main { gap:7px; }
+  .stage-col > .controls .control-main .btn,
+  .stage-col > .controls .control-tools .btn { min-height:38px; padding-inline:10px; font-size:12px; }
+  .stage-col > .controls .control-main .volume-control { flex:1 1 100%; width:100%; margin-left:0; }
+  .stage-col > .controls .room-actions { gap:6px; }
+  .stage-col > .controls .room-actions .btn { flex:1 1 auto; }
+  .stage-col > .controls .control-meta { width:100%; justify-content:flex-end; }
+}
+
 /* Guest now-playing and queue panels use the same charcoal glass as host popups. */
 .fak-guest #now > .now {
   color:var(--text); background:var(--popup-bg); border:1px solid var(--popup-border);
