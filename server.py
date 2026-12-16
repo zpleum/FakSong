@@ -237,6 +237,13 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
     title = re.sub(r"\s+", " ", title).strip(" \t-–—|｜")
     artist = re.sub(r"(?i)\s*(?:-\s*)?(?:official\s+(?:channel|artist)|topic)\s*$", "", artist).strip()
 
+    # Some Thai uploads put the artist directly before the song title without
+    # a dash, e.g. “เอเชียเซเว่น Loop (ฉันจึงวนกลับมา)”.
+    leading_artist = re.match(r"(?i)^\s*(เอเชียเซเว่น|asia\s*0?7)\s+(.+?)\s*$", title)
+    if leading_artist:
+        artist = leading_artist.group(1)
+        title = leading_artist.group(2).strip()
+
     # Music-video titles often contain the real artist while YouTube's
     # `author` field contains only the label/channel (e.g. “song - artist |Official MV|”).
     parts = re.split(r"\s+[-–—]\s+", title, maxsplit=1)
@@ -260,25 +267,38 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
                 title, artist = right, left
             elif author_key and author_key in right_key:
                 title, artist = left, right
+    # YouTube sometimes exposes the Thai channel name instead of the catalog
+    # artist. Keep the catalog spelling for exact/search-based lyric sources.
+    artist_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", artist.lower())
+    if artist_key in {"เอเชียเซเว่น", "asia7", "asia07"}:
+        artist = "ASIA7"
     return title, artist
 
 
 def _lyrics_query_variants(track: dict) -> list[str]:
     title, artist = _lyrics_metadata(track)
     variants = []
+    raw_title = str(track.get("title") or "").strip()
+    raw_artist = str(track.get("author") or "").strip()
+    artist_aliases = [artist]
+    title_artist = re.match(r"(?i)^\s*(เอเชียเซเว่น|asia\s*0?7)\s+", raw_title)
+    if title_artist and title_artist.group(1) not in artist_aliases:
+        artist_aliases.append(title_artist.group(1))
+    raw_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", raw_artist.lower())
+    if raw_artist and raw_key in {"เอเชียเซเว่น", "asia7", "asia07"} and raw_artist not in artist_aliases:
+        artist_aliases.append(raw_artist)
     # When a video title credits a featured singer, try the primary artist
     # without that feature credit too; lyric catalogs often index the song
     # under the band alone.
     primary_artist = re.split(r"(?i)\s+(?:feat\.?|ft\.?|featuring)\s+", artist, maxsplit=1)[0].strip()
-    # Try the common title/artist orders and a title-only query. The latter is
-    # important when YouTube's author field is a label/channel rather than the
-    # actual artist, and the reversed order helps providers with strict search.
-    for value in (
-        f"{title} {artist}".strip(), title,
-        f"{title} {primary_artist}".strip(),
-        f"{primary_artist} {title}".strip(),
-        f"{artist} {title}".strip(),
-    ):
+    # Prioritize catalog spelling, both word orders, and title-only. Include a
+    # YouTube channel alias after those so providers with limited query budgets
+    # still get the canonical artist name first.
+    values = [f"{title} {artist}".strip(), f"{artist} {title}".strip(), title]
+    values.extend(f"{title} {alias}".strip() for alias in artist_aliases[1:])
+    values.extend(f"{alias} {title}".strip() for alias in artist_aliases[1:])
+    values.append(f"{title} {primary_artist}".strip())
+    for value in values:
         value = re.sub(r"\s+", " ", value).strip()
         if value and value not in variants:
             variants.append(value)
@@ -1393,6 +1413,7 @@ AUTO_RETRY_SECS = 15
 AUTO_SPREAD = 5            # พยายามไม่ซ้ำศิลปินกับกี่เพลงล่าสุด
 AUTO_BUSY: set = set()     # ไม่เก็บลง rooms.json
 AUTO_FAILED: dict = {}
+AUTO_RETRY_TIMERS: dict = {}
 AUTO_LOCK = threading.Lock()
 
 
@@ -1519,11 +1540,41 @@ def find_next_song(seed: dict, history: list):
                 print(f"[autoplay] {name}: {pick['title']} ({pick['author']})", flush=True)
                 return pick
 
+    # If YouTube Radio/Mix is unavailable (often HTTP 403), search around the
+    # current song before falling back to the built-in catalog. `songs.txt` is
+    # optional and may not exist in a deployment, so always use song_choices().
+    if not pool:
+        title, artist = _lyrics_metadata(seed)
+        query = " ".join(part for part in ("เพลงคล้าย", title, artist) if part).strip()
+        try:
+            results = usable(yt_search(query, 12)) if query else []
+            pool.extend(results)
+            seen.update(r["videoId"] for r in results)
+            if pool:
+                recent = history[-AUTO_SPREAD:]
+                good = [r for r in pool if not any(_same_artist(r, h) for h in recent)]
+                pick = random.choice((good or pool)[:20])
+                print(f"[autoplay] search: {pick['title']} ({pick['author']})", flush=True)
+                return pick
+        except Exception as exc:  # noqa: BLE001
+            print(f"[autoplay] search unavailable: {type(exc).__name__}: {exc}", flush=True)
+
     if not pool:
         try:
-            lines = [x for x in fak.SONGS.read_text("utf-8").splitlines() if x.strip()]
+            lines = fak.song_choices()
             random.shuffle(lines)
-            pool = usable([r for line in lines[:3] for r in yt_search(line, 3)])
+            for line in lines[:3]:
+                try:
+                    results = usable(yt_search(line, 4))
+                except Exception as exc:  # noqa: BLE001
+                    print(f"[autoplay] fallback search unavailable: {type(exc).__name__}: {exc}", flush=True)
+                    continue
+                for result in results:
+                    if result["videoId"] not in seen:
+                        seen.add(result["videoId"])
+                        pool.append(result)
+                if pool:
+                    break
         except Exception as exc:  # noqa: BLE001
             print(f"[autoplay] fallback unavailable: {type(exc).__name__}: {exc}", flush=True)
     if not pool:
@@ -1544,6 +1595,35 @@ def take_auto(room: dict):
     if ready:
         print("[autoplay] discarded recommendation for an older track", flush=True)
     return None
+
+
+def _schedule_autoplay_retry(room: dict, seed_id: str) -> None:
+    """Retry a failed recommendation search for the same still-current track."""
+    key = (id(room), seed_id)
+    with AUTO_LOCK:
+        current = AUTO_RETRY_TIMERS.get(key)
+        if current and current.is_alive():
+            return
+
+        def retry():
+            with AUTO_LOCK:
+                AUTO_RETRY_TIMERS.pop(key, None)
+            with room["cond"]:
+                history = room.get("history") or []
+                still_current = bool(
+                    history
+                    and history[-1].get("videoId") == seed_id
+                    and not room["closed"]
+                    and room.get("autoplay_enabled", True)
+                    and not room["queue"]
+                )
+            if still_current:
+                maybe_autoplay(room)
+
+        timer = threading.Timer(AUTO_RETRY_SECS, retry)
+        timer.daemon = True
+        AUTO_RETRY_TIMERS[key] = timer
+        timer.start()
 
 
 def maybe_autoplay(room: dict) -> None:
@@ -1580,14 +1660,20 @@ def maybe_autoplay(room: dict) -> None:
                 advance(room)
                 bump(room)
             return
+        key = (id(room), seed["videoId"])
+        retry_after_cooldown = False
         with AUTO_LOCK:
-            key = id(room)
             if key in AUTO_BUSY:
                 return
-            if time.time() - AUTO_FAILED.get(key, 0) < AUTO_RETRY_SECS:
+            failed_at = AUTO_FAILED.get(key, 0)
+            if failed_at and time.time() - failed_at < AUTO_RETRY_SECS:
                 room["auto_status"] = "unavailable"
-                return
-            AUTO_BUSY.add(key)
+                retry_after_cooldown = True
+            else:
+                AUTO_BUSY.add(key)
+        if retry_after_cooldown:
+            _schedule_autoplay_retry(room, seed["videoId"])
+            return
         past = list(history)
         room["auto_status"] = "searching"
         bump(room)
@@ -1596,30 +1682,48 @@ def maybe_autoplay(room: dict) -> None:
         info = None
         try:
             info = find_next_song(seed, past)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[autoplay] search failed: {type(exc).__name__}: {exc}", flush=True)
         finally:
             with AUTO_LOCK:
                 AUTO_BUSY.discard(key)
                 if info:
                     AUTO_FAILED.pop(key, None)
+                    timer = AUTO_RETRY_TIMERS.pop(key, None)
+                    if timer:
+                        timer.cancel()
                 else:
                     AUTO_FAILED[key] = time.time()
-        if not info:
-            with room["cond"]:
-                if not room["closed"] and room.get("autoplay_enabled", True):
-                    room["auto_status"] = "unavailable"
-                    bump(room)
-            return
+        retry = False
+        stale = False
         with room["cond"]:
             if room["closed"] or not room.get("autoplay_enabled", True):
                 return
-            # ถ้าเพลงล่าสุดเปลี่ยนไปแล้ว bump จะสั่งหาใหม่ให้เอง
-            room["auto_next"] = {"seed": seed["videoId"], "item": make_item(info, "")}
-            room["auto_status"] = "ready"
-            print(f"[autoplay] ready: {info['title']} ({info.get('author', '')})", flush=True)
-            if room["now"] is None:
-                maybe_autoplay(room)
-            else:
+            current_history = room.get("history") or []
+            if not current_history or current_history[-1].get("videoId") != seed["videoId"]:
+                stale = True
+            elif room["queue"]:
+                room["auto_next"] = None
+                room["auto_status"] = "idle"
                 bump(room)
+            elif not info:
+                room["auto_status"] = "unavailable"
+                bump(room)
+                retry = True
+            else:
+                room["auto_next"] = {"seed": seed["videoId"], "item": make_item(info, "")}
+                room["auto_status"] = "ready"
+                print(f"[autoplay] ready: {info['title']} ({info.get('author', '')})", flush=True)
+                if room["now"] is None:
+                    maybe_autoplay(room)
+                else:
+                    bump(room)
+        if stale:
+            # A slow lookup for the previous song must not leave the new song
+            # stuck in its old status or replace its recommendation.
+            maybe_autoplay(room)
+        elif retry:
+            _schedule_autoplay_retry(room, seed["videoId"])
 
     threading.Thread(target=work, daemon=True).start()
 
