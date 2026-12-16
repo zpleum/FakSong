@@ -651,13 +651,15 @@
     if (!trackId || lyricsAlternativesTrackId === trackId || lyricsSourcesRequestForId === trackId) return;
     lyricsSourcesRequestForId = trackId;
     const menu = $("#lyricsSourceMenu");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 9000);
     menu.replaceChildren();
     const loading = document.createElement("div");
     loading.className = "lyrics-source-loading";
     loading.textContent = window.t("กำลังหาแหล่งอื่น…");
     menu.append(loading);
     try {
-      const response = await fetch("/fs/lyrics?" + new URLSearchParams({ room: ROOM, token, sources: "1" }));
+      const response = await fetch("/fs/lyrics?" + new URLSearchParams({ room: ROOM, token, sources: "1" }), { signal: controller.signal });
       if (!response.ok) throw new Error("lyrics sources lookup failed");
       const data = await response.json();
       if (lyricsTrackId !== trackId) return;
@@ -680,10 +682,18 @@
       renderLyricsSourceOptions();
     } catch (_) {
       if (lyricsTrackId !== trackId) return;
-      lyricsAlternatives = [];
-      lyricsAlternativesTrackId = trackId;
-      renderLyricsSourceOptions();
+      menu.replaceChildren();
+      const error = document.createElement("div");
+      error.className = "lyrics-source-empty";
+      error.textContent = window.t("หาแหล่งอื่นไม่สำเร็จ");
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "lyrics-source-option lyrics-source-retry";
+      retry.textContent = window.t("ลองอีกครั้ง");
+      retry.addEventListener("click", () => loadLyricsAlternatives(trackId));
+      menu.append(error, retry);
     } finally {
+      clearTimeout(timeout);
       if (lyricsSourcesRequestForId === trackId) lyricsSourcesRequestForId = null;
     }
   }

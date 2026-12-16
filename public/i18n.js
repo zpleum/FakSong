@@ -33,6 +33,8 @@
       "เลือกแหล่งเนื้อเพลง": "Choose lyrics source",
       "กำลังหาแหล่งอื่น…": "Looking for other sources…",
       "ไม่พบแหล่งอื่น": "No other sources found",
+      "หาแหล่งอื่นไม่สำเร็จ": "Couldn't load other sources",
+      "ลองอีกครั้ง": "Try again",
       "เปลี่ยนแหล่งเนื้อเพลงแล้ว": "Lyrics source changed",
       "กำลังหาเนื้อเพลง…": "Looking for lyrics…",
       "ไม่พบเนื้อเพลง": "No lyrics found for this track",

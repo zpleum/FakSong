@@ -766,7 +766,9 @@ def find_lyrics_candidates(track: dict):
     now = time.time()
     with LYRICS_CACHE_LOCK:
         cached = LYRICS_CANDIDATES_CACHE.get(cache_key)
-        if cached and now - cached[0] < LYRICS_CANDIDATES_CACHE_TTL:
+        cached_complete = len(cached) > 2 and cached[2] if cached else False
+        cached_ttl = LYRICS_CANDIDATES_CACHE_TTL if cached_complete else 20
+        if cached and now - cached[0] < cached_ttl:
             return cached[1]
 
     futures = {
@@ -807,8 +809,7 @@ def find_lyrics_candidates(track: dict):
                     LYRICS_CANDIDATES_CACHE.pop(key, None)
             if len(LYRICS_CANDIDATES_CACHE) > 100:
                 LYRICS_CANDIDATES_CACHE.clear()
-        if not pending:
-            LYRICS_CANDIDATES_CACHE[cache_key] = (now, unique)
+        LYRICS_CANDIDATES_CACHE[cache_key] = (now, unique, not pending)
     return unique
 
 
@@ -824,60 +825,11 @@ def find_lyrics(track: dict):
         if cached and now - cached[0] < ttl:
             return cached[1]
 
-    # Exact-video lookups first, then higher-resolution timed sources, followed
-    # by broader line-synced databases. BiniLyrics and lrc.red overlap, so the
-    # latter stays as an endpoint fallback. LiriQo is the final multi-source fallback.
-    providers = tuple(provider for provider, _ in LYRICS_PROVIDERS[:-1])
-    source_keys = {provider: source_key for provider, source_key in LYRICS_PROVIDERS}
-    results = []
-    strong_metadata_providers = {
-        _lyrics_betterlyrics, _lyrics_binimum, _lyrics_lyricsplus,
-        _lyrics_lrclib, _lyrics_lrc_red,
-    }
-    for provider in providers:
-        try:
-            candidate = provider(track)
-            if candidate and candidate.get("lines") and candidate.get("synced"):
-                candidate = dict(candidate)
-                candidate["sourceKey"] = source_keys[provider]
-                results.append(candidate)
-                line_count = len(candidate["lines"])
-                quality = candidate.get("quality", 1)
-                delta = _lyrics_duration_delta({"duration": candidate.get("duration")}, track.get("duration"))
-                duration_fit = delta is None or delta <= _lyrics_duration_tolerance(track.get("duration"))
-                video_match = candidate.get("match") == "video"
-                strong_metadata_match = (
-                    provider in strong_metadata_providers and duration_fit and
-                    quality >= 3 and line_count >= 8
-                )
-                broad_line_match = (
-                    provider in (_lyrics_lrclib, _lyrics_lrc_red) and
-                    duration_fit and line_count >= 8
-                )
-                # Stop once a video-specific match or a strong timed metadata
-                # result is available; lower-ranked providers only add delay.
-                if (video_match and line_count >= 8) or strong_metadata_match or broad_line_match:
-                    break
-        except Exception as exc:
-            # Render logs identify the failing upstream without printing song
-            # lyrics or search URLs that contain user-provided metadata.
-            print(f"[lyrics] {provider.__name__} failed: {type(exc).__name__}")
-            continue
-    # LiriQo fans out to several additional services, so only call it after
-    # the direct providers miss to keep successful lookups responsive.
-    if not results:
-        try:
-            candidate = _lyrics_liriqo(track)
-            if candidate and candidate.get("lines") and candidate.get("synced"):
-                candidate = dict(candidate)
-                candidate["sourceKey"] = "liriqo"
-                results.append(candidate)
-        except Exception as exc:
-            print(f"[lyrics] _lyrics_liriqo failed: {type(exc).__name__}")
-    # Prefer video association, duration fit, then timing quality. Python's
-    # stable sort keeps the order above when candidates are otherwise tied.
-    results.sort(key=lambda item: _lyrics_rank(item, track), reverse=True)
-    result = results[0] if results else None
+    # Query sources concurrently and rank every result returned in the short
+    # lookup window. This prevents the first qualifying source from winning
+    # simply because it appears earlier in a serial provider list.
+    candidates = find_lyrics_candidates(track)
+    result = candidates[0] if candidates else None
     with LYRICS_CACHE_LOCK:
         if len(LYRICS_CACHE) > 200:
             for key, value in list(LYRICS_CACHE.items()):
