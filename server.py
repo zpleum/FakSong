@@ -1195,13 +1195,13 @@ def _dur_secs(text: str):
     return secs or None
 
 
-def yt_search(query: str, limit: int = 12) -> list:
+def yt_search(query: str, limit: int = 12, timeout: float = 12) -> list:
     url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(query)
     req = urllib.request.Request(
         url,
         headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1"},
     )
-    with urllib.request.urlopen(req, timeout=12) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         html = resp.read().decode("utf-8", "replace")
     m = re.search(r"var ytInitialData = (\{.*?\});</script>", html)
     if not m:
@@ -1410,6 +1410,8 @@ AUTO_HISTORY = 50          # จำเพลงที่เล่นล่าส
 AUTO_MIN_SECS = 60         # ตัด Shorts / คลิปสั้น
 AUTO_MAX_SECS = 600        # ตัดคลิปรวมเพลง / ไลฟ์
 AUTO_RETRY_SECS = 15
+AUTO_SOURCE_TIMEOUT_SECS = 6
+AUTO_SEARCH_TIMEOUT_SECS = 25
 AUTO_SPREAD = 5            # พยายามไม่ซ้ำศิลปินกับกี่เพลงล่าสุด
 AUTO_BUSY: set = set()     # ไม่เก็บลง rooms.json
 AUTO_FAILED: dict = {}
@@ -1453,7 +1455,7 @@ def _panel_items(data) -> list:
     return found
 
 
-def yt_radio(video_id: str) -> list:
+def yt_radio(video_id: str, timeout: float = 12) -> list:
     """วิทยุของ YouTube Music: เพลงแนวใกล้กัน หลายศิลปิน"""
     body = {
         "context": {"client": {"clientName": "WEB_REMIX", "clientVersion": "1.20240101.01.00",
@@ -1468,18 +1470,18 @@ def yt_radio(video_id: str) -> list:
         headers={"User-Agent": UA, "Content-Type": "application/json",
                  "Origin": "https://music.youtube.com"},
     )
-    with urllib.request.urlopen(req, timeout=12) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return _panel_items(json.loads(resp.read().decode("utf-8", "replace")))
 
 
-def yt_mix(video_id: str) -> list:
+def yt_mix(video_id: str, timeout: float = 12) -> list:
     """รายการ Mix ที่ YouTube จัดต่อจากคลิปนี้ (สำรอง)"""
     url = f"https://www.youtube.com/watch?v={video_id}&list=RD{video_id}"
     req = urllib.request.Request(
         url,
         headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1"},
     )
-    with urllib.request.urlopen(req, timeout=12) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         html = resp.read().decode("utf-8", "replace")
     marker = "var ytInitialData = "
     start = html.index("{", html.index(marker))
@@ -1509,6 +1511,12 @@ def _same_artist(a: dict, b: dict) -> bool:
 
 def find_next_song(seed: dict, history: list):
     """สุ่มเพลงแนวเดียวกับเพลงล่าสุด โดยเลี่ยงศิลปินที่เพิ่งเล่น"""
+    deadline = time.monotonic() + AUTO_SEARCH_TIMEOUT_SECS
+
+    def request_timeout():
+        remaining = deadline - time.monotonic()
+        return min(AUTO_SOURCE_TIMEOUT_SECS, remaining) if remaining > 0 else None
+
     played_ids = {h["videoId"] for h in history}
     played_titles = {_title_key(h["title"]) for h in history} - {""}
 
@@ -1522,8 +1530,11 @@ def find_next_song(seed: dict, history: list):
 
     pool, seen = [], set()
     for name, source in (("radio", yt_radio), ("mix", yt_mix)):
+        timeout = request_timeout()
+        if timeout is None:
+            break
         try:
-            results = usable(source(seed["videoId"]))
+            results = usable(source(seed["videoId"], timeout=timeout))
         except Exception as exc:  # noqa: BLE001
             print(f"[autoplay] {name} unavailable: {type(exc).__name__}: {exc}", flush=True)
             continue
@@ -1546,8 +1557,9 @@ def find_next_song(seed: dict, history: list):
     if not pool:
         title, artist = _lyrics_metadata(seed)
         query = " ".join(part for part in ("เพลงคล้าย", title, artist) if part).strip()
+        timeout = request_timeout()
         try:
-            results = usable(yt_search(query, 12)) if query else []
+            results = usable(yt_search(query, 12, timeout=timeout)) if query and timeout else []
             pool.extend(results)
             seen.update(r["videoId"] for r in results)
             if pool:
@@ -1564,8 +1576,11 @@ def find_next_song(seed: dict, history: list):
             lines = fak.song_choices()
             random.shuffle(lines)
             for line in lines[:3]:
+                timeout = request_timeout()
+                if timeout is None:
+                    break
                 try:
-                    results = usable(yt_search(line, 4))
+                    results = usable(yt_search(line, 4, timeout=timeout))
                 except Exception as exc:  # noqa: BLE001
                     print(f"[autoplay] fallback search unavailable: {type(exc).__name__}: {exc}", flush=True)
                     continue
