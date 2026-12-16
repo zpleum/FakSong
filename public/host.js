@@ -78,7 +78,9 @@
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
-      const sessionGone = started && [401, 404, 410].includes(r.status);
+      // A 404 can mean this API endpoint is missing on an older deployment;
+      // only the session check/SSE can confirm that the room itself is gone.
+      const sessionGone = started && [401, 410].includes(r.status);
       if (sessionGone) handleHostSessionStatus(r.status, j.reason, sessionToken).catch(() => {});
       if (!quiet && !sessionGone && sessionToken === token) toast(j.error || "เกิดข้อผิดพลาด", "err");
       throw new Error(j.error || "เกิดข้อผิดพลาด");
