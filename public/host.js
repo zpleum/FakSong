@@ -609,6 +609,7 @@
       renderLyricsAt(currentPosition());
       if (!lyricsData && lyricsEnabled) {
         const lookup = data.lookup || {};
+        const hasLookupDiagnostics = Boolean(data.lookup && typeof data.lookup === "object");
         const reasonKeys = {
           missing_video: "ไม่มีรหัสวิดีโอให้ค้นหา",
           all_sources_failed: "แหล่งค้นหาไม่ตอบกลับ",
@@ -617,11 +618,14 @@
           no_synced_match: "ไม่พบเนื้อเพลงที่ซิงก์กับคลิปนี้",
         };
         const queries = Array.isArray(lookup.queries) ? lookup.queries.filter(Boolean).slice(0, 3) : [];
-        const fallbackQuery = lookup.reason === "missing_video"
-          ? ""
-          : [lookup.title || track.title, lookup.artist || track.author].filter(Boolean).join(" ");
-        const queryText = queries.length ? queries.join(" · ") : fallbackQuery || window.t("ไม่มีคำค้น");
-        const message = `${window.t("ไม่พบเนื้อเพลง")}\n${window.t("เหตุผล")}: ${window.t(reasonKeys[lookup.reason] || "ไม่พบเนื้อเพลงที่ซิงก์กับคลิปนี้")}\n${window.t("คำค้น")}: ${queryText}`;
+        const reasonKey = reasonKeys[lookup.reason] || (hasLookupDiagnostics
+          ? "ไม่พบเนื้อเพลงที่ซิงก์กับคลิปนี้"
+          : "เซิร์ฟเวอร์ไม่ได้ส่งข้อมูลวินิจฉัยกลับมา");
+        const queryKey = lookup.reason === "missing_video"
+          ? "ไม่มีคำค้น"
+          : hasLookupDiagnostics ? "ไม่มีคำค้น" : "เซิร์ฟเวอร์ไม่ได้ส่งคำค้นกลับมา";
+        const queryText = queries.length ? queries.join(" · ") : window.t(queryKey);
+        const message = `${window.t("ไม่พบเนื้อเพลง")}\n${window.t("เหตุผล")}: ${window.t(reasonKey)}\n${window.t("คำค้น")}: ${queryText}`;
         toast(message, "err", 6500);
       }
     } catch (error) {

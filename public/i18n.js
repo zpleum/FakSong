@@ -44,6 +44,8 @@
       "เหตุผล": "Reason",
       "คำค้น": "Search terms",
       "ไม่มีคำค้น": "No search terms available",
+      "เซิร์ฟเวอร์ไม่ได้ส่งคำค้นกลับมา": "The server did not return the search terms",
+      "เซิร์ฟเวอร์ไม่ได้ส่งข้อมูลวินิจฉัยกลับมา": "The server did not return lookup diagnostics",
       "ไม่มีรหัสวิดีโอให้ค้นหา": "This track has no video ID to search",
       "แหล่งค้นหาไม่ตอบกลับ": "None of the lyric sources responded",
       "บางแหล่งไม่ตอบกลับทันเวลา": "Some lyric sources did not respond in time",
