@@ -235,7 +235,7 @@
           id = it ? it.id : "";
         }
         await call("msg", { text: msg.value, id });
-        toast(id ? "จะเด้งตอนเพลงนั้นเล่น" : "ขึ้นจอแล้ว"); msg.value = ""; setPick(null);
+        toast(id ? "ข้อความจะขึ้นตอนเพลงนั้นเล่น" : "ข้อความขึ้นจอแล้ว"); msg.value = ""; setPick(null);
       } finally { sendBtn.disabled = false; }
     }, msgSheet, "main fak-send-message");
     msgSheet._syncSongAccepting = (accepting) => {
