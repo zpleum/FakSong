@@ -736,6 +736,7 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 .fak-sheet { left: 10px; right: 10px; bottom: calc(146px + env(safe-area-inset-bottom)); max-width: 480px; margin: auto; max-height: calc(100dvh - 180px); }
 .fak-sheet[hidden] { display: none; }
 .fak-panel input { padding: 13px 16px; font-size: 16px; border-radius: 18px; border: 1px solid #ffffff24; background: #0007; color: var(--text); }
+.fak-panel .fak-song-lock-note { padding:9px 11px; border:1px solid rgba(255,255,255,.10); border-radius:12px; background:rgba(255,255,255,.035); color:var(--muted); font-size:13px; }
 .fak-dd { display: grid; gap: 6px; }
 .fak-panel .fak-dd-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; background: #0007; }
 .fak-dd-head::after { content: "▾"; transition: transform .18s; }
@@ -774,14 +775,18 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 .fak-chip { align-self: center; color: var(--muted); font-size: 13px; }
 .fak-fx { position: fixed; z-index: 2147483000; pointer-events: none; }
 .fak-float { bottom: 0; color: #fff; animation: fak-up 3s ease-out forwards; }
-.fak-msg { left: 4vw; bottom: 14vh; width: min(62vw, 760px); box-sizing: border-box; padding: clamp(20px, 2vmin, 30px) clamp(24px, 2.5vmin, 38px) clamp(26px, 2.8vmin, 42px); border:1px solid var(--popup-border); border-radius:var(--popup-radius); background:var(--popup-bg); -webkit-backdrop-filter:blur(24px) saturate(160%); backdrop-filter:blur(24px) saturate(160%); box-shadow:var(--popup-shadow); font-size:clamp(16px,2.8vmin,34px); display: grid; gap: .65vmin; overflow: hidden; animation: fak-pop 15s linear forwards; }
+.fak-msg { left: 4vw; bottom: 14vh; width: min(62vw, 760px); box-sizing: border-box; padding: clamp(20px, 2vmin, 30px) clamp(60px, 6vmin, 74px) clamp(26px, 2.8vmin, 42px) clamp(24px, 2.5vmin, 38px); border:1px solid var(--popup-border); border-radius:var(--popup-radius); background:var(--popup-bg); -webkit-backdrop-filter:blur(24px) saturate(160%); backdrop-filter:blur(24px) saturate(160%); box-shadow:var(--popup-shadow); font-size:clamp(16px,2.8vmin,34px); display: grid; gap: .65vmin; overflow: hidden; pointer-events:auto; animation: fak-pop 15s linear forwards; }
+.fak-msg-close { position:absolute; z-index:1; top:8px; right:8px; display:grid; place-items:center; width:36px; height:36px; min-height:36px; padding:0; border:1px solid rgba(255,255,255,.14); border-radius:11px; background:rgba(255,255,255,.07); color:#fff; cursor:pointer; }
+.fak-msg-close:hover { background:rgba(255,255,255,.13); border-color:rgba(255,255,255,.22); }
+.fak-msg-close:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.fak-msg-close .fak-ic { width:19px; height:19px; }
 .fak-msg-stack { position: fixed; z-index: 2147483000; left: 4vw; bottom: 14vh; display: flex; flex-direction: column; gap: 10px; width: min(62vw, 760px); max-height: 65vh; overflow: hidden; pointer-events: none; }
 .fak-host-msg-dim { position:fixed; inset:0; z-index:2147482999; pointer-events:none; background:rgba(0,0,0,.62); animation:fak-dim 15s linear forwards; }
 .fak-host-msg-stack { position:fixed; left:50%; right:auto; top:50%; bottom:auto; width:min(62vw,760px); max-height:65vh; transform:translate(-50%,-50%); }
 .fak-msg-stack:empty { display: none; }
 .fak-msg-slot { position: relative; z-index: auto; inset: auto; width: 100%; max-height: min(27dvh, 260px); margin: 0; overflow-y: auto; }
 .fak-msg-stack .fak-msg { position: relative; left: auto; bottom: auto; width: 100%; flex: none; }
-.fak-msg-name { color:var(--accent-2); font-size:.68em; font-weight:700; }
+.fak-msg-name { padding-right:40px; color:var(--accent-2); font-size:.68em; font-weight:700; }
 .fak-msg-text { padding-top:.55vmin; border-top:1px solid rgba(255,255,255,.16); color:#f1f1f1; line-height:1.4; overflow-wrap:anywhere; }
 .fak-msg-time { position:absolute; left:0; right:0; bottom:0; height:4px; background:linear-gradient(90deg,var(--accent),var(--accent-2)); transform-origin:left center; animation:fak-countdown 15s linear forwards; }
 @keyframes fak-up { to { transform: translateY(-80vh); opacity: 0; } }

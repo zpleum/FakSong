@@ -113,6 +113,7 @@ def handle(h, path, q, get_room, bump, search, advance, online):
         since = int(q.get("since", -1))
         return h._json(200, {
             "n": d["n"],
+            "accepting": room.get("accepting", True),
             "fx": [e for e in d["fx"] if since >= 0 and e["n"] > since],
             "now": now and {"id": now["id"], "title": now["title"]},
             "skip": {"count": len(d["skip"][1]), "need": skip_need, "mine": cid in d["skip"][1]},

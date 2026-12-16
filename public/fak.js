@@ -192,17 +192,20 @@
     const chosen = el("div", "fak-chosen", "", msgSheet); chosen.hidden = true;
     let pick = null;
     const setPick = (p, text) => {
+      if (p && state.accepting === false) { toast("ห้องปิดรับเพลงชั่วคราว"); return; }
       pick = p; chosen.hidden = !p; chosen.textContent = "";
       if (p) { el("span", "", text, chosen); btn("✕", () => setPick(null), chosen, "fak-remove-song").setAttribute("aria-label", "เอาออก"); }
       target.root.hidden = !!p;
     };
     const isLink = (v) => /youtu\.?be|youtube\.com|^[\w-]{11}$/.test(v);
     const find = async () => {
+      if (state.accepting === false) throw new Error("ห้องปิดรับเพลงชั่วคราว");
       const v = songIn.value.trim(); if (!v) return;
       if (isLink(v)) { setPick({ url: v }, v); results.textContent = ""; songIn.value = ""; return; }
       results.textContent = ""; el("p", "", "กำลังค้นใน YouTube…", results);
       const r = await fetch("/fs/search?q=" + encodeURIComponent(v)).then((x) => x.json()).catch(() => ({}));
       results.textContent = "";
+      if (state.accepting === false) throw new Error("ห้องปิดรับเพลงชั่วคราว");
       const list2 = (r.results || []).slice(0, 5);
       if (!list2.length) return void el("p", "", "ไม่เจอเพลง ลองชื่ออื่นดูนะ", results);
       list2.forEach((x) => btn(`${x.title} (${x.author || ""})`, () => {
@@ -211,11 +214,14 @@
       }, results));
     };
     songIn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); Promise.resolve(find()).catch((x) => toast(x.message)); } };
-    btn("ค้นหา", find, srow);
+    const songSearch = btn("ค้นหา", find, srow);
     target = dropdown(msgSheet, "ส่งข้อความตอนไหน"); target.root = target.el;
+    const songLockNote = el("p", "fak-song-lock-note", "ห้องปิดรับเพลงชั่วคราว", msgSheet);
+    songLockNote.hidden = true;
     const fresh = () => post("/fs/fak/fx?" + new URLSearchParams(args({ since: -1 })));
     const sendBtn = btn("ส่งข้อความ", async () => {
       if (!msg.value.trim()) throw new Error("พิมพ์ข้อความก่อนนะ");
+      if (state.accepting === false && (pick || songIn.value.trim())) throw new Error("ห้องปิดรับเพลงชั่วคราว");
       if (!pick && songIn.value.trim()) await find();
       if (!pick && songIn.value.trim()) throw new Error("เลือกเพลงจากผลค้นหาก่อนนะ");
       sendBtn.disabled = true;
@@ -232,6 +238,14 @@
         toast(id ? "จะเด้งตอนเพลงนั้นเล่น" : "ขึ้นจอแล้ว"); msg.value = ""; setPick(null);
       } finally { sendBtn.disabled = false; }
     }, msgSheet, "main fak-send-message");
+    msgSheet._syncSongAccepting = (accepting) => {
+      const paused = accepting === false;
+      songIn.disabled = paused;
+      songSearch.disabled = paused;
+      songLockNote.hidden = !paused;
+      if (paused) results.textContent = "";
+      if (paused && pick) setPick(null);
+    };
 
     // ---------- ดันคิว ----------
     el("h3", "", "ดันคิว (แตะเพลงที่อยากฟังก่อน)", qSheet);
@@ -245,6 +259,7 @@
       } finally { dice.disabled = false; }
     }, qSheet);
     label(dice, "dice", "สุ่มดวงเพลง");
+    qSheet._syncSongAccepting = (accepting) => { dice.disabled = accepting === false; };
     btn("ดูสรุปอันดับ", summary, qSheet);
     const tools = el("div", "fak-tools", "", qSheet);
     ["adminBtn", "hostBtn"].forEach((id) => { const b = document.getElementById(id); if (b) tools.append(b); });
@@ -280,6 +295,7 @@
 
   function render(d) {
     state = d;
+    document.querySelectorAll(".fak-sheet").forEach((panel) => panel._syncSongAccepting?.(d.accepting));
     const k = d.skip;
     if (chip) chip.textContent = d.now && k.count ? `โหวตข้าม ${k.count}/${k.need}` : "";
     if (!list) return;
@@ -314,6 +330,15 @@
       el("b", "fak-msg-name", (window.FSLang === "en" ? "From " : "จาก ") + e.name, n);
       el("span", "fak-msg-text", e.text, n);
       el("i", "fak-msg-time", "", n);
+      const close = btn("", () => {
+        n.remove();
+        if (!stack.querySelector(".fak-msg")) {
+          stack.remove();
+          display?.querySelector(".fak-host-msg-dim")?.remove();
+        }
+      }, n, "fak-msg-close");
+      label(close, "close", "");
+      close.setAttribute("aria-label", window.t("ปิดข้อความ"));
       const messages = stack.querySelectorAll(".fak-msg");
       if (messages.length > 3) messages[0].remove();
       n.onanimationend = () => {

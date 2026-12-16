@@ -1075,7 +1075,7 @@ class Handler(BaseHTTPRequestHandler):
                 is_staff = self._is_staff(room, body.get("token", ""))
                 if not client_id and not is_staff:
                     return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง"})
-                if not room.get("accepting", True) and not is_staff:
+                if not room.get("accepting", True):
                     return self._json(403, {"error": "ห้องปิดรับเพลงชั่วคราว"})
                 info = None
                 vid = None
@@ -1116,6 +1116,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not cached:
                     enrich_item(room, item)   # เติมชื่อ/ปกจริงเบื้องหลัง ไม่ขวางการตอบ
                 with room["cond"]:
+                    if not room.get("accepting", True):
+                        return self._json(403, {"error": "ห้องปิดรับเพลงชั่วคราว"})
                     limit = max(1, min(10, int(room.get("song_limit", 3))))
                     mine_count = sum(1 for queued in room["queue"] if client_id and queued.get("by") == client_id)
                     if client_id and not is_staff and mine_count >= limit:
@@ -1283,7 +1285,8 @@ class Handler(BaseHTTPRequestHandler):
                 room = get_or_die(body.get("room", ""))
                 if not self._is_staff(room, body.get("token", "")):
                     return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
-                room["accepting"] = bool(body.get("on", True))
+                with room["cond"]:
+                    room["accepting"] = bool(body.get("on", True))
                 bump(room)
                 return self._json(200, "ok")
 

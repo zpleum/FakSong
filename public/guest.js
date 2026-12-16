@@ -93,7 +93,7 @@
 
   async function add(payload) {
     try {
-      if (S && S.accepting === false && !adminToken) {
+      if (S && S.accepting === false) {
         toast("ห้องปิดรับเพลงชั่วคราว", "err");
         return;
       }
@@ -182,7 +182,7 @@
     list.innerHTML = S.played?.length
       ? S.played.map((it) => {
           const playedAt = it.playedAt ? new Date(it.playedAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-          return `<article class="played-item"><img class="played-cover" src="${esc(it.thumb || "")}" alt="" loading="lazy"><div class="played-meta"><span class="played-title">${esc(it.title)}</span><span class="played-sub">${esc(it.author || "")}${playedAt ? `<span class="sep"></span>${esc(playedAt)}` : ""}</span></div><button class="history-requeue" data-requeue="${esc(it.videoId)}" data-title="${esc(it.title)}" data-author="${esc(it.author)}" data-duration="${esc(it.duration ?? "")}" data-thumb="${esc(it.thumb)}" ${S.accepting === false && !adminToken ? "disabled" : ""}>${window.t("เพิ่มไปยังคิว")}</button></article>`;
+          return `<article class="played-item"><img class="played-cover" src="${esc(it.thumb || "")}" alt="" loading="lazy"><div class="played-meta"><span class="played-title">${esc(it.title)}</span><span class="played-sub">${esc(it.author || "")}${playedAt ? `<span class="sep"></span>${esc(playedAt)}` : ""}</span></div><button class="history-requeue" data-requeue="${esc(it.videoId)}" data-title="${esc(it.title)}" data-author="${esc(it.author)}" data-duration="${esc(it.duration ?? "")}" data-thumb="${esc(it.thumb)}" ${S.accepting === false ? "disabled" : ""}>${window.t("เพิ่มไปยังคิว")}</button></article>`;
         }).join("")
       : `<p class="played-empty">${window.t("ยังไม่มีประวัติเพลง")}</p>`;
   }
@@ -258,7 +258,7 @@
     if (remoteVolume) remoteVolume.disabled = !S.now;
 
     // ช่วงหยุดรับเพลง: ปิดช่องเพิ่มของคนฟัง พร้อมข้อความบอกเหตุผล
-    const locked = S.accepting === false && !isStaff;
+    const locked = S.accepting === false;
     if (locked) {
       const res = $("#results");
       if (res) res.innerHTML = "";
