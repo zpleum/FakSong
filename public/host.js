@@ -1115,6 +1115,37 @@
     if (e.key === "F11") {
       e.preventDefault();
       toggleFullscreen();
+      return;
+    }
+    if (!started || closed || hostSettingsDialog.open || e.ctrlKey || e.altKey || e.metaKey) return;
+    const seekFocused = e.target.id === "seekRange";
+    if (e.target.closest?.("input, textarea, select, [contenteditable='true']") && !seekFocused) return;
+    if (e.code === "Space" && e.target.closest?.("button")) return;
+    if (seekFocused && e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const key = e.key.toLowerCase();
+    if (e.code === "Space") {
+      e.preventDefault();
+      togglePlay();
+    } else if (key === "n" && !e.repeat) {
+      e.preventDefault();
+      $("#cSkip").click();
+    } else if (key === "r" && !e.repeat) {
+      e.preventDefault();
+      restart();
+    } else if (key === "f" && !e.repeat) {
+      e.preventDefault();
+      toggleFullscreen();
+    } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && currentPlayerReady()) {
+      e.preventDefault();
+      const duration = Number(player.getDuration() || S?.playback?.dur || S?.now?.duration || 0);
+      const next = Math.max(0, Math.min(duration, currentPosition() + (e.key === "ArrowRight" ? 5 : -5)));
+      try {
+        player.seekTo(next, true);
+        requestPlayback(wantsPlayback(), next);
+      } catch (_) {}
+    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      setVolume(volume + (e.key === "ArrowUp" ? 5 : -5), true);
     }
   });
   $("#cFull").onclick = () => toggleFullscreen();

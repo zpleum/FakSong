@@ -92,10 +92,10 @@
     <div class="controls">
       <div class="nowtitle" id="nowTitle">ยังไม่มีเพลง</div>
       <div class="control-main" role="group" aria-label="Playback controls">
-        <button class="btn small ghost" id="cPlay"><svg class="ic solid"><use href="#i-pause"></use></svg><span id="cPlayLabel">หยุด</span></button>
-        <button class="btn small ghost" id="cSkip"><svg class="ic solid"><use href="#i-skip"></use></svg>ข้ามเพลง</button>
-        <button class="btn small ghost" id="cRestart"><svg class="ic"><use href="#i-restart"></use></svg>เริ่มใหม่</button>
-        <label class="volume-control" for="volumeRange"><svg class="ic"><use href="#i-vol"></use></svg><input id="volumeRange" type="range" min="0" max="100" step="1" value="100" aria-label="ระดับเสียง"><output id="volumeLabel" for="volumeRange">100%</output></label>
+        <button class="btn small ghost" id="cPlay" title="เล่น/หยุด (Space)"><svg class="ic solid"><use href="#i-pause"></use></svg><span id="cPlayLabel">หยุด</span><kbd>Space</kbd></button>
+        <button class="btn small ghost" id="cSkip" title="ข้ามเพลง (N)"><svg class="ic solid"><use href="#i-skip"></use></svg>ข้ามเพลง<kbd>N</kbd></button>
+        <button class="btn small ghost" id="cRestart" title="เริ่มใหม่ (R)"><svg class="ic"><use href="#i-restart"></use></svg>เริ่มใหม่<kbd>R</kbd></button>
+        <label class="volume-control" for="volumeRange" title="ปรับเสียงด้วยปุ่มลูกศรขึ้น/ลง"><svg class="ic"><use href="#i-vol"></use></svg><input id="volumeRange" type="range" min="0" max="100" step="1" value="100" aria-label="ระดับเสียง"><output id="volumeLabel" for="volumeRange">100%</output><kbd>↑↓</kbd></label>
       </div>
       <div class="control-tools" role="group" aria-label="Room controls">
         <div class="room-actions" role="group" aria-label="จัดการห้อง">
@@ -109,8 +109,8 @@
         </div>
       </div>
       <div class="seek-controls">
-        <div class="bar seekbar"><i id="prog"></i><input id="seekRange" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek song position"></div>
-        <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+        <div class="bar seekbar" title="เลื่อนเพลงด้วยปุ่มลูกศรซ้าย/ขวา"><i id="prog"></i><input id="seekRange" type="range" min="0" max="1000" value="0" step="1" aria-label="ตำแหน่งเพลง (ลูกศรซ้าย/ขวา)"></div>
+        <div class="times"><span id="pos">0:00</span><kbd class="seek-key-hint">← / →  5 วินาที</kbd><span id="dur">0:00</span></div>
       </div>
     </div>
   </div>
