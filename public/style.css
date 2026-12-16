@@ -969,6 +969,41 @@ dialog.ui-dialog-backdrop::backdrop { background:#000a; backdrop-filter:blur(8px
 .fak-toast { border-radius:var(--popup-radius); }
 .fak-summary .fak-summary-close { border-radius:50%; }
 
+/* Keep dialogs and the ranking summary on the same charcoal glass surface. */
+.ui-dialog, .fak-summary {
+  color:var(--text);
+  background:var(--popup-bg);
+  border-color:var(--popup-border);
+  border-radius:var(--popup-radius);
+  box-shadow:var(--popup-shadow);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);
+  backdrop-filter:blur(24px) saturate(160%);
+}
+dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
+  background:#050608c9;
+  -webkit-backdrop-filter:blur(10px);
+  backdrop-filter:blur(10px);
+}
+.ui-dialog h2, .fak-summary h2 {
+  color:var(--text);
+  font-family:"Prompt","Noto Sans Thai",system-ui,sans-serif;
+  font-weight:700;
+}
+.ui-dialog-close, .fak-summary .fak-summary-close {
+  width:40px;
+  height:40px;
+  padding:0;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:50%;
+  background:rgba(255,255,255,.06);
+  color:var(--text);
+  box-shadow:none;
+}
+.ui-dialog-close:hover, .fak-summary .fak-summary-close:hover { background:rgba(255,255,255,.11); }
+.ui-dialog-close svg { width:19px; height:19px; }
+
 /* Guest now-playing and queue panels use the same charcoal glass as host popups. */
 .fak-guest #now > .now {
   color:var(--text); background:var(--popup-bg); border:1px solid var(--popup-border);
