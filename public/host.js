@@ -65,6 +65,25 @@
     setTimeout(() => t.remove(), 700);
   }
 
+  async function copyText(value) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+        return true;
+      }
+    } catch (_) {}
+    const field = document.createElement("textarea");
+    field.value = value;
+    field.setAttribute("readonly", "");
+    field.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(field);
+    field.select();
+    let copied = false;
+    try { copied = document.execCommand("copy"); } catch (_) {}
+    field.remove();
+    return copied;
+  }
+
   function toast(msg, kind, duration = 2800) {
     for (const old of activeToasts) dismissToast(old);
     const k = kind === "ok" ? "ok" : kind === "err" ? "err" : "info";
@@ -72,6 +91,20 @@
     t.className = "toast " + k;
     t.innerHTML = TIC[k] + "<span></span>";
     t.lastChild.textContent = window.t(msg);
+    if (k === "err") {
+      const copyButton = document.createElement("button");
+      copyButton.className = "toast-copy";
+      copyButton.type = "button";
+      copyButton.title = window.t("คัดลอก error");
+      copyButton.setAttribute("aria-label", window.t("คัดลอก error"));
+      copyButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>';
+      copyButton.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        const copied = await copyText(t.querySelector("span")?.textContent || "");
+        toast(copied ? "คัดลอก error แล้ว" : "คัดลอกไม่สำเร็จ", copied ? "ok" : "info");
+      });
+      t.appendChild(copyButton);
+    }
     document.body.appendChild(t);
     activeToasts.add(t);
     requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("show")));

@@ -149,6 +149,10 @@ img { border-radius: 12px; }
   fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
 }
 .toast > span { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.45; text-align: left; }
+.toast-copy { pointer-events:auto; display:grid; place-items:center; flex:none; width:32px; height:32px; padding:0; color:inherit; background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.15); border-radius:10px; cursor:pointer; transition:background .16s ease,border-color .16s ease; }
+.toast-copy:hover { background:rgba(255,255,255,.09); border-color:rgba(255,255,255,.3); }
+.toast-copy:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.toast-copy svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 /* Status tints stay subtle on the shared dark glass toast surface. */
 .toast.ok { background:linear-gradient(145deg,rgba(74,222,128,.08),rgba(255,255,255,.025)),rgba(20,24,22,.82); border-color:rgba(74,222,128,.42); color:#f4fff7; }
 .toast.ok .tic { stroke:#86efac; }
