@@ -2,6 +2,7 @@
   const host = location.pathname.includes("/host/");
   const room = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
   if (!room || room === "host") return;
+  let summaryOpen = false;
   const cid = () => localStorage.getItem("fs.clientId") || "";
   const el = (tag, cls, text, parent) => {
     const e = document.createElement(tag); e.className = cls || ""; e.textContent = text || "";
@@ -54,45 +55,55 @@
     b.onclick = () => Promise.resolve(fn()).catch((e) => toast(e.message)); return b;
   };
   const summary = async () => {
-    const d = await post("/fs/fak/summary", args());
-    const layer = document.fullscreenElement || document.body;
-    const backdrop = el("div", "fak-summary-backdrop", "", layer);
-    const box = el("section", "fak-panel fak-summary", "", backdrop);
-    box.setAttribute("role", "dialog");
-    box.setAttribute("aria-modal", "true");
-    box.setAttribute("aria-labelledby", "fakSummaryTitle");
-    const head = el("header", "fak-summary-head", "", box);
-    const titles = el("div", "", "", head);
-    el("h2", "", "สรุปอันดับ", titles).id = "fakSummaryTitle";
-    el("p", "fak-summary-subtitle", "ภาพรวมคำขอเพลง ปฏิกิริยา และโหวต", titles);
-    const close = btn("", () => backdrop.remove(), head, "fak-summary-close");
-    label(close, "close", "");
-    close.setAttribute("aria-label", "ปิดสรุปอันดับ");
-    const grid = el("div", "fak-summary-grid", "", box);
-    for (const [title, rows] of Object.entries(d)) {
-      const card = el("article", "fak-summary-card", "", grid);
-      el("h3", "", title, card);
-      if (rows.length) {
-        const list = el("ol", "fak-summary-list", "", card);
-        rows.forEach(([name, count], i) => {
-          const row = el("li", "", "", list);
-          el("span", "fak-summary-rank", String(i + 1).padStart(2, "0"), row);
-          el("span", "fak-summary-name", name, row);
-          el("span", "fak-summary-count", String(count), row);
-        });
-      } else {
-        el("p", "fak-summary-empty", "ยังไม่มีข้อมูล", card);
+    if (summaryOpen || document.querySelector(".fak-summary-backdrop")) return;
+    summaryOpen = true;
+    let backdrop = null;
+    try {
+      const d = await post("/fs/fak/summary", args());
+      const layer = document.fullscreenElement || document.body;
+      backdrop = el("div", "fak-summary-backdrop", "", layer);
+      const box = el("section", "fak-panel fak-summary", "", backdrop);
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-modal", "true");
+      box.setAttribute("aria-labelledby", "fakSummaryTitle");
+      const head = el("header", "fak-summary-head", "", box);
+      const titles = el("div", "", "", head);
+      el("h2", "", "สรุปอันดับ", titles).id = "fakSummaryTitle";
+      el("p", "fak-summary-subtitle", "ภาพรวมคำขอเพลง ปฏิกิริยา และโหวต", titles);
+      let onKey;
+      const closeSummary = () => {
+        backdrop.remove();
+        summaryOpen = false;
+        document.removeEventListener("keydown", onKey);
+      };
+      const close = btn("", closeSummary, head, "fak-summary-close");
+      label(close, "close", "");
+      close.setAttribute("aria-label", "ปิดสรุปอันดับ");
+      const grid = el("div", "fak-summary-grid", "", box);
+      for (const [title, rows] of Object.entries(d)) {
+        const card = el("article", "fak-summary-card", "", grid);
+        el("h3", "", title, card);
+        if (rows.length) {
+          const list = el("ol", "fak-summary-list", "", card);
+          rows.forEach(([name, count], i) => {
+            const row = el("li", "", "", list);
+            el("span", "fak-summary-rank", String(i + 1).padStart(2, "0"), row);
+            el("span", "fak-summary-name", name, row);
+            el("span", "fak-summary-count", String(count), row);
+          });
+        } else {
+          el("p", "fak-summary-empty", "ยังไม่มีข้อมูล", card);
+        }
       }
+      onKey = (e) => { if (e.key === "Escape") closeSummary(); };
+      backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeSummary(); });
+      document.addEventListener("keydown", onKey);
+      close.focus();
+    } catch (error) {
+      backdrop?.remove();
+      summaryOpen = false;
+      throw error;
     }
-    const onKey = (e) => {
-      if (e.key === "Escape") { backdrop.remove(); document.removeEventListener("keydown", onKey); }
-    };
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) { backdrop.remove(); document.removeEventListener("keydown", onKey); }
-    });
-    close.addEventListener("click", () => document.removeEventListener("keydown", onKey));
-    document.addEventListener("keydown", onKey);
-    close.focus();
   };
 
   // dropdown แบบกำหนดเอง มี .value และ .set(options)

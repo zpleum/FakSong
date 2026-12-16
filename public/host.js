@@ -1309,7 +1309,8 @@
     use.setAttribute("href", muted ? "#i-mute" : "#i-vol");
     button.setAttribute("aria-pressed", String(muted));
     button.setAttribute("aria-label", muted ? "เปิดเสียง" : "ปิดเสียง");
-    button.title = muted ? "เปิดเสียง" : "ปิดเสียง";
+    button.setAttribute("aria-keyshortcuts", "M");
+    button.title = (muted ? "เปิดเสียง" : "ปิดเสียง") + " (M)";
   }
 
   function toggleMute() {
