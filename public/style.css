@@ -1082,7 +1082,7 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .stage-col > .controls .seekbar input::-moz-range-track { height:22px; }
 .stage-col > .controls .seekbar input::-webkit-slider-thumb { margin-top:11px; }
 .stage-col > .controls .times { padding:0 2px; font-size:12px; }
-.stage-col > .controls kbd { flex:none; padding:2px 6px; border:1px solid rgba(255,255,255,.13); border-radius:6px; background:rgba(0,0,0,.18); color:var(--muted); font-family:inherit; font-size:10px; font-weight:500; line-height:1.25; white-space:nowrap; }
+.stage-col > .controls kbd { flex:none; padding:2px 6px; border:1px solid #4a4d53; border-radius:6px; background:#303238; color:#f5f5f6; font-family:inherit; font-size:10px; font-weight:600; line-height:1.25; white-space:nowrap; }
 .stage-col > .controls .seek-key-hint { align-self:center; }
 .stage-col > .controls :is(button,input):focus-visible { outline:2px solid rgba(255,255,255,.72); outline-offset:2px; }
 @container hostcontrols (max-width:760px) {
