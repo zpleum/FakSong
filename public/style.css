@@ -1090,6 +1090,9 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .stage-col > .controls .speed-control .fak-dd-menu button { min-height:32px; padding:6px 9px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--text); font-size:12px; text-align:left; }
 .stage-col > .controls .speed-control .fak-dd-menu button:hover,
 .stage-col > .controls .speed-control .fak-dd-menu button:focus-visible { background:rgba(255,255,255,.10); }
+.host-speed-menu { position:fixed; z-index:1000; display:grid; gap:4px; max-height:min(220px,50dvh); overflow-y:auto; padding:5px; border:1px solid var(--popup-border); border-radius:13px; background:var(--popup-bg); box-shadow:var(--popup-shadow); -webkit-backdrop-filter:blur(24px) saturate(160%); backdrop-filter:blur(24px) saturate(160%); }
+.host-speed-menu button { min-height:30px; padding:5px 9px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--text); font-size:12px; text-align:left; }
+.host-speed-menu button:hover, .host-speed-menu button:focus-visible { background:rgba(255,255,255,.10); }
 .stage-col > .controls .control-tools .danger { background:rgba(153,45,56,.48); border-color:rgba(211,93,103,.64); color:#fff; }
 .stage-col > .controls .control-tools .danger:hover { background:rgba(173,51,63,.58); border-color:rgba(224,112,121,.75); }
 .stage-col > .controls .control-main .ic,

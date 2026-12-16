@@ -1100,7 +1100,7 @@
   renderMuteButton();
   document.addEventListener("DOMContentLoaded", () => {
     if (!window.FakDropdown || !$("#speedDropdownMount")) return;
-    speedDropdown = window.FakDropdown.create($("#speedDropdownMount"), "ความเร็วคลิป", (value) => setPlaybackSpeed(value, true));
+    speedDropdown = window.FakDropdown.create($("#speedDropdownMount"), "ความเร็วคลิป", (value) => setPlaybackSpeed(value, true), { portal:true, menuClass:"host-speed-menu" });
     speedDropdown.set([["0.5", "0.5×"], ["0.75", "0.75×"], ["1", "1×"], ["1.25", "1.25×"], ["1.5", "1.5×"], ["2", "2×"]]);
     speedDropdown.setValue(String(playbackSpeed));
   }, { once: true });

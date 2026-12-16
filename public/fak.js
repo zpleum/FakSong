@@ -96,10 +96,12 @@
   };
 
   // dropdown แบบกำหนดเอง มี .value และ .set(options)
-  function dropdown(parent, label, onChange) {
+  function dropdown(parent, label, onChange, options = {}) {
     const box = el("div", "fak-dd", "", parent);
     const head = btn("", () => toggle(menu.hidden), box, "fak-dd-head");
-    const menu = el("div", "fak-dd-menu", "", box);
+    const menu = el("div", "fak-dd-menu", "", options.portal ? document.body : box);
+    if (options.portal) menu.classList.add("fak-dd-portal");
+    if (options.menuClass) menu.classList.add(options.menuClass);
     head.setAttribute("aria-haspopup", "listbox"); menu.setAttribute("role", "listbox");
     let opts = [], value = "";
     let closeTimer;
@@ -108,6 +110,18 @@
       head.setAttribute("aria-expanded", open);
       if (open) {
         menu.hidden = false; menu.classList.remove("menu-closing");
+        if (options.portal) {
+          const rect = head.getBoundingClientRect();
+          menu.style.position = "fixed";
+          menu.style.left = "0px";
+          menu.style.top = "0px";
+          menu.style.minWidth = rect.width + "px";
+          const menuWidth = menu.getBoundingClientRect().width;
+          const left = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8));
+          const top = rect.top - menu.offsetHeight - 7 >= 8 ? rect.top - menu.offsetHeight - 7 : rect.bottom + 7;
+          menu.style.left = left + "px";
+          menu.style.top = Math.max(8, Math.min(top, window.innerHeight - menu.offsetHeight - 8)) + "px";
+        }
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { menu.style.opacity = "0"; menu.style.transform = "translateY(-5px) scale(.98)"; requestAnimationFrame(() => { menu.style.opacity = ""; menu.style.transform = ""; }); }
         (menu.querySelector("[aria-selected=true]") || menu.firstChild)?.focus();
       } else if (!menu.hidden) {
@@ -124,7 +138,7 @@
         o.setAttribute("role", "option"); o.setAttribute("aria-selected", v === value);
       });
     };
-    box.onkeydown = (e) => {
+    const onKeydown = (e) => {
       if (e.key === "Escape") { toggle(false); head.focus(); return; }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
@@ -132,6 +146,8 @@
       const items = [...menu.children], i = items.indexOf(document.activeElement);
       items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
     };
+    box.addEventListener("keydown", onKeydown);
+    menu.addEventListener("keydown", onKeydown);
     document.addEventListener("click", (e) => { if (!e.composedPath().includes(box)) toggle(false); });
     toggle(false);
     return {
