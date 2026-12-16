@@ -16,6 +16,7 @@
   <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M9 21h6"/><path d="M12 17v4"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+  <symbol id="i-previous" viewBox="0 0 24 24"><path d="m18 5-9 7 9 7z"/><rect x="5" y="5" width="3" height="14" rx="1"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M6 13l6 6 6-6"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.9 3.1-6.5 7-6.5s7 2.6 7 6.5"/></symbol>
@@ -81,6 +82,7 @@
       <div class="t"><span>ควบคุมจอใหญ่</span><button id="adminOut">ออกจากผู้ดูแล</button></div>
       <div class="row">
         <button class="btn small ghost" data-cmd="toggle" id="adminPlay"><svg class="ic solid"><use href="#i-pause"></use></svg><span id="adminPlayLabel">หยุด</span></button>
+        <button class="btn small ghost" data-admin="previous" id="adminPrevious" title="เพลงก่อนหน้า" disabled><svg class="ic solid"><use href="#i-previous"></use></svg>เพลงก่อนหน้า</button>
         <button class="btn small ghost" data-admin="skip"><svg class="ic solid"><use href="#i-skip"></use></svg>ข้าม</button>
         <button class="btn small ghost" data-cmd="restart"><svg class="ic"><use href="#i-restart"></use></svg>เริ่มใหม่</button>
         <button class="btn small ghost" id="adminAccept"><svg class="ic"><use href="#i-lock"></use></svg><span id="adminAcceptLabel">หยุดรับเพลง</span></button>

@@ -493,6 +493,8 @@
 
     renderPlayButton();
     $("#cPlay").disabled = !now;
+    $("#cPrevious").disabled = !S.played?.length;
+    $("#cPrevious").title = window.t("เพลงก่อนหน้า") + " (P)";
     $("#cSkip").disabled = !now;
     $("#cRestart").disabled = !now;
     const accL = $("#cAcceptLabel");
@@ -1451,6 +1453,13 @@
   }
 
   $("#cPlay").onclick = togglePlay;
+  $("#cPrevious").onclick = async () => {
+    if (!S?.played?.length) return;
+    try {
+      await post("/fs/previous", { id: S.now?.id || "" });
+      toast("ย้อนเพลงแล้ว", "ok");
+    } catch (_) {}
+  };
   $("#cSkip").onclick = async () => {
     if (!S || !S.now) return;
     try {
@@ -1674,6 +1683,9 @@
     } else if (e.code === "Space") {
       e.preventDefault();
       togglePlay();
+    } else if (key === "p" && !e.repeat) {
+      e.preventDefault();
+      $("#cPrevious").click();
     } else if (key === "n" && !e.repeat) {
       e.preventDefault();
       $("#cSkip").click();

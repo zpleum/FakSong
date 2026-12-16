@@ -249,6 +249,8 @@
       const apBtn = $("#adminPlay");
       if (apBtn) apBtn.disabled = !S.now;
     }
+    const previousBtn = $("#adminPrevious");
+    if (previousBtn) previousBtn.disabled = !S.played?.length;
 
     // ปุ่มผู้ดูทำตามสถานะจริง: หยุดรับเพลง
     const accL = $("#adminAcceptLabel");
@@ -349,6 +351,10 @@
       if (ad && ad.dataset.admin === "skip" && S && S.now) {
         await api("/fs/skip", { room: ROOM, token: adminToken, id: S.now.id });
         toast("ข้ามแล้ว", "ok");
+      }
+      if (ad && ad.dataset.admin === "previous" && S?.played?.length) {
+        await api("/fs/previous", { room: ROOM, token: adminToken, id: S.now?.id || "" });
+        toast("ย้อนเพลงแล้ว", "ok");
       }
       if (ad && ad.dataset.admin === "clear" && await window.FakUI.confirm(window.t("ล้างคิวทั้งหมดของห้องนี้?"), { title: window.t("ยืนยันการล้างคิว"), okText: window.t("ล้างคิว"), cancelText: window.t("ยกเลิก"), danger: true })) {
         await api("/fs/host/clear", { room: ROOM, token: adminToken });

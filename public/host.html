@@ -15,6 +15,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+  <symbol id="i-previous" viewBox="0 0 24 24"><path d="m18 5-9 7 9 7z"/><rect x="5" y="5" width="3" height="14" rx="1"/></symbol>
   <symbol id="i-skip" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7z"/><rect x="16" y="5" width="3" height="14" rx="1"/></symbol>
   <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.9-6.4"/><path d="M3 4.5V10h5.5"/></symbol>
   <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></symbol>
@@ -112,6 +113,7 @@
       <div class="nowtitle" id="nowTitle">ยังไม่มีเพลง</div>
       <div class="control-main" role="group" aria-label="ควบคุมเพลงและเสียง">
         <div class="playback-actions" role="group" aria-label="ควบคุมเพลง">
+          <button class="btn small ghost" id="cPrevious" title="เพลงก่อนหน้า (P)" disabled><svg class="ic solid"><use href="#i-previous"></use></svg>เพลงก่อนหน้า<kbd>P</kbd></button>
           <button class="btn small ghost" id="cPlay" title="เล่น/หยุด (Space)"><svg class="ic solid"><use href="#i-pause"></use></svg><span id="cPlayLabel">หยุด</span><kbd>Space</kbd></button>
           <button class="btn small ghost" id="cSkip" title="ข้ามเพลง (N)"><svg class="ic solid"><use href="#i-skip"></use></svg>ข้ามเพลง<kbd>N</kbd></button>
           <button class="btn small ghost" id="cRestart" title="เริ่มใหม่ (R)"><svg class="ic"><use href="#i-restart"></use></svg>เริ่มใหม่<kbd>R</kbd></button>

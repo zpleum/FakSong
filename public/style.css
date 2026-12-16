@@ -1440,11 +1440,13 @@ body.video-fullscreen .controls { display:none !important; }
 }
 
 /* Match skip and lyrics to the neutral restart button; keep the Space hint high contrast. */
+.stage-col > .controls .control-main #cPrevious,
 .stage-col > .controls .control-main #cSkip,
 .stage-col > .controls .control-main #lyricsToggle,
 .stage-col > .controls .control-main #lyricsToggle[aria-pressed="true"] {
   background:rgba(255,255,255,.055); border-color:rgba(255,255,255,.14); color:var(--text);
 }
+.stage-col > .controls .control-main #cPrevious:hover,
 .stage-col > .controls .control-main #cSkip:hover,
 .stage-col > .controls .control-main #lyricsToggle:hover,
 .stage-col > .controls .control-main #lyricsToggle[aria-pressed="true"]:hover {

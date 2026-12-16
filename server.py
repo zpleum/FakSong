@@ -1577,7 +1577,7 @@ def advance(room: dict) -> None:
     if current:
         played = room.setdefault("played", [])
         if not played or played[-1].get("id") != current.get("id"):
-            entry = {k: current.get(k) for k in ("id", "videoId", "title", "author", "thumb", "duration")}
+            entry = {k: current.get(k) for k in ("id", "videoId", "title", "author", "thumb", "duration", "by")}
             entry["playedAt"] = time.time()
             played.append(entry)
             del played[:-50]
@@ -1979,6 +1979,33 @@ class Handler(BaseHTTPRequestHandler):
                     advance(room)
                     bump(room)
                     state = public_state(room, body.get("clientId", ""))
+                return self._json(200, state)
+
+            if path == "/fs/previous":
+                room = get_or_die(body.get("room", ""))
+                with room["cond"]:
+                    if not self._is_staff(room, body.get("token", "")):
+                        return self._json(403, {"error": "ย้อนเพลงได้เฉพาะจอใหญ่หรือผู้ดูแล"})
+                    current = room.get("now")
+                    if body.get("id") and (not current or body["id"] != current["id"]):
+                        return self._json(409, {"error": "เพลงปัจจุบันเปลี่ยนแล้ว กรุณาลองอีกครั้ง"})
+                    played = room.setdefault("played", [])
+                    if not played:
+                        return self._json(409, {"error": "ยังไม่มีเพลงก่อนหน้าให้ย้อน"})
+                    previous = dict(played.pop())
+                    previous.pop("playedAt", None)
+                    if current:
+                        room["queue"].insert(0, dict(current))
+                    room["now"] = previous
+                    room["playing"] = True
+                    room["pos"] = 0.0
+                    room["at"] = time.time()
+                    room["dur"] = previous.get("duration") or 0
+                    room["play_guard_until"] = time.time() + 8
+                    room["auto_next"] = None
+                    room["auto_status"] = "idle"
+                    bump(room)
+                    state = public_state(room, "")
                 return self._json(200, state)
 
             if path == "/fs/host/claim":
