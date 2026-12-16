@@ -102,16 +102,8 @@
         <button class="btn small ghost" id="cAccept"><svg class="ic"><use href="#i-lock"></use></svg><span id="cAcceptLabel">หยุดรับเพลง</span></button>
         <button class="btn small danger" id="cClear"><svg class="ic"><use href="#i-trash"></use></svg>ล้างคิว</button>
         <button class="btn small danger" id="cClose"><svg class="ic"><use href="#i-power"></use></svg>ปิดห้อง</button>
+        <button class="btn small ghost" id="openHostSettings" type="button"><svg class="ic"><use href="#i-settings"></use></svg>ตั้งค่าห้อง</button>
       </div>
-      <details class="host-room-settings" id="hostRoomSettings">
-        <summary><svg class="ic"><use href="#i-settings"></use></svg><span>ตั้งค่าห้อง</span></summary>
-        <form class="host-settings-form" id="hostSettingsForm">
-          <label class="host-setting-field"><span>เกณฑ์โหวตดันคิว</span><span class="host-setting-input"><input id="hostVotePercent" type="number" min="1" max="100" step="1" inputmode="numeric"><span>%</span></span></label>
-          <label class="host-setting-field"><span>เพลงรอสูงสุดต่อคน</span><span class="host-setting-input"><input id="hostSongLimit" type="number" min="1" max="10" step="1" inputmode="numeric"><span>เพลง</span></span></label>
-          <label class="gate-check"><input id="hostAutoplayEnabled" type="checkbox"><span>เล่นเพลงแนะนำอัตโนมัติเมื่อคิวหมด</span></label>
-          <button class="btn small ghost" id="saveHostSettings" type="submit">บันทึกการตั้งค่า</button>
-        </form>
-      </details>
       <div class="seek-controls">
         <div class="bar seekbar"><i id="prog"></i><input id="seekRange" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek song position"></div>
         <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
@@ -138,6 +130,23 @@
     </div>
   </aside>
 </main>
+
+<dialog class="ui-dialog-backdrop" id="hostSettingsDialog" aria-labelledby="hostSettingsTitle">
+  <section class="ui-dialog host-settings-dialog">
+    <button class="ui-dialog-close" id="closeHostSettings" type="button" aria-label="ปิดหน้าต่าง"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2 id="hostSettingsTitle">ตั้งค่าห้อง</h2>
+    <p class="host-settings-description">ปรับกติกาของห้องได้ระหว่างใช้งาน</p>
+    <form class="host-settings-form" id="hostSettingsForm">
+      <label class="host-setting-field"><span>เกณฑ์โหวตดันคิว</span><span class="host-setting-input"><input id="hostVotePercent" type="number" min="1" max="100" step="1" inputmode="numeric"><span>% ของคนในห้อง</span></span></label>
+      <label class="host-setting-field"><span>เพลงรอสูงสุดต่อคน</span><span class="host-setting-input"><input id="hostSongLimit" type="number" min="1" max="10" step="1" inputmode="numeric"><span>เพลง</span></span></label>
+      <label class="gate-check"><input id="hostAutoplayEnabled" type="checkbox"><span>เล่นเพลงแนะนำอัตโนมัติเมื่อคิวหมด</span></label>
+      <div class="ui-dialog-actions">
+        <button class="ui-dialog-secondary" id="cancelHostSettings" type="button">ยกเลิก</button>
+        <button class="ui-dialog-primary" id="saveHostSettings" type="submit">บันทึกการตั้งค่า</button>
+      </div>
+    </form>
+  </section>
+</dialog>
 
 <div id="takeoverOv" class="takeover hidden" role="alertdialog" aria-modal="true" aria-labelledby="takeoverMsg">
   <div class="takeover-card">

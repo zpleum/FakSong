@@ -1116,11 +1116,19 @@
     }
   });
   $("#cFull").onclick = () => toggleFullscreen();
-  $("#hostRoomSettings").addEventListener("toggle", () => {
-    if (!$("#hostRoomSettings").open || !S) return;
+  const hostSettingsDialog = $("#hostSettingsDialog");
+  $("#openHostSettings").addEventListener("click", () => {
+    if (!S) return;
     $("#hostVotePercent").value = String(S.votePercent || 50);
     $("#hostSongLimit").value = String(S.songLimit || 3);
     $("#hostAutoplayEnabled").checked = S.autoplayEnabled !== false;
+    hostSettingsDialog.showModal();
+    $("#hostVotePercent").focus();
+  });
+  $("#closeHostSettings").addEventListener("click", () => hostSettingsDialog.close());
+  $("#cancelHostSettings").addEventListener("click", () => hostSettingsDialog.close());
+  hostSettingsDialog.addEventListener("click", (e) => {
+    if (e.target === hostSettingsDialog) hostSettingsDialog.close();
   });
   $("#hostSettingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1138,6 +1146,7 @@
     button.disabled = true;
     try {
       await post("/fs/host/settings", { votePercent, songLimit, autoplay: $("#hostAutoplayEnabled").checked });
+      hostSettingsDialog.close();
       toast("บันทึกการตั้งค่าห้องแล้ว", "ok");
     } catch (_) {
     } finally {
