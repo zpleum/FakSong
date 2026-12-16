@@ -1118,7 +1118,7 @@ class Handler(BaseHTTPRequestHandler):
                 with room["cond"]:
                     limit = max(1, min(10, int(room.get("song_limit", 3))))
                     mine_count = sum(1 for queued in room["queue"] if client_id and queued.get("by") == client_id)
-                    if client_id and mine_count >= limit:
+                    if client_id and not is_staff and mine_count >= limit:
                         return self._json(429, {"error": "คิวของคุณเต็มแล้ว ลบเพลงที่รอก่อนเพิ่มใหม่"})
                     fak.added(room, item)
                     pos = 0
