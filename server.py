@@ -153,6 +153,11 @@ def new_room(key: str, password: str) -> dict:
         "created_at": time.time(),
         "closed": None,
         "closed_at": None,
+        "autoplay_enabled": True,
+        "auto_status": "idle",
+        "auto_next": None,
+        "song_limit": 3,
+        "played": [],
     }
 
 
@@ -242,6 +247,8 @@ def decorated(item: dict, viewer: str) -> dict:
 
 def public_state(room: dict, viewer: str = "") -> dict:
     queue = [decorated(i, viewer) for i in room["queue"]]
+    auto_next = room.get("auto_next") or {}
+    played = room.get("played") or []
     return {
         "room": room["key"],
         "closed": room["closed"],
@@ -249,6 +256,11 @@ def public_state(room: dict, viewer: str = "") -> dict:
         "hostActive": host_active(room),
         "now": decorated(room["now"], viewer) if room["now"] else None,
         "queue": queue,
+        "played": [dict(decorated(i, viewer), playedAt=i.get("playedAt")) for i in reversed(played[-30:])],
+        "autoplayEnabled": bool(room.get("autoplay_enabled", True)),
+        "autoStatus": room.get("auto_status", "idle"),
+        "autoNext": decorated(auto_next["item"], viewer) if auto_next.get("item") else None,
+        "songLimit": int(room.get("song_limit", 3)),
         "votePercent": int(room.get("vote_percent", 50)),
         "mine": sum(1 for i in room["queue"] if i.get("by") == viewer),
         "playback": {
@@ -709,6 +721,7 @@ def take_auto(room: dict):
     history = room.get("history") or []
     if ready and history and ready["seed"] == history[-1]["videoId"]:
         print(f"[autoplay] starting: {ready['item']['title']} ({ready['item'].get('author', '')})", flush=True)
+        room["auto_status"] = "idle"
         return ready["item"]
     if ready:
         print("[autoplay] discarded recommendation for an older track", flush=True)
@@ -729,10 +742,21 @@ def maybe_autoplay(room: dict) -> None:
             else:
                 history.append(entry)
                 del history[:-AUTO_HISTORY]
+        if not room.get("autoplay_enabled", True):
+            room["auto_next"] = None
+            room["auto_status"] = "off"
+            return
         if room["queue"] or not history or not host_active(room):
+            if room["auto_status"] in ("searching", "ready"):
+                room["auto_next"] = None
+                room["auto_status"] = "idle"
             return
         seed = dict(history[-1])
         ready = room.get("auto_next")
+        if ready and ready["seed"] != seed["videoId"]:
+            room["auto_next"] = None
+            room["auto_status"] = "idle"
+            ready = None
         if ready and ready["seed"] == seed["videoId"]:
             if now is None:
                 advance(room)
@@ -740,10 +764,15 @@ def maybe_autoplay(room: dict) -> None:
             return
         with AUTO_LOCK:
             key = id(room)
-            if key in AUTO_BUSY or time.time() - AUTO_FAILED.get(key, 0) < AUTO_RETRY_SECS:
+            if key in AUTO_BUSY:
+                return
+            if time.time() - AUTO_FAILED.get(key, 0) < AUTO_RETRY_SECS:
+                room["auto_status"] = "unavailable"
                 return
             AUTO_BUSY.add(key)
         past = list(history)
+        room["auto_status"] = "searching"
+        bump(room)
 
     def work():
         info = None
@@ -757,20 +786,35 @@ def maybe_autoplay(room: dict) -> None:
                 else:
                     AUTO_FAILED[key] = time.time()
         if not info:
+            with room["cond"]:
+                if not room["closed"] and room.get("autoplay_enabled", True):
+                    room["auto_status"] = "unavailable"
+                    bump(room)
             return
         with room["cond"]:
-            if room["closed"]:
+            if room["closed"] or not room.get("autoplay_enabled", True):
                 return
             # ถ้าเพลงล่าสุดเปลี่ยนไปแล้ว bump จะสั่งหาใหม่ให้เอง
             room["auto_next"] = {"seed": seed["videoId"], "item": make_item(info, "")}
+            room["auto_status"] = "ready"
             print(f"[autoplay] ready: {info['title']} ({info.get('author', '')})", flush=True)
-            maybe_autoplay(room)
-            schedule_save()
+            if room["now"] is None:
+                maybe_autoplay(room)
+            else:
+                bump(room)
 
     threading.Thread(target=work, daemon=True).start()
 
 
 def advance(room: dict) -> None:
+    current = room.get("now")
+    if current:
+        played = room.setdefault("played", [])
+        if not played or played[-1].get("id") != current.get("id"):
+            entry = {k: current.get(k) for k in ("id", "videoId", "title", "author", "thumb", "duration")}
+            entry["playedAt"] = time.time()
+            played.append(entry)
+            del played[:-50]
     room["play_guard_until"] = time.time() + 8
     item = room["queue"].pop(0) if room["queue"] else take_auto(room)
     if item:
@@ -1028,7 +1072,8 @@ class Handler(BaseHTTPRequestHandler):
                 room = get_or_die(body.get("room", ""))
                 client_id = body.get("clientId", "")
                 touch_guest(room, client_id)
-                if not room.get("accepting", True) and not self._is_staff(room, body.get("token", "")):
+                is_staff = self._is_staff(room, body.get("token", ""))
+                if not room.get("accepting", True) and not is_staff:
                     return self._json(403, {"error": "ห้องปิดรับเพลงชั่วคราว"})
                 info = None
                 vid = None
@@ -1069,6 +1114,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not cached:
                     enrich_item(room, item)   # เติมชื่อ/ปกจริงเบื้องหลัง ไม่ขวางการตอบ
                 with room["cond"]:
+                    limit = max(1, min(10, int(room.get("song_limit", 3))))
+                    mine_count = sum(1 for queued in room["queue"] if client_id and queued.get("by") == client_id)
+                    if not is_staff and mine_count >= limit:
+                        return self._json(429, {"error": "คิวของคุณเต็มแล้ว ลบเพลงที่รอก่อนเพิ่มใหม่"})
                     fak.added(room, item)
                     pos = 0
                     if room["now"] is None and host_active(room) and not room["queue"]:
@@ -1157,7 +1206,20 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(400, {"error": "เปอร์เซ็นต์โหวตต้องเป็นตัวเลข 1-100"})
                 if not 1 <= vote_percent <= 100:
                     return self._json(400, {"error": "เปอร์เซ็นต์โหวตต้องอยู่ระหว่าง 1-100"})
+                try:
+                    song_limit = int(body.get("songLimit", room.get("song_limit", 3)))
+                except (TypeError, ValueError):
+                    return self._json(400, {"error": "จำกัดเพลงต่อคนได้ตั้งแต่ 1-10 เพลง"})
+                if not 1 <= song_limit <= 10:
+                    return self._json(400, {"error": "จำกัดเพลงต่อคนได้ตั้งแต่ 1-10 เพลง"})
                 room["vote_percent"] = vote_percent
+                room["autoplay_enabled"] = bool(body.get("autoplay", room.get("autoplay_enabled", True)))
+                room["song_limit"] = song_limit
+                if not room["autoplay_enabled"]:
+                    room["auto_next"] = None
+                    room["auto_status"] = "off"
+                elif room.get("auto_status") == "off":
+                    room["auto_status"] = "idle"
                 room["admins"] = {}   # โทเคนผู้ดูแลชุดเก่าหมดอายุแบบเงียบ ไม่ต้องแจ้งใคร
                 host_raw = secrets.token_urlsafe(16)
                 room["host_token_hash"] = _hash_token(host_raw)
@@ -1170,6 +1232,8 @@ class Handler(BaseHTTPRequestHandler):
                         "token": host_raw,
                         "created": created,
                         "votePercent": room["vote_percent"],
+                        "autoplay": room["autoplay_enabled"],
+                        "songLimit": room["song_limit"],
                         "cmdSeq": room["cmd_seq"],
                         "joinUrl": f"{self._public_origin()}{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}",
                     },

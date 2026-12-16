@@ -160,6 +160,33 @@
       ${extra || ""}</div>`;
   }
 
+  function renderAutoplayNote() {
+    const note = $("#autoplayNote");
+    if (!note || !S) return;
+    let label = "", detail = "";
+    if (S.queue.length) { note.hidden = true; note.innerHTML = ""; return; }
+    else if (!S.autoplayEnabled) label = "เล่นต่ออัตโนมัติปิดอยู่";
+    else if (S.autoNext) {
+      label = "เพลงแนะนำถัดไป";
+      detail = `${esc(S.autoNext.title)}${S.autoNext.author ? " · " + esc(S.autoNext.author) : ""}`;
+    } else if (S.autoStatus === "searching") label = "กำลังหาเพลงแนะนำอัตโนมัติ…";
+    else if (S.autoStatus === "unavailable") label = "ยังหาเพลงแนะนำไม่เจอ จะลองใหม่อีกครั้ง";
+    else { note.hidden = true; note.innerHTML = ""; return; }
+    note.hidden = false;
+    note.innerHTML = `<span class="autoplay-label">${window.t(label)}</span>${detail ? `<span class="autoplay-detail">${detail}</span>` : ""}`;
+  }
+
+  function renderPlayedHistory() {
+    const list = $("#playedHistory");
+    if (!list || !S) return;
+    list.innerHTML = S.played?.length
+      ? S.played.map((it) => {
+          const playedAt = it.playedAt ? new Date(it.playedAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+          return songRow(it, `<div class="tools"><span class="played-at">${esc(playedAt)}</span><button class="history-requeue" data-requeue="${esc(it.videoId)}" data-title="${esc(it.title)}" data-author="${esc(it.author)}" data-duration="${esc(it.duration ?? "")}" data-thumb="${esc(it.thumb)}" ${S.accepting === false && !adminToken ? "disabled" : ""}>${window.t("ใส่กลับเข้าคิว")}</button></div>`);
+        }).join("")
+      : `<p class="played-empty">${window.t("ยังไม่มีประวัติเพลง")}</p>`;
+  }
+
   let lastSkipSeen = 0;
   let lastNowKey = null;
 
@@ -249,8 +276,8 @@
     renderNowBlock();
 
     $("#qcount").innerHTML = S.queue.length
-      ? `${S.queue.length} ${window.t("เพลง")}<span class="sep"></span>${window.t("ของคุณ")} ${S.mine}`
-      : "";
+      ? `${S.queue.length} ${window.t("เพลง")}<span class="sep"></span>${window.t("ของคุณ")} ${S.mine}/${S.songLimit || 3}`
+      : `${window.t("ของคุณ")} ${S.mine}/${S.songLimit || 3}`;
     $("#queue").innerHTML = S.queue.length
       ? S.queue.map((it, i) =>
           songRow(
@@ -266,6 +293,8 @@
             i + 1
           )).join("")
       : '<div class="empty muted">คิวว่าง</div>';
+    renderAutoplayNote();
+    renderPlayedHistory();
     if (window.translatePage) window.translatePage();
     updateRoomBtn();
     tick();
@@ -307,7 +336,14 @@
   document.body.addEventListener("click", async (e) => {
     const rm = e.target.closest("[data-remove]"), sk = e.target.closest("[data-skip]");
     const mv = e.target.closest("[data-move]"), c = e.target.closest("[data-cmd]"), ad = e.target.closest("[data-admin]");
+    const requeue = e.target.closest("[data-requeue]");
     try {
+      if (requeue) {
+        requeue.disabled = true;
+        await api("/fs/add", { room: ROOM, clientId, token: adminToken, videoId: requeue.dataset.requeue,
+          title: requeue.dataset.title, author: requeue.dataset.author, duration: requeue.dataset.duration, thumb: requeue.dataset.thumb });
+        toast("เพิ่มเพลงกลับเข้าคิวแล้ว", "ok");
+      }
       if (mv) await api("/fs/host/move", { room: ROOM, token: adminToken, id: mv.dataset.id, to: mv.dataset.move });
       if (c) await cmd({ action: c.dataset.cmd });
       if (ad && ad.dataset.admin === "skip" && S && S.now) {
@@ -336,6 +372,7 @@
         toast("ข้ามแล้ว", "ok");
       }
     } catch (err) {
+      if (requeue) requeue.disabled = false;
       toast(err.message, "err");
     }
   });

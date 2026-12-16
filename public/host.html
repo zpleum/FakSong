@@ -40,6 +40,9 @@
     <input id="pw" type="password" placeholder="รหัสห้อง (ถ้าเป็นห้องใหม่ ตั้งเองได้เลย)">
     <label class="vote-setting" for="votePercent">เสียงโหวตดันคิวขั้นต่ำ (% ของคนในห้อง)</label>
     <div class="vote-setting-row"><input id="votePercent" type="number" min="1" max="100" step="1" value="50" inputmode="numeric"><span>%</span></div>
+    <label class="vote-setting" for="songLimit">จำนวนเพลงรอสูงสุดต่อคน</label>
+    <div class="vote-setting-row"><input id="songLimit" type="number" min="1" max="10" step="1" value="3" inputmode="numeric"><span>เพลง</span></div>
+    <label class="gate-check"><input id="autoplayEnabled" type="checkbox" checked><span>เล่นเพลงแนะนำอัตโนมัติเมื่อคิวหมด</span></label>
     <button class="btn" id="startBtn"><svg class="ic"><use href="#i-door"></use></svg><span id="startLabel">เปิดห้อง</span></button>
     <button class="btn danger hidden" id="takeBtn">ยึดจอใหญ่ของห้องนี้แทน</button>
     <div class="err" id="gateErr"></div>
@@ -98,6 +101,8 @@
     <div class="panel queue-panel">
       <h2 class="sec"><span id="queueTitle">คิวถัดไป</span><span id="qcount"></span></h2>
       <div id="queue" role="region" aria-labelledby="queueTitle" tabindex="0"></div>
+      <div class="autoplay-note" id="autoplayNote" aria-live="polite" hidden></div>
+      <details class="played-history"><summary>เพลงที่เล่นแล้ว</summary><div id="playedHistory" class="played-list"></div></details>
     </div>
   </aside>
 </main>

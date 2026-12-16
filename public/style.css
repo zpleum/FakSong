@@ -764,6 +764,19 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 .fak-panel button.fak-remove-song { transition: background .18s ease, border-color .18s ease, transform .12s ease; }
 .fak-panel button.fak-remove-song:hover { background: #ffffff20; border-color: #ffffff30; }
 .fak-panel button.fak-remove-song:active { transform: scale(.93); }
+.gate-check { display:flex; align-items:center; gap:10px; margin:4px 2px 12px; padding:11px 13px; text-align:left; border:1px solid rgba(255,255,255,.12); border-radius:14px; background:rgba(255,255,255,.035); color:var(--text); font-size:14px; }
+.gate-check input { width:18px; height:18px; flex:none; margin:0; padding:0; border:0; border-radius:4px; background:transparent; text-align:initial; accent-color:#fff; }
+.autoplay-note { display:grid; gap:3px; margin:8px 0; padding:11px 13px; border:1px solid rgba(255,255,255,.10); border-radius:14px; background:rgba(255,255,255,.035); color:var(--muted); font-size:13px; line-height:1.45; }
+.autoplay-note[hidden] { display:none; }
+.autoplay-label { color:var(--text); font-weight:650; }
+.autoplay-detail { color:var(--muted); overflow-wrap:anywhere; }
+.played-history { flex:none; margin-top:8px; border-top:1px solid rgba(255,255,255,.10); color:var(--text); }
+.played-history summary { display:flex; justify-content:space-between; align-items:center; padding:12px 4px 4px; cursor:pointer; color:var(--muted); font-size:13px; font-weight:600; }
+.played-list { display:grid; gap:4px; max-height:min(32dvh,260px); overflow-y:auto; padding-top:7px; }
+.played-list .song { border:1px solid rgba(255,255,255,.08); border-radius:14px; background:rgba(255,255,255,.025); }
+.played-list .tools { align-items:center; justify-content:space-between; }
+.played-at { color:var(--muted); font-size:12px; }
+.played-empty { margin:0; padding:12px 4px; color:var(--muted); font-size:13px; }
 .fak-srow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .fak-srow input { min-width: 0; }
 .fak-chosen { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 18px; border: 1px solid #ffffff3a; background: #ffffff14; overflow-wrap: anywhere; }

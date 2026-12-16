@@ -36,9 +36,12 @@ FakSong ใช้ทีวีหรือคอมพิวเตอร์เป
 
 | | |
 | --- | --- |
-| **คิวเพลงร่วมกัน** | เพิ่มจากลิงก์ YouTube หรือค้นหาด้วยชื่อเพลง จำกัดเพลงที่รออยู่ไม่เกิน 3 เพลงต่อคน |
+| **คิวเพลงร่วมกัน** | เพิ่มจากลิงก์ YouTube หรือค้นหาด้วยชื่อเพลง ตั้งจำนวนเพลงที่รอได้ต่อคนตอนเปิดห้อง (1–10 เพลง; ค่าเริ่มต้น 3) |
 | **โหวตในห้อง** | ตั้งเกณฑ์ดันคิวตอนเปิดห้อง ค่าเริ่มต้น 50% ของผู้ฟังออนไลน์ การข้ามเพลงใช้เสียงข้างมาก |
 | **ควบคุมจากมือถือ** | เล่น/หยุด ข้าม เริ่มใหม่ ปรับเสียง เลื่อนเพลง จัดคิว และปิดห้อง |
+| **เพลงแนะนำต่อเนื่อง** | เลือกเปิดหรือปิดเพลงแนะนำอัตโนมัติเมื่อคิวหมด พร้อมแสดงเพลงที่เตรียมไว้และสถานะค้นหา |
+| **ประวัติเพลง** | ดูเพลงที่เล่นหรือถูกข้ามไปแล้ว และเพิ่มกลับเข้าคิวได้ |
+| **ดูแลคิว** | หยุดรับเพลงชั่วคราว ลบเพลงที่ไม่เหมาะสม และจำกัดจำนวนเพลงรอต่อคน |
 | **จอสำหรับงาน** | แสดงวิดีโอ คิวเพลง จำนวนผู้ฟัง และ QR Code เข้าห้อง |
 | **ข้อความถึงจอ** | ส่งข้อความสั้นให้แสดงบนจอระหว่างงาน |
 | **อัปเดตสด** | คิวและสถานะการเล่นอัปเดตผ่าน Server-Sent Events |
@@ -145,9 +148,12 @@ FakSong turns a TV or computer into a shared YouTube player. Guests join by QR c
 
 | | |
 | --- | --- |
-| **Shared queue** | Submit YouTube links or search by song name; each guest can have up to three waiting songs. |
+| **Shared queue** | Submit YouTube links or search by song name; set each guest's waiting song limit from one to ten (three by default). |
 | **Room voting** | Set the promotion threshold when opening a room. The default is 50% of online guests; skipping requires a majority. |
 | **Phone controls** | Play/pause, skip, restart, adjust volume, seek, reorder the queue, and close the room. |
+| **Continuous recommendations** | Choose whether to play recommended songs when the queue is empty, and see the next recommendation and search status. |
+| **Listening history** | Review songs that finished or were skipped, then add them back to the queue. |
+| **Queue moderation** | Pause new submissions, remove songs, and limit each guest's waiting queue. |
 | **Event display** | Current video, queue, guest count, and room QR code on one screen. |
 | **Guest messages** | Send short messages to the host screen during the event. |
 | **Live updates** | Room and playback state update over Server-Sent Events. |

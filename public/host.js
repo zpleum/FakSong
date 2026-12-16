@@ -90,24 +90,36 @@
   $("#pwKey").value = ROOM;
   $("#gateUrl").textContent = joinUrl();
 
-  async function loadVoteSetting(key) {
-    const input = $("#votePercent");
-    if (input.dataset.edited === "true" || !key) return;
+  const roomSettingInputs = [$("#votePercent"), $("#songLimit"), $("#autoplayEnabled")];
+  async function loadRoomSettings(key) {
+    if (!key) return;
     try {
       const r = await fetch("/fs/room?" + new URLSearchParams({ room: key }));
       if (!r.ok) return;
       const roomState = await r.json();
-      if ($("#pwKey").value.trim() === key && input.dataset.edited !== "true") {
-        input.value = String(roomState.votePercent || 50);
+      if ($("#pwKey").value.trim() !== key) return;
+      if ($("#votePercent").dataset.edited !== "true") {
+        $("#votePercent").value = String(roomState.votePercent || 50);
+      }
+      if ($("#songLimit").dataset.edited !== "true") {
+        $("#songLimit").value = String(roomState.songLimit || 3);
+      }
+      if ($("#autoplayEnabled").dataset.edited !== "true") {
+        $("#autoplayEnabled").checked = roomState.autoplayEnabled !== false;
       }
     } catch (_) {}
   }
   $("#pwKey").addEventListener("change", () => {
-    $("#votePercent").dataset.edited = "false";
-    loadVoteSetting(cleanName($("#pwKey").value));
+    roomSettingInputs.forEach((input) => { input.dataset.edited = "false"; });
+    $("#votePercent").value = "50";
+    $("#songLimit").value = "3";
+    $("#autoplayEnabled").checked = true;
+    loadRoomSettings(cleanName($("#pwKey").value));
   });
   $("#votePercent").addEventListener("input", (e) => { e.currentTarget.dataset.edited = "true"; });
-  loadVoteSetting(ROOM);
+  $("#songLimit").addEventListener("input", (e) => { e.currentTarget.dataset.edited = "true"; });
+  $("#autoplayEnabled").addEventListener("change", (e) => { e.currentTarget.dataset.edited = "true"; });
+  loadRoomSettings(ROOM);
 
   function openGate(msg) {
     $("#startOv").classList.remove("hidden");
@@ -117,19 +129,25 @@
   async function claim(force) {
     gateError("");
     const key = cleanName($("#pwKey").value);
-    await loadVoteSetting(key);
+    await loadRoomSettings(key);
     const password = $("#pw").value;
     const votePercent = Number($("#votePercent").value);
+    const songLimit = Number($("#songLimit").value);
+    const autoplay = $("#autoplayEnabled").checked;
     if (!key) return gateError("ใส่ชื่อห้องก่อน");
     if (!password) return gateError("ใส่รหัสห้องก่อน (ถ้าเป็นห้องใหม่ ตั้งเองได้เลย)");
     if (!Number.isInteger(votePercent) || votePercent < 1 || votePercent > 100) {
       $("#votePercent").focus();
       return gateError("ตั้งเปอร์เซ็นต์โหวตเป็นจำนวนเต็ม 1-100");
     }
+    if (!Number.isInteger(songLimit) || songLimit < 1 || songLimit > 10) {
+      $("#songLimit").focus();
+      return gateError("จำกัดเพลงต่อคนได้ตั้งแต่ 1-10 เพลง");
+    }
     try {
       const r = await fetch("/fs/host/claim", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ room: key, password, force, votePercent }),
+        body: JSON.stringify({ room: key, password, force, votePercent, songLimit, autoplay }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -141,7 +159,9 @@
       }
       token = j.token;
       if (j.votePercent) $("#votePercent").value = String(j.votePercent);
-      $("#votePercent").dataset.edited = "false";
+      if (j.songLimit) $("#songLimit").value = String(j.songLimit);
+      $("#autoplayEnabled").checked = j.autoplay !== false;
+      roomSettingInputs.forEach((input) => { input.dataset.edited = "false"; });
       store.set("fs.hostToken." + j.room, token);
       if (j.room !== ROOM) return (location.href = "/host/" + encodeURIComponent(j.room));
       lastCmdSeq = j.cmdSeq ?? null;
@@ -354,6 +374,33 @@
       ${extra || ""}</div>`;
   }
 
+  function renderAutoplayNote() {
+    const note = $("#autoplayNote");
+    if (!note) return;
+    let label = "", detail = "";
+    if (S.queue.length) { note.hidden = true; note.innerHTML = ""; return; }
+    else if (!S.autoplayEnabled) label = "เล่นต่ออัตโนมัติปิดอยู่";
+    else if (S.autoNext) {
+      label = "เพลงแนะนำถัดไป";
+      detail = `${esc(S.autoNext.title)}${S.autoNext.author ? " · " + esc(S.autoNext.author) : ""}`;
+    } else if (S.autoStatus === "searching") label = "กำลังหาเพลงแนะนำอัตโนมัติ…";
+    else if (S.autoStatus === "unavailable") label = "ยังหาเพลงแนะนำไม่เจอ จะลองใหม่อีกครั้ง";
+    else { note.hidden = true; note.innerHTML = ""; return; }
+    note.hidden = false;
+    note.innerHTML = `<span class="autoplay-label">${window.t(label)}</span>${detail ? `<span class="autoplay-detail">${detail}</span>` : ""}`;
+  }
+
+  function renderPlayedHistory() {
+    const list = $("#playedHistory");
+    if (!list) return;
+    list.innerHTML = S.played?.length
+      ? S.played.map((it) => {
+          const playedAt = it.playedAt ? new Date(it.playedAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+          return songRow(it, `<div class="tools"><span class="played-at">${esc(playedAt)}</span><button class="history-requeue" data-requeue="${esc(it.videoId)}" data-title="${esc(it.title)}" data-author="${esc(it.author)}" data-duration="${esc(it.duration ?? "")}" data-thumb="${esc(it.thumb)}">${window.t("ใส่กลับเข้าคิว")}</button></div>`);
+        }).join("")
+      : `<p class="played-empty">${window.t("ยังไม่มีประวัติเพลง")}</p>`;
+  }
+
   function render() {
     if (!S) return;
     if (S.lastSkip && S.lastSkip.at > lastSkipSeen) {
@@ -386,6 +433,8 @@
             i + 1
           )).join("")
       : '<div class="empty muted">ยังไม่มีเพลง  ให้ทุกคนเพิ่มเพลงเข้ามา</div>';
+    renderAutoplayNote();
+    renderPlayedHistory();
 
     if (now && now.id !== lastNowId) {
       lastNowId = now.id;
@@ -1091,6 +1140,17 @@
       if (mv) await post("/fs/host/move", { id: mv.dataset.id, to: mv.dataset.move });
       if (rm) await post("/fs/remove", { id: rm.dataset.remove });
     } catch (_) {}
+  });
+
+  $("#playedHistory").addEventListener("click", async (e) => {
+    const button = e.target.closest("[data-requeue]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+      await post("/fs/add", { clientId: "", videoId: button.dataset.requeue, title: button.dataset.title,
+        author: button.dataset.author, duration: button.dataset.duration, thumb: button.dataset.thumb });
+      toast("เพิ่มเพลงกลับเข้าคิวแล้ว", "ok");
+    } catch (err) { button.disabled = false; toast(err.message, "err"); }
   });
 
   function start() {
