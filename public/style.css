@@ -469,9 +469,10 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
 .qr-toggle svg { width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .qr-wrap:hover .qr, .qr-wrap:focus-within .qr { filter:brightness(.38); }
 .qr-wrap:hover .qr-toggle, .qr-wrap:focus-within .qr-toggle { opacity:1; background:rgba(0,0,0,.08); }
-.qr-hidden .qr-wrap .qr { filter:brightness(.08); }
+.qr-hidden .qr-wrap .qr { filter:brightness(0); }
 .qr-hidden .qr-toggle { opacity:1; }
-.qr-hidden .qr-link { visibility:hidden; }
+.qr-link { transition:filter .16s ease,opacity .16s ease; }
+.qr-hidden .qr-link { filter:blur(7px); opacity:.38; user-select:none; pointer-events:none; }
 
 /* host gate overlay */
 #startOv {
