@@ -41,7 +41,7 @@
       <div class="roomgroup">
         <div class="langsw inline" id="roomSw">
           <button class="langbtn" type="button" id="roomBtn"><span id="roomNameLbl"></span><svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg></button>
-          <div class="langmenu hidden" id="roomMenu"><div class="roomname" id="roomFullName"></div></div>
+          <div class="langmenu hidden ui-popup-surface" id="roomMenu"><div class="roomname" id="roomFullName"></div></div>
         </div>
         <span id="langSlot"></span>
         <button class="leavebtn" id="btnLeaveRoom" title="ออกห้อง" aria-label="ออกห้อง"><svg class="ic"><use href="#i-exit"></use></svg></button>
@@ -54,8 +54,8 @@
         <button class="btn" id="shootBtn"><svg class="ic"><use href="#i-plus"></use></svg>เพิ่ม</button>
       </form>
       <div class="hint muted" id="hint">ลิงก์จะเข้าคิวทันที<span class="sep"></span>ชื่อเพลงจะค้นจาก YouTube ให้เลือก<span class="sep"></span>เล่นตามลำดับที่เพิ่มเข้ามา</div>
-      <div class="age-note hidden" id="lockNote">ผู้ดูแลปิดรับเพลงชั่วคราว</div>
-      <div class="age-note">วิดีโอที่จำกัดอายุจะไม่สามารถเล่นได้</div>
+      <div class="age-note is-locked hidden" id="lockNote">ผู้ดูแลปิดรับเพลงชั่วคราว</div>
+      <div class="age-note is-warning">วิดีโอที่จำกัดอายุจะไม่สามารถเล่นได้</div>
       <div id="results"></div>
     </div>
 
@@ -99,7 +99,7 @@
     <h2 class="sec"><span>คิวถัดไป</span><span class="headtools"><span id="qcount"></span></span></h2>
     <div id="queue"></div>
     <div class="autoplay-note" id="autoplayNote" aria-live="polite" hidden></div>
-    <details class="played-history"><summary><span>เพลงที่เล่นแล้ว</span></summary><div id="playedHistory" class="played-list"></div></details>
+    <details class="played-history"><summary aria-expanded="false"><span>เพลงที่เล่นแล้ว</span></summary><div class="played-history-content"><div id="playedHistory" class="played-list"></div></div></details>
   </div>
 </section>
 
@@ -117,7 +117,7 @@
 </section>
 
 <button class="corner left hidden" id="adminBtn"><svg class="ic"><use href="#i-user"></use></svg>ผู้ดูแล</button>
-<form class="miniForm left hidden" id="adminForm" autocomplete="off">
+<form class="miniForm left hidden ui-popup-surface" id="adminForm" autocomplete="off">
   <input id="adminPw" type="password" placeholder="รหัสห้อง">
   <button class="btn small"><svg class="ic"><use href="#i-enter"></use></svg>เข้า</button>
 </form>

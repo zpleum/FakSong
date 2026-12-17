@@ -53,8 +53,9 @@
   // The host-screen button navigates to /host/<key>.
   $("#hostBtn").onclick = () => {
     const form = $("#hostForm");
-    form.classList.toggle("hidden");
-    if (!form.classList.contains("hidden")) {
+    const open = form.classList.contains("hidden");
+    window.FakUI.setOpen(form, open);
+    if (open) {
       $("#hostKey").value = $("#joinKey").value || store.get("fs.lastRoom") || "";
       $("#hostKey").focus();
     }

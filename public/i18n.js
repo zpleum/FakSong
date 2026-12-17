@@ -284,7 +284,7 @@
         '<span class="lang-code" id="langCurrent">' + (LANG === "en" ? "EN" : "TH") + '</span>' +
         '<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg>' +
         "</button>" +
-        '<div class="langmenu hidden" id="langMenu" role="menu" aria-label="เลือกภาษา">' +
+        '<div class="langmenu hidden ui-popup-surface" id="langMenu" role="menu" aria-label="เลือกภาษา">' +
         '<button type="button" role="menuitemradio" data-lang="th">ไทย' + "</button>" +
         '<button type="button" role="menuitemradio" data-lang="en">English' + "</button>" +
         "</div>";
@@ -300,7 +300,8 @@
       const menu = document.getElementById("langMenu");
       const btn = document.getElementById("langBtn");
       const setMenu = (open) => {
-        menu.classList.toggle("hidden", !open);
+        if (window.FakUI) window.FakUI.setOpen(menu, open);
+        else menu.classList.toggle("hidden", !open);
         wrap.classList.toggle("open", open);
         btn.setAttribute("aria-expanded", String(open));
       };

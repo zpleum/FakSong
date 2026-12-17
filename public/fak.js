@@ -75,20 +75,57 @@
       const head = el("header", "fak-summary-head", "", box);
       const titles = el("div", "", "", head);
       el("h2", "", "สรุปอันดับ", titles).id = "fakSummaryTitle";
-      el("p", "fak-summary-subtitle", "ภาพรวมคำขอเพลง ปฏิกิริยา และโหวต", titles);
+      el("p", "fak-summary-subtitle", "เรื่องราวและสถิติของห้องนี้", titles);
       let onKey;
       const closeSummary = () => {
-        backdrop.remove();
-        summaryOpen = false;
+        if (!backdrop || backdrop.classList.contains("ui-closing")) return;
+        backdrop.classList.add("ui-closing");
         document.removeEventListener("keydown", onKey);
+        setTimeout(() => {
+          backdrop?.remove();
+          summaryOpen = false;
+        }, 170);
       };
       const close = btn("", closeSummary, head, "fak-summary-close");
       label(close, "close", "");
       close.setAttribute("aria-label", "ปิดสรุปอันดับ");
-      const grid = el("div", "fak-summary-grid", "", box);
-      for (const [title, rows] of Object.entries(d)) {
+      const pageOverview = el("div", "fak-summary-page", "", box);
+      const metrics = el("section", "fak-summary-metrics", "", pageOverview);
+      for (const item of d.metrics || []) {
+        const card = el("article", "fak-summary-metric", "", metrics);
+        el("span", "fak-summary-metric-label", item.label, card);
+        el("strong", "fak-summary-metric-value", String(item.value), card);
+        el("span", "fak-summary-metric-note", item.note, card);
+      }
+      {
+        const section = el("section", "fak-summary-section", "", pageOverview);
+        el("h3", "fak-summary-section-title", "รางวัลประจำงาน", section);
+        const awards = el("div", "fak-summary-awards", "", section);
+        const awardDefaults = [
+          { icon: "star", title: "มือปั่นคิวแห่งงาน", name: "ยังไม่มีผู้ได้รับ", detail: "รอให้ผู้ร่วมงานขอเพลง" },
+          { icon: "heart", title: "เพลงประจำใจ", name: "ยังไม่มีผู้ได้รับ", detail: "รอหัวใจแรกจากผู้ฟัง" },
+          { icon: "mail", title: "ข้อความถึงใจ", name: "บรรยากาศในห้อง", detail: "รอข้อความแรกจากผู้ร่วมงาน" },
+        ];
+        const awardData = new Map((d.awards || []).map((award) => [award.title, award]));
+        for (const award of awardDefaults.map((item) => ({ ...item, ...awardData.get(item.title) }))) {
+          const card = el("article", "fak-summary-award", "", awards);
+          const badge = el("span", "fak-summary-award-icon", "", card); label(badge, award.icon, "");
+          const copy = el("div", "fak-summary-award-copy", "", card);
+          el("span", "fak-summary-award-title", award.title, copy);
+          el("strong", "fak-summary-award-name", award.name, copy);
+          el("span", "fak-summary-award-detail", award.detail, copy);
+        }
+      }
+      const pageRankings = el("div", "fak-summary-page", "", box);
+      pageRankings.hidden = true;
+      const section = el("section", "fak-summary-section", "", pageRankings);
+      el("h3", "fak-summary-section-title", "อันดับของห้อง", section);
+      const grid = el("div", "fak-summary-grid", "", section);
+      for (const item of d.rankings || []) {
         const card = el("article", "fak-summary-card", "", grid);
-        el("h3", "", title, card);
+        el("h4", "", item.title, card);
+        el("p", "fak-summary-card-caption", item.caption, card);
+        const rows = item.rows || [];
         if (rows.length) {
           const list = el("ol", "fak-summary-list", "", card);
           rows.forEach(([name, count], i) => {
@@ -97,10 +134,22 @@
             el("span", "fak-summary-name", name, row);
             el("span", "fak-summary-count", String(count), row);
           });
-        } else {
-          el("p", "fak-summary-empty", "ยังไม่มีข้อมูล", card);
-        }
+        } else el("p", "fak-summary-empty", "ยังไม่มีข้อมูลในหมวดนี้", card);
       }
+      const pagination = el("nav", "fak-summary-pagination", "", box);
+      pagination.setAttribute("aria-label", "เปลี่ยนหน้าสรุปอันดับ");
+      const previous = btn("ก่อนหน้า", () => setPage(0), pagination, "fak-summary-page-button");
+      const pageLabel = el("span", "fak-summary-page-label", "", pagination);
+      const next = btn("ถัดไป", () => setPage(1), pagination, "fak-summary-page-button");
+      const setPage = (index) => {
+        pageOverview.hidden = index !== 0;
+        pageRankings.hidden = index !== 1;
+        previous.disabled = index === 0;
+        next.disabled = index === 1;
+        pageLabel.textContent = `${index + 1} / 2`;
+        box.scrollTop = 0;
+      };
+      setPage(0);
       onKey = (e) => { if (e.key === "Escape") closeSummary(); };
       backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeSummary(); });
       document.addEventListener("keydown", onKey);
@@ -117,6 +166,8 @@
     const box = el("div", "fak-dd", "", parent);
     const head = btn("", () => toggle(menu.hidden), box, "fak-dd-head");
     const menu = el("div", "fak-dd-menu", "", options.portal ? document.body : box);
+    menu.hidden = true;
+    menu.classList.add("ui-popup-surface");
     if (options.portal) menu.classList.add("fak-dd-portal");
     if (options.menuClass) menu.classList.add(options.menuClass);
     head.setAttribute("aria-haspopup", "listbox"); menu.setAttribute("role", "listbox");
@@ -143,7 +194,7 @@
         (menu.querySelector("[aria-selected=true]") || menu.firstChild)?.focus();
       } else if (!menu.hidden) {
         menu.classList.add("menu-closing");
-        closeTimer = setTimeout(() => { menu.hidden = true; menu.classList.remove("menu-closing"); }, 170);
+        closeTimer = setTimeout(() => { menu.hidden = true; menu.classList.remove("menu-closing"); }, 150);
       }
     };
     const draw = () => {
@@ -192,7 +243,7 @@
     }
   } else {
     document.body.classList.add("fak-guest");
-    const mkSheet = () => { const x = el("div", "fak-panel fak-sheet", "", document.body); x.hidden = true; return x; };
+    const mkSheet = () => { const x = el("div", "fak-panel fak-sheet ui-popup-surface", "", document.body); x.hidden = true; return x; };
     const msgSheet = mkSheet(), qSheet = mkSheet();
     const sheet = msgSheet;
 
@@ -288,9 +339,22 @@
       label(btn("", () => call("react", { emoji }), row), name).setAttribute("aria-label", "ส่ง" + text));
     const acts = el("div", "fak-acts", "", dock);
     let openNow = "";
+    const displaySheet = (panel, visible) => {
+      clearTimeout(panel._uiSheetTimer);
+      if (visible) {
+        panel.hidden = false;
+        panel.classList.remove("ui-closing");
+      } else if (!panel.hidden) {
+        panel.classList.add("ui-closing");
+        panel._uiSheetTimer = setTimeout(() => {
+          panel.hidden = true;
+          panel.classList.remove("ui-closing");
+        }, 150);
+      }
+    };
     const setOpen = (w) => {
       openNow = w || "";
-      msgSheet.hidden = openNow !== "msg"; qSheet.hidden = openNow !== "q";
+      displaySheet(msgSheet, openNow === "msg"); displaySheet(qSheet, openNow === "q");
       label(openMsg, openNow === "msg" ? "close" : "mail", openNow === "msg" ? "" : "ฝากข้อความ");
       label(openQ, openNow === "q" ? "close" : "up", openNow === "q" ? "" : "ดันคิว");
       openMsg.setAttribute("aria-label", openNow === "msg" ? "ปิดหน้าต่างฝากข้อความ" : "ฝากข้อความ");

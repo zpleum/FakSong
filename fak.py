@@ -28,7 +28,8 @@ def data(room):
     d = room.setdefault("fak", {})
     # Fill in missing keys for rooms saved by older versions.
     for k, v in (("n", 0), ("fx", []), ("names", {}), ("req", {}), ("love", {}),
-                 ("song", {}), ("vote", {}), ("cool", {}), ("skip", [None, []])):
+                 ("song", {}), ("vote", {}), ("cool", {}), ("skip", [None, []]),
+                 ("messages", 0), ("reactions", 0), ("skipPassed", 0)):
         d.setdefault(k, v)
     return d
 
@@ -86,8 +87,10 @@ def handle(h, path, q, get_room, bump, search, advance, online):
                 target["note"] = {"name": who(cid), "text": text}
             else:
                 push(type="msg", name=who(cid), text=text)
+            d["messages"] += 1
         elif act == "react" and cid and q.get("emoji") in EMOJI and not cool(0.25):
             push(type="react", emoji=q["emoji"])
+            d["reactions"] += 1
             if q["emoji"] == "❤️" and now:
                 d["song"][now["title"]] = d["song"].get(now["title"], 0) + 1
                 if now.get("by"):
@@ -112,6 +115,7 @@ def handle(h, path, q, get_room, bump, search, advance, online):
             d["skip"][1] = list(set(d["skip"][1]) ^ {cid})
             if len(d["skip"][1]) >= skip_need:
                 push(type="msg", name="โหวตผ่าน", text="ข้ามเพลงแล้ว")
+                d["skipPassed"] += 1
                 advance(room)
                 bump(room)
                 now = room["now"]
@@ -122,11 +126,39 @@ def handle(h, path, q, get_room, bump, search, advance, online):
 
         if act == "summary":
             top = lambda m, f=str: [[f(k), v] for k, v in Counter(m).most_common(3) if v]
+            requests = sum(d["req"].values())
+            hearts = sum(d["song"].values())
+            played = room.get("played", [])
+            queued_votes = Counter()
+            for item in room["queue"]:
+                votes = len(item.get("votes", []))
+                if votes:
+                    queued_votes[item["title"]] += votes
+            rankings = [
+                {"title": "ดีเจประจำงาน", "caption": "คนขอเพลงมากที่สุด", "rows": top(d["req"], who)},
+                {"title": "เพลงขวัญใจ", "caption": "เพลงที่ได้หัวใจมากที่สุด", "rows": top(d["song"])},
+                {"title": "ผู้ส่งต่อความรัก", "caption": "คนที่เพลงได้รับหัวใจจากเพลงของเขา", "rows": top(d["love"], who)},
+                {"title": "เพลงที่คนเชียร์", "caption": "คะแนนโหวตของเพลงที่ยังอยู่ในคิว", "rows": top(queued_votes)},
+            ]
+            request_winner = top(d["req"], who)
+            heart_winner = top(d["song"])
+            awards = [
+                {"icon": "star", "title": "มือปั่นคิวแห่งงาน", "name": request_winner[0][0] if request_winner else "ยังไม่มีผู้ได้รับ", "detail": f"ส่งเพลงเข้าคิว {request_winner[0][1]} เพลง" if request_winner else "รอให้ผู้ร่วมงานขอเพลง"},
+                {"icon": "heart", "title": "เพลงประจำใจ", "name": heart_winner[0][0] if heart_winner else "ยังไม่มีผู้ได้รับ", "detail": f"ได้รับหัวใจ {heart_winner[0][1]} ครั้ง" if heart_winner else "รอหัวใจแรกจากผู้ฟัง"},
+                {"icon": "mail", "title": "ข้อความถึงใจ", "name": "บรรยากาศในห้อง", "detail": f"มีข้อความฝากถึง {d['messages']} ข้อความ" if d["messages"] else "รอข้อความแรกจากผู้ร่วมงาน"},
+            ]
             return h._json(200, {
-                "ขอเพลงเยอะสุด": top(d["req"], who),
-                "เพลงได้หัวใจเยอะสุด": top(d["song"]),
-                "คนเลือกเพลงโดนใจ": top(d["love"], who),
-                "เพลงที่ถูกดันเยอะสุด": top(d["vote"])})
+                "metrics": [
+                    {"label": "เพลงที่ขอทั้งหมด", "value": requests, "note": f"จาก {len(d['req'])} คน"},
+                    {"label": "เพลงที่เล่นแล้ว", "value": len(played), "note": "ประวัติที่บันทึกไว้"},
+                    {"label": "หัวใจที่ส่ง", "value": hearts, "note": "กำลังใจให้เพลงที่เล่น"},
+                    {"label": "ข้อความฝากถึง", "value": d["messages"], "note": f"ปฏิกิริยาทั้งหมด {d['reactions']} ครั้ง"},
+                    {"label": "เพลงในคิวตอนนี้", "value": len(room["queue"]), "note": f"มี {sum(len(i.get('votes', [])) for i in room['queue'])} โหวตรออยู่"},
+                    {"label": "โหวตข้ามเพลงสำเร็จ", "value": d["skipPassed"], "note": "นับเฉพาะรอบที่โหวตผ่าน"},
+                ],
+                "awards": awards,
+                "rankings": rankings,
+            })
 
         since = int(q.get("since", -1))
         return h._json(200, {

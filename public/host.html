@@ -37,7 +37,7 @@
   <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
 </defs></svg>
 
-<div id="startOv">
+<div id="startOv" class="ui-popup-overlay">
   <form class="gate" id="gateForm" autocomplete="off">
     <h1 class="brand">Fak<b>Song</b></h1>
     <p>อุปกรณ์นี้จะเป็น "จอใหญ่" ทุกคนจะเพิ่มเพลงมาขึ้นที่นี่</p>
@@ -101,7 +101,7 @@
         <button class="lyrics-source-toggle" id="lyricsSourceToggle" type="button" aria-label="เปลี่ยนแหล่งเนื้อเพลง" aria-expanded="false" title="เปลี่ยนแหล่งเนื้อเพลง">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
         </button>
-        <div class="lyrics-source-menu hidden" id="lyricsSourceMenu" role="listbox" aria-label="เลือกแหล่งเนื้อเพลง"></div>
+        <div class="lyrics-source-menu hidden ui-popup-surface" id="lyricsSourceMenu" role="listbox" aria-label="เลือกแหล่งเนื้อเพลง"></div>
       </div>
       <div class="stage-fullscreen-actions" id="stageFullscreenActions">
         <button id="fullscreenLyricsToggle" type="button" aria-label="เปิดเนื้อเพลง" aria-pressed="false" title="เปิด/ปิดเนื้อเพลง (Shift+L)"><svg class="ic"><use href="#i-lyrics"></use></svg></button>
@@ -163,19 +163,25 @@
       <h2 class="sec"><span id="queueTitle">คิวถัดไป</span><span id="qcount"></span></h2>
       <div id="queue" role="region" aria-labelledby="queueTitle" tabindex="0"></div>
       <div class="autoplay-note" id="autoplayNote" aria-live="polite" hidden></div>
-      <details class="played-history"><summary><span>เพลงที่เล่นแล้ว</span></summary><div id="playedHistory" class="played-list"></div></details>
+      <details class="played-history"><summary aria-expanded="false"><span>เพลงที่เล่นแล้ว</span></summary><div class="played-history-content"><div id="playedHistory" class="played-list"></div></div></details>
     </div>
   </aside>
 </main>
 
 <dialog class="ui-dialog-backdrop" id="hostSettingsDialog" aria-labelledby="hostSettingsTitle">
   <section class="ui-dialog host-settings-dialog">
-    <button class="ui-dialog-close" id="closeHostSettings" type="button" aria-label="ปิดหน้าต่าง"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <h2 id="hostSettingsTitle">ตั้งค่าห้อง</h2>
-    <p class="host-settings-description">ปรับกติกาของห้องได้ระหว่างใช้งาน</p>
+    <header class="ui-dialog-head">
+      <div>
+        <h2 id="hostSettingsTitle">ตั้งค่าห้อง</h2>
+        <p class="host-settings-description">ปรับกติกาของห้องได้ระหว่างใช้งาน</p>
+      </div>
+      <button class="ui-dialog-close" id="closeHostSettings" type="button" aria-label="ปิดหน้าต่าง"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
     <form class="host-settings-form" id="hostSettingsForm">
-      <label class="host-setting-field"><span>เกณฑ์โหวตดันคิว</span><span class="host-setting-input"><input id="hostVotePercent" type="number" min="1" max="100" step="1" inputmode="numeric"><span>% ของคนในห้อง</span></span></label>
-      <label class="host-setting-field"><span>เพลงรอสูงสุดต่อคน</span><span class="host-setting-input"><input id="hostSongLimit" type="number" min="1" max="10" step="1" inputmode="numeric"><span>เพลง</span></span></label>
+      <label class="host-setting-field"><span>เกณฑ์โหวตดันคิว</span><span class="host-setting-input setting-stepper"><button type="button" data-setting-step="hostVotePercent" data-step="-1" aria-label="ลดเกณฑ์โหวต">−</button><input id="hostVotePercent" type="number" min="1" max="100" step="1" inputmode="numeric"><button type="button" data-setting-step="hostVotePercent" data-step="1" aria-label="เพิ่มเกณฑ์โหวต">+</button><span>% ของคนในห้อง</span></span></label>
+      <label class="host-setting-field"><span>เพลงรอสูงสุดต่อคน</span><span class="host-setting-input setting-stepper"><button type="button" data-setting-step="hostSongLimit" data-step="-1" aria-label="ลดจำนวนเพลงรอ">−</button><input id="hostSongLimit" type="number" min="1" max="10" step="1" inputmode="numeric"><button type="button" data-setting-step="hostSongLimit" data-step="1" aria-label="เพิ่มจำนวนเพลงรอ">+</button><span>เพลง</span></span></label>
+      <div class="host-setting-field lyrics-size-setting"><span>ขนาดเนื้อเพลงแบบปกติ <output id="lyricsNormalSizeValue">100%</output></span><div class="lyrics-size-control"><button type="button" data-lyrics-scale="normal" data-step="-5" aria-label="ลดขนาดเนื้อเพลงแบบปกติ">−</button><input id="lyricsNormalSizeRange" type="range" min="70" max="200" step="5" value="100" aria-label="ขนาดเนื้อเพลงแบบปกติ"><button type="button" data-lyrics-scale="normal" data-step="5" aria-label="เพิ่มขนาดเนื้อเพลงแบบปกติ">+</button><button type="button" class="lyrics-size-reset" data-lyrics-scale-reset="normal">รีเซ็ต</button></div></div>
+      <div class="host-setting-field lyrics-size-setting"><span>ขนาดเนื้อเพลงเต็มคลิป <output id="lyricsSizeValue">100%</output></span><div class="lyrics-size-control"><button type="button" data-lyrics-scale="fullscreen" data-step="-5" aria-label="ลดขนาดเนื้อเพลงเต็มคลิป">−</button><input id="lyricsSizeRange" type="range" min="70" max="200" step="5" value="100" aria-label="ขนาดเนื้อเพลงเต็มคลิป"><button type="button" data-lyrics-scale="fullscreen" data-step="5" aria-label="เพิ่มขนาดเนื้อเพลงเต็มคลิป">+</button><button type="button" class="lyrics-size-reset" data-lyrics-scale-reset="fullscreen">รีเซ็ต</button></div></div>
       <label class="gate-check"><input id="hostAutoplayEnabled" type="checkbox"><span>เล่นเพลงแนะนำอัตโนมัติเมื่อคิวหมด</span></label>
       <div class="ui-dialog-actions">
         <button class="ui-dialog-secondary" id="cancelHostSettings" type="button">ยกเลิก</button>
@@ -185,7 +191,7 @@
   </section>
 </dialog>
 
-<div id="takeoverOv" class="takeover hidden" role="alertdialog" aria-modal="true" aria-labelledby="takeoverMsg">
+<div id="takeoverOv" class="takeover hidden ui-popup-overlay" role="alertdialog" aria-modal="true" aria-labelledby="takeoverMsg">
   <div class="takeover-card">
     <div class="takeover-icon"><svg class="ic" viewBox="0 0 24 24"><use href="#i-monitor"></use></svg></div>
     <div class="takeover-msg" id="takeoverMsg">มีคนแย่งจอไป</div>

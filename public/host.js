@@ -22,6 +22,8 @@
   let muted = store.get("fs.muted") === "1";
   // Start with lyrics on for new rooms/devices; keep a visitor's explicit choice.
   let lyricsEnabled = store.get("fs.lyrics." + ROOM) !== "0";
+  let fullscreenLyricsScale = Math.max(70, Math.min(200, Number(store.get("fs.lyricsScale")) || 100));
+  let normalLyricsScale = Math.max(70, Math.min(200, Number(store.get("fs.lyricsNormalScale")) || 100));
   let lyricsTrackId = null, lyricsRequestForId = null, lyricsData = null, lyricsCreditFor = null;
   let lyricsRetryTimer = null, lyricsRetryCount = 0;
   let lyricsAlternatives = null, lyricsAlternativesTrackId = null, lyricsSourcesRequestForId = null;
@@ -204,7 +206,7 @@
   loadRoomSettings(ROOM);
 
   function openGate(msg) {
-    $("#startOv").classList.remove("hidden");
+    window.FakUI.setOpen($("#startOv"), true);
     if (msg) gateError(msg);
   }
 
@@ -252,7 +254,7 @@
       $("#startLabel").textContent = window.t("เปิดห้อง");
       $("#gateErr").textContent = "";
       if (j.created) toast("เปิดห้องแล้ว อย่าลืมรหัสห้องที่ตั้งไว้นะ", "ok");
-      $("#startOv").classList.add("hidden");
+      window.FakUI.setOpen($("#startOv"), false);
       start();
     } catch (e) {
       gateError(e.message);
@@ -271,7 +273,7 @@
       if (r.ok) {
         lastCmdSeq = j.cmdSeq ?? null;
         hostSessionEstablished = true;
-        $("#startOv").classList.add("hidden");
+        window.FakUI.setOpen($("#startOv"), false);
         return start();
       }
       if ([401, 404, 410].includes(r.status)) {
@@ -417,7 +419,7 @@
       const el = $(sel);
       if (el) el.textContent = "";
     });
-    $("#startOv").classList.remove("hidden");
+    window.FakUI.setOpen($("#startOv"), true);
     $("#pwKey").value = ROOM || cleanName($("#pwKey").value);
     $("#pw").value = "";
     gateError(msg);
@@ -439,12 +441,12 @@
   }
   function showTakeover() {
     returnToGate("", false);
-    $("#takeoverOv").classList.remove("hidden");
+    window.FakUI.setOpen($("#takeoverOv"), true);
     const ok = $("#takeoverOk");
     if (ok) ok.focus();
   }
   $("#takeoverOk").addEventListener("click", () => {
-    $("#takeoverOv").classList.add("hidden");
+    window.FakUI.setOpen($("#takeoverOv"), false);
   });
 
   function songRow(it, extra, num) {
@@ -460,14 +462,17 @@
     const note = $("#autoplayNote");
     if (!note) return;
     let label = "", detail = "";
-    if (S.queue.length) { note.hidden = true; note.innerHTML = ""; return; }
-    else if (!S.autoplayEnabled) label = "เล่นต่ออัตโนมัติปิดอยู่";
+    let status = "";
+    if (S.queue.length) { note.hidden = true; note.innerHTML = ""; note.className = "autoplay-note"; return; }
+    else if (!S.autoplayEnabled) { label = "เล่นต่ออัตโนมัติปิดอยู่"; status = "off"; }
     else if (S.autoNext) {
       label = "เพลงแนะนำถัดไป";
+      status = "ready";
       detail = `<img class="autoplay-cover" src="${esc(S.autoNext.thumb || "")}" alt="" loading="lazy"><span class="autoplay-copy"><span class="autoplay-label">${window.t(label)}</span><span class="autoplay-detail">${esc(S.autoNext.title)}${S.autoNext.author ? " · " + esc(S.autoNext.author) : ""}</span></span>`;
-    } else if (S.autoStatus === "searching") label = "กำลังหาเพลงแนะนำอัตโนมัติ…";
-    else if (S.autoStatus === "unavailable") label = "ยังหาเพลงแนะนำไม่เจอ จะลองใหม่อีกครั้ง";
-    else { note.hidden = true; note.innerHTML = ""; return; }
+    } else if (S.autoStatus === "searching") { label = "กำลังหาเพลงแนะนำอัตโนมัติ…"; status = "searching"; }
+    else if (S.autoStatus === "unavailable") { label = "ยังหาเพลงแนะนำไม่เจอ จะลองใหม่อีกครั้ง"; status = "unavailable"; }
+    else { note.hidden = true; note.innerHTML = ""; note.className = "autoplay-note"; return; }
+    note.className = `autoplay-note autoplay-note--${status}`;
     note.hidden = false;
     note.innerHTML = detail ? detail : `<span class="autoplay-label">${window.t(label)}</span>`;
   }
@@ -729,7 +734,7 @@
     const menu = $("#lyricsSourceMenu");
     const toggle = $("#lyricsSourceToggle");
     if (!menu || !toggle) return;
-    menu.classList.add("hidden");
+    window.FakUI.setOpen(menu, false);
     toggle.setAttribute("aria-expanded", "false");
     if (restoreFocus) toggle.focus();
   }
@@ -820,7 +825,7 @@
         lyricsAlternativesTrackId = trackId;
         lyricsSourcesPending = Math.max(0, Number(data.lookup?.pending) || 0);
         renderLyricsSourceOptions();
-        if (!lyricsSourcesPending || menu.classList.contains("hidden") || Date.now() - startedAt >= 20000) break;
+        if (!lyricsSourcesPending || menu.classList.contains("hidden") || menu.classList.contains("ui-closing") || Date.now() - startedAt >= 20000) break;
         await new Promise((resolve) => setTimeout(resolve, 900));
       }
     } catch (_) {
@@ -845,12 +850,12 @@
     const menu = $("#lyricsSourceMenu");
     const toggle = $("#lyricsSourceToggle");
     if (!menu || !toggle || !lyricsData || !S?.now) return;
-    const opening = menu.classList.contains("hidden");
+    const opening = menu.classList.contains("hidden") || menu.classList.contains("ui-closing");
     if (!opening) {
       closeLyricsSourceMenu();
       return;
     }
-    menu.classList.remove("hidden");
+    window.FakUI.setOpen(menu, true);
     toggle.setAttribute("aria-expanded", "true");
     if (lyricsAlternativesTrackId === lyricsTrackId && !lyricsSourcesPending) renderLyricsSourceOptions();
     else await loadLyricsAlternatives(lyricsTrackId);
@@ -1858,6 +1863,47 @@
   $("#cFull").onclick = () => setFullscreen(fullscreenMode() !== "page");
   $("#cVideoFull").onclick = () => setVideoFullscreen(fullscreenMode() !== "video");
   const hostSettingsDialog = $("#hostSettingsDialog");
+  const lyricsSizeRange = $("#lyricsSizeRange");
+  const lyricsSizeValue = $("#lyricsSizeValue");
+  const lyricsNormalSizeRange = $("#lyricsNormalSizeRange");
+  const lyricsNormalSizeValue = $("#lyricsNormalSizeValue");
+  function applyFullscreenLyricsScale(value) {
+    fullscreenLyricsScale = Math.max(70, Math.min(200, Number(value) || 100));
+    document.documentElement.style.setProperty("--fullscreen-lyrics-scale", String(fullscreenLyricsScale / 100));
+    store.set("fs.lyricsScale", String(fullscreenLyricsScale));
+    if (lyricsSizeRange) lyricsSizeRange.value = String(fullscreenLyricsScale);
+    if (lyricsSizeValue) lyricsSizeValue.value = fullscreenLyricsScale + "%";
+    if (lyricsSizeValue) lyricsSizeValue.textContent = fullscreenLyricsScale + "%";
+  }
+  applyFullscreenLyricsScale(fullscreenLyricsScale);
+  function applyNormalLyricsScale(value) {
+    normalLyricsScale = Math.max(70, Math.min(200, Number(value) || 100));
+    document.documentElement.style.setProperty("--normal-lyrics-scale", String(normalLyricsScale / 100));
+    store.set("fs.lyricsNormalScale", String(normalLyricsScale));
+    if (lyricsNormalSizeRange) lyricsNormalSizeRange.value = String(normalLyricsScale);
+    if (lyricsNormalSizeValue) lyricsNormalSizeValue.textContent = normalLyricsScale + "%";
+  }
+  applyNormalLyricsScale(normalLyricsScale);
+  lyricsSizeRange?.addEventListener("input", () => applyFullscreenLyricsScale(lyricsSizeRange.value));
+  lyricsNormalSizeRange?.addEventListener("input", () => applyNormalLyricsScale(lyricsNormalSizeRange.value));
+  document.querySelectorAll("[data-setting-step]").forEach((button) => button.addEventListener("click", () => {
+    const input = $("#" + button.dataset.settingStep);
+    if (!input) return;
+    const minimum = Number(input.min) || 1;
+    const maximum = Number(input.max) || 100;
+    const current = Number(input.value) || minimum;
+    input.value = String(Math.max(minimum, Math.min(maximum, current + Number(button.dataset.step || 0))));
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }));
+  document.querySelectorAll("[data-lyrics-scale]").forEach((button) => button.addEventListener("click", () => {
+    const step = Number(button.dataset.step) || 0;
+    if (button.dataset.lyricsScale === "normal") applyNormalLyricsScale(normalLyricsScale + step);
+    else applyFullscreenLyricsScale(fullscreenLyricsScale + step);
+  }));
+  document.querySelectorAll("[data-lyrics-scale-reset]").forEach((button) => button.addEventListener("click", () => {
+    if (button.dataset.lyricsScaleReset === "normal") applyNormalLyricsScale(100);
+    else applyFullscreenLyricsScale(100);
+  }));
   $("#openHostSettings").addEventListener("click", () => {
     if (!S) return;
     $("#hostVotePercent").value = String(S.votePercent || 50);
@@ -1866,10 +1912,12 @@
     hostSettingsDialog.showModal();
     $("#hostVotePercent").focus();
   });
-  $("#closeHostSettings").addEventListener("click", () => hostSettingsDialog.close());
-  $("#cancelHostSettings").addEventListener("click", () => hostSettingsDialog.close());
+  const closeHostSettings = () => window.FakUI.closeDialog(hostSettingsDialog);
+  hostSettingsDialog.addEventListener("cancel", (e) => { e.preventDefault(); closeHostSettings(); });
+  $("#closeHostSettings").addEventListener("click", closeHostSettings);
+  $("#cancelHostSettings").addEventListener("click", closeHostSettings);
   hostSettingsDialog.addEventListener("click", (e) => {
-    if (e.target === hostSettingsDialog) hostSettingsDialog.close();
+    if (e.target === hostSettingsDialog) closeHostSettings();
   });
   $("#hostSettingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1887,7 +1935,7 @@
     button.disabled = true;
     try {
       await post("/fs/host/settings", { votePercent, songLimit, autoplay: $("#hostAutoplayEnabled").checked });
-      hostSettingsDialog.close();
+      closeHostSettings();
       toast("บันทึกการตั้งค่าห้องแล้ว", "ok");
     } catch (_) {
     } finally {

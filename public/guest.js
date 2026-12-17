@@ -164,14 +164,17 @@
     const note = $("#autoplayNote");
     if (!note || !S) return;
     let label = "", detail = "";
-    if (S.queue.length) { note.hidden = true; note.innerHTML = ""; return; }
-    else if (!S.autoplayEnabled) label = "เล่นต่ออัตโนมัติปิดอยู่";
+    let status = "";
+    if (S.queue.length) { note.hidden = true; note.innerHTML = ""; note.className = "autoplay-note"; return; }
+    else if (!S.autoplayEnabled) { label = "เล่นต่ออัตโนมัติปิดอยู่"; status = "off"; }
     else if (S.autoNext) {
       label = "เพลงแนะนำถัดไป";
+      status = "ready";
       detail = `<img class="autoplay-cover" src="${esc(S.autoNext.thumb || "")}" alt="" loading="lazy"><span class="autoplay-copy"><span class="autoplay-label">${window.t(label)}</span><span class="autoplay-detail">${esc(S.autoNext.title)}${S.autoNext.author ? " · " + esc(S.autoNext.author) : ""}</span></span>`;
-    } else if (S.autoStatus === "searching") label = "กำลังหาเพลงแนะนำอัตโนมัติ…";
-    else if (S.autoStatus === "unavailable") label = "ยังหาเพลงแนะนำไม่เจอ จะลองใหม่อีกครั้ง";
-    else { note.hidden = true; note.innerHTML = ""; return; }
+    } else if (S.autoStatus === "searching") { label = "กำลังหาเพลงแนะนำอัตโนมัติ…"; status = "searching"; }
+    else if (S.autoStatus === "unavailable") { label = "ยังหาเพลงแนะนำไม่เจอ จะลองใหม่อีกครั้ง"; status = "unavailable"; }
+    else { note.hidden = true; note.innerHTML = ""; note.className = "autoplay-note"; return; }
+    note.className = `autoplay-note autoplay-note--${status}`;
     note.hidden = false;
     note.innerHTML = detail ? detail : `<span class="autoplay-label">${window.t(label)}</span>`;
   }
@@ -401,7 +404,7 @@
     const truncated = lbl.scrollWidth > lbl.clientWidth + 1;
     btn.classList.toggle("plain", !truncated);
     if (!truncated) {
-      $("#roomMenu").classList.add("hidden");
+      window.FakUI.setOpen($("#roomMenu"), false);
       roomSw.classList.remove("open");
     }
   }
@@ -410,13 +413,14 @@
     const btn = $("#roomBtn");
     if (btn.classList.contains("plain")) return;   // A fully visible name is not interactive.
     const menu = $("#roomMenu");
-    const open = menu.classList.toggle("hidden") === false;
+    const open = menu.classList.contains("hidden");
+    window.FakUI.setOpen(menu, open);
     roomSw.classList.toggle("open", open);
   });
   window.addEventListener("resize", updateRoomBtn);
   document.addEventListener("click", (e) => {
     if (roomSw && !roomSw.contains(e.target)) {
-      $("#roomMenu").classList.add("hidden");
+      window.FakUI.setOpen($("#roomMenu"), false);
       roomSw.classList.remove("open");
     }
   });
@@ -442,8 +446,9 @@
   $("#adminBtn").onclick = () => {
     if (adminToken) return $("#adminBar").scrollIntoView({ behavior: "smooth" });
     const form = $("#adminForm");
-    form.classList.toggle("hidden");
-    if (!form.classList.contains("hidden")) $("#adminPw").focus();
+    const open = form.classList.contains("hidden");
+    window.FakUI.setOpen(form, open);
+    if (open) $("#adminPw").focus();
   };
   $("#adminForm").onsubmit = async (e) => {
     e.preventDefault();
@@ -452,7 +457,7 @@
     try {
       const { token } = await api("/fs/admin/login", { room: ROOM, password: pw });
       setAdmin(token);
-      $("#adminForm").classList.add("hidden");
+      window.FakUI.setOpen($("#adminForm"), false);
       $("#adminPw").value = "";
       toast("เป็นผู้ดูแลห้องนี้แล้ว", "ok");
     } catch (err) {
@@ -492,7 +497,7 @@
     setAdmin("");
     $("#guest").classList.add("hidden");
     $("#adminBtn").classList.add("hidden");
-    $("#adminForm").classList.add("hidden");
+    window.FakUI.setOpen($("#adminForm"), false);
     $("#hostBtn").classList.add("hidden");
     $("#landing").classList.remove("hidden");
     const roomName = entering ? `"${ROOM}"` : ROOM;
