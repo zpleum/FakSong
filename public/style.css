@@ -1231,6 +1231,20 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 @media (prefers-reduced-motion:reduce) {
   .stage .lyrics-overlay:not(.hidden) { animation:none; }
 }
+#stage:fullscreen .lyrics-overlay,
+#stage:-webkit-full-screen .lyrics-overlay,
+body.video-fullscreen .stage .lyrics-overlay {
+  height:clamp(170px,24vh,320px); max-height:42%; padding:20px clamp(32px,5vw,110px) 30px;
+}
+#stage:fullscreen .lyrics-copy,
+#stage:-webkit-full-screen .lyrics-copy,
+body.video-fullscreen .stage .lyrics-copy { width:min(100%,2400px); }
+#stage:fullscreen .lyrics-current,
+#stage:-webkit-full-screen .lyrics-current,
+body.video-fullscreen .stage .lyrics-current {
+  font-size:clamp(56px,8vmin,140px); line-height:1.16;
+  text-shadow:0 2px 18px rgba(0,0,0,.9);
+}
 .stage:fullscreen,
 .stage:-webkit-full-screen {
   width:100vw; height:100vh; height:100dvh; min-height:0; max-height:none;
