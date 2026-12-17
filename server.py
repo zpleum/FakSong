@@ -10,6 +10,7 @@ Pure Python stdlib + qrcode. Live updates over Server-Sent Events.
 """
 
 import hashlib
+import copy
 import json
 import math
 import os
@@ -53,6 +54,7 @@ VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 # Characters that would break room URLs or QR codes.
 NAME_BAD_RE = re.compile(r'[/\\?#%&=+:;@$^*"<>|{}\[\]`]')
 MAX_QUEUE = 300
+QUEUE_CLEAR_UNDO_SECONDS = 15
 GUEST_STALE = 75          # seconds until a guest is no longer counted online
 
 LYRICS_CACHE = {}
@@ -1037,6 +1039,7 @@ def new_room(key: str, password: str) -> dict:
         "auto_next": None,
         "song_limit": 3,
         "played": [],
+        "clear_undo": None,
     }
 
 
@@ -1125,7 +1128,11 @@ def decorated(item: dict, viewer: str) -> dict:
 
 
 def public_state(room: dict, viewer: str = "") -> dict:
-    queue = [decorated(i, viewer) for i in room["queue"]]
+    online = max(1, guests_online(room))
+    vote_percent = max(1, min(100, int(room.get("vote_percent", 50))))
+    vote_need = max(1, (online * vote_percent + 99) // 100)
+    queue = [dict(decorated(i, viewer), votes=len(i.get("votes", [])), need=vote_need,
+                  promoted=len(i.get("votes", [])) >= vote_need) for i in room["queue"]]
     auto_next = room.get("auto_next") or {}
     played = room.get("played") or []
     return {
@@ -1458,6 +1465,16 @@ AUTO_BUSY: set = set()     # Kept in memory; not saved to rooms.json.
 AUTO_FAILED: dict = {}
 AUTO_RETRY_TIMERS: dict = {}
 AUTO_LOCK = threading.Lock()
+AUTO_FALLBACK_SONGS = (
+    "ทรงอย่างแบด Paper Planes",
+    "ธาตุทองซาวด์ YOUNGOHM",
+    "ฤดูที่ฉันเหงา Flure",
+    "แสงสุดท้าย Bodyslam",
+    "คุกเข่า Cocktail",
+    "ลาลาลอย The TOYS",
+    "ทุกฤดู Lomosonic",
+    "พริบตา Stamp",
+)
 
 
 def _title_key(title: str) -> str:
@@ -1465,6 +1482,15 @@ def _title_key(title: str) -> str:
     t = re.sub(r"\([^)]*\)|\[[^\]]*\]|【[^】]*】", "", (title or "").lower())
     t = re.split(r"\bofficial\b|\bmv\b|\|", t)[0]
     return re.sub(r"[\s\-_/.,'\"!?:]+", "", t)
+
+
+def autoplay_song_choices() -> list[str]:
+    """Read the optional private fallback catalog used only by autoplay."""
+    try:
+        choices = [line.strip() for line in (BASE_DIR / "songs.txt").read_text("utf-8").splitlines() if line.strip()]
+    except OSError:
+        choices = []
+    return choices or list(AUTO_FALLBACK_SONGS)
 
 
 def _panel_items(data) -> list:
@@ -1594,7 +1620,7 @@ def find_next_song(seed: dict, history: list):
 
     # If YouTube Radio/Mix is unavailable (often HTTP 403), search around the
     # current song before falling back to the built-in catalog. `songs.txt` is
-    # optional and may not exist in a deployment, so always use song_choices().
+    # optional and may not exist in a deployment.
     if not pool:
         title, artist = _lyrics_metadata(seed)
         query = " ".join(part for part in ("เพลงคล้าย", title, artist) if part).strip()
@@ -1614,7 +1640,7 @@ def find_next_song(seed: dict, history: list):
 
     if not pool:
         try:
-            lines = fak.song_choices()
+            lines = autoplay_song_choices()
             random.shuffle(lines)
             for line in lines[:3]:
                 timeout = request_timeout()
@@ -2022,7 +2048,7 @@ class Handler(BaseHTTPRequestHandler):
                 })
 
             if path == "/fs/fak/fx":
-                return fak.handle(self, path, query, get_room, bump, yt_search, advance, guests_online)
+                return fak.handle(self, path, query, get_room, bump, advance, guests_online)
             if path == "/fs/room":
                 room = get_room(query.get("room", ""))
                 if not room:
@@ -2100,7 +2126,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
             if path.startswith("/fs/fak/"):
-                return fak.handle(self, path, body, get_room, bump, yt_search, advance, guests_online)
+                return fak.handle(self, path, body, get_room, bump, advance, guests_online)
             if path == "/fs/add":
                 room = get_or_die(body.get("room", ""))
                 client_id = str(body.get("clientId") or "")[:64]
@@ -2146,11 +2172,29 @@ class Handler(BaseHTTPRequestHandler):
                 if len(room["queue"]) >= MAX_QUEUE:
                     return self._json(413, {"error": "คิวเต็มแล้ว"})
                 item = make_item(info, client_id)
-                if not cached:
-                    enrich_item(room, item)   # Fetch the canonical title and artwork without delaying the response.
                 with room["cond"]:
                     if not room.get("accepting", True):
                         return self._json(403, {"error": "ห้องปิดรับเพลงชั่วคราว"})
+                    if not body.get("allowDuplicate"):
+                        candidates = []
+                        if room.get("now"):
+                            candidates.append((room["now"], "กำลังเล่น"))
+                        candidates.extend((queued, "อยู่ในคิว") for queued in room["queue"])
+                        candidates.extend((played, "เพิ่งเล่นไป") for played in reversed(room.get("played", [])[-30:]))
+                        incoming_title = _title_key(info.get("title", ""))
+                        duplicate = next((
+                            (existing, where) for existing, where in candidates
+                            if existing.get("videoId") == vid
+                            or (len(incoming_title) >= 5
+                                and _title_key(existing.get("title", "")) == incoming_title)
+                        ), None)
+                        if duplicate:
+                            existing, where = duplicate
+                            return self._json(409, {
+                                "error": f"เพลงนี้{where}แล้ว",
+                                "duplicate": True,
+                                "match": {"title": existing.get("title", ""), "where": where},
+                            })
                     limit = max(1, min(10, int(room.get("song_limit", 3))))
                     mine_count = sum(1 for queued in room["queue"] if client_id and queued.get("by") == client_id)
                     if client_id and not is_staff and mine_count >= limit:
@@ -2167,6 +2211,8 @@ class Handler(BaseHTTPRequestHandler):
                         room["queue"].append(item)
                         pos = len(room["queue"])
                     bump(room)
+                if not cached:
+                    enrich_item(room, item)   # Fetch the canonical title and artwork only after it is accepted.
                 return self._json(200, {"item": decorated(item, client_id), "pos": pos})
 
             if path == "/fs/remove":
@@ -2324,9 +2370,32 @@ class Handler(BaseHTTPRequestHandler):
                 room = get_or_die(body.get("room", ""))
                 if not self._is_staff(room, body.get("token", "")):
                     return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
-                room["queue"].clear()
-                bump(room)
-                return self._json(200, "ok")
+                with room["cond"]:
+                    cleared = copy.deepcopy(room["queue"])
+                    if not cleared:
+                        return self._json(409, {"error": "คิวว่าง ไม่มีเพลงให้ล้าง"})
+                    expires_at = time.time() + QUEUE_CLEAR_UNDO_SECONDS
+                    room["clear_undo"] = {"queue": cleared, "expiresAt": expires_at}
+                    room["queue"] = []
+                    bump(room)
+                return self._json(200, {"count": len(cleared), "expiresAt": expires_at})
+
+            if path == "/fs/host/undo-clear":
+                room = get_or_die(body.get("room", ""))
+                if not self._is_staff(room, body.get("token", "")):
+                    return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
+                with room["cond"]:
+                    snapshot = room.get("clear_undo")
+                    if not snapshot or float(snapshot.get("expiresAt", 0)) < time.time():
+                        room["clear_undo"] = None
+                        return self._json(409, {"error": "หมดเวลายกเลิกการล้างคิวแล้ว"})
+                    restored = snapshot.get("queue", [])
+                    if len(restored) + len(room["queue"]) > MAX_QUEUE:
+                        return self._json(413, {"error": "คิวปัจจุบันเต็มเกินกว่าจะกู้คืนได้"})
+                    room["queue"] = restored + room["queue"]
+                    room["clear_undo"] = None
+                    bump(room)
+                return self._json(200, {"count": len(restored)})
 
             if path == "/fs/host/pos":
                 room = get_room(body.get("room", ""))

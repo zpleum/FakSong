@@ -108,6 +108,8 @@ img { border-radius: 12px; }
 }
 .song .by { color: var(--accent-2); font-weight: 600; }
 .song.mine { background: rgba(67, 165, 255, 0.10); outline: 1px solid rgba(67, 165, 255, 0.28); }
+.mine-progress { display:flex; flex-wrap:wrap; gap:5px 12px; width:100%; margin-top:2px; color:#d4d9e2; font-size:12px; line-height:1.4; }
+.mine-progress span + span { color:#b9c5d4; }
 .song .num { width: 22px; text-align: center; color: var(--muted); font-size: 14px; flex: none; }
 .tools {
   display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
@@ -151,6 +153,8 @@ img { border-radius: 12px; }
 .toast > span { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.45; text-align: left; }
 .toast-copy { pointer-events:auto; display:grid; place-items:center; flex:none; width:32px; height:32px; padding:0; color:inherit; background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.15); border-radius:10px; cursor:pointer; transition:background .16s ease,border-color .16s ease; }
 .toast-copy:hover { background:rgba(255,255,255,.09); border-color:rgba(255,255,255,.3); }
+.toast-action { pointer-events:auto; flex:none; min-height:34px; padding:0 13px; border:1px solid rgba(255,255,255,.2); border-radius:999px; background:rgba(255,255,255,.10); color:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+.toast-action:hover { background:rgba(255,255,255,.16); }
 .toast-copy:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 .toast-copy svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 /* Status tints stay subtle on the shared dark glass toast surface. */
@@ -1140,6 +1144,11 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 /* Ranking summary: quick room snapshot, playful awards, then detailed boards. */
 .fak-summary { width:min(980px,100%); max-width:980px; max-height:min(90dvh,900px); gap:22px; }
 .fak-summary-head { position:static; padding:2px 0 14px; border:0; background:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; }
+.fak-summary-actions { display:flex; align-items:center; gap:8px; flex:none; }
+.fak-summary-export { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:8px 13px; border:1px solid rgba(255,255,255,.14); border-radius:12px; background:rgba(255,255,255,.07); color:#f3f4f6; font:inherit; font-size:13px; font-weight:600; line-height:1.25; cursor:pointer; transition:background .16s ease,border-color .16s ease,opacity .16s ease; }
+.fak-summary-export:hover { background:rgba(255,255,255,.11); border-color:rgba(255,255,255,.22); }
+.fak-summary-export:disabled { opacity:.55; cursor:progress; }
+.fak-summary-export .fak-ic { width:17px; height:17px; flex:none; }
 .fak-summary-subtitle { font-size:14px; }
 .fak-summary-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
 .fak-summary-metric { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; row-gap:3px; min-width:0; padding:14px 16px; border:1px solid rgba(255,255,255,.10); border-radius:16px; background:linear-gradient(145deg,rgba(255,255,255,.065),rgba(255,255,255,.025)); }
@@ -1172,6 +1181,10 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .fak-summary-page-button:disabled { opacity:.38; cursor:default; }
 @media(max-width:680px) {
   .fak-summary { gap:16px; padding:16px; }
+  .fak-summary-head { align-items:flex-start; }
+  .fak-summary-actions { gap:6px; }
+  .fak-summary-export { min-height:38px; padding:7px 9px; font-size:11px; }
+  .fak-summary-export .fak-ic { width:16px; height:16px; }
   .fak-summary-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .fak-summary-metric { padding:12px; }
   .fak-summary-awards { grid-template-columns:1fr; }
@@ -1679,4 +1692,160 @@ body.video-fullscreen .controls { display:none !important; }
   body.host-page:not(.immersive):not(.video-fullscreen) .join-card .qr-wrap.joinqr-wrap { width:64px; }
   body.host-page:not(.immersive):not(.video-fullscreen) .stage-col > .controls .control-main .btn,
   body.host-page:not(.immersive):not(.video-fullscreen) .stage-col > .controls .control-tools .btn { min-height:38px; padding-inline:8px; font-size:12px; }
+}
+
+/* Keep queue cards consistent: song details on top, status and actions in a compact footer. */
+.queue-song-layout {
+  display:grid;
+  grid-template-columns:26px clamp(72px,15vw,120px) minmax(0,1fr);
+  grid-template-rows:minmax(54px,auto);
+  align-items:center;
+  gap:8px 10px;
+  padding:10px 12px;
+}
+.queue-song-layout > .num { grid-column:1; grid-row:1; align-self:center; justify-self:center; width:auto; }
+.queue-song-layout > img { grid-column:2; grid-row:1; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; border-radius:11px; }
+.queue-song-layout > .meta { grid-column:3; grid-row:1; align-self:center; min-width:0; width:100%; flex:none; }
+.queue-song-layout > .meta .title { font-size:15px; line-height:1.4; }
+.queue-song-layout > .meta .sub { margin-top:4px; font-size:13px; line-height:1.4; }
+.queue-song-layout > .song-footer { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 10px; min-width:0; padding-top:5px; border-top:1px solid rgba(255,255,255,.075); }
+.queue-song-layout .song-footer .mine-progress { width:auto; flex:1 1 auto; min-width:0; margin:0; gap:6px; }
+.queue-song-layout .mine-progress span { padding:4px 9px; border:1px solid rgba(255,255,255,.09); border-radius:999px; background:rgba(255,255,255,.035); }
+.queue-song-layout .song-footer .tools { width:auto; flex:0 0 auto; margin:0 0 0 auto; }
+.queue-song-layout .song-footer .tools button { min-height:32px; padding:5px 9px; font-size:11.5px; }
+
+@media (max-width:760px) {
+  .queue-song-layout { grid-template-columns:22px clamp(70px,15vw,110px) minmax(0,1fr); gap:6px 8px; padding:8px 10px; }
+  .queue-song-layout > .meta .title { font-size:13.5px; }
+  .queue-song-layout > .meta .sub { font-size:11.5px; }
+  .queue-song-layout .song-footer .tools button { min-height:30px; padding:4px 8px; }
+}
+@media (max-width:420px) {
+  .queue-song-layout { grid-template-columns:20px 62px minmax(0,1fr); gap:6px; padding:8px; }
+  .queue-song-layout > .meta .title { font-size:12.5px; }
+  .queue-song-layout > .meta .sub { margin-top:3px; font-size:10.5px; }
+  .queue-song-layout > img { border-radius:9px; }
+  .queue-song-layout .song-footer { align-items:flex-start; }
+  .queue-song-layout .song-footer .mine-progress { flex-basis:130px; font-size:11px; }
+  .queue-song-layout .song-footer .tools { gap:5px; }
+  .queue-song-layout .song-footer .tools button { min-height:32px; padding:4px 8px; font-size:11px; }
+}
+
+/* Keep host queue actions on the same line as artist and duration. */
+.queue-panel { container-type:inline-size; container-name:queuepanel; }
+@container queuepanel (min-width:300px) {
+  .queue-panel .queue-song-layout {
+    grid-template-columns:22px clamp(62px,12vw,100px) minmax(0,1fr);
+    grid-template-rows:minmax(48px,auto);
+    gap:6px 10px;
+    padding:8px 10px;
+  }
+  .queue-panel .queue-song-layout > .num { grid-column:1; grid-row:1; }
+  .queue-panel .queue-song-layout > img { grid-column:2; grid-row:1; }
+  .queue-panel .queue-song-layout > .meta { grid-column:3; grid-row:1; }
+  .queue-panel .queue-song-layout > .meta .title { font-size:14px; }
+  .queue-panel .queue-song-details { display:flex; align-items:center; gap:8px; min-width:0; margin-top:3px; }
+  .queue-panel .queue-song-details > .sub { flex:1 1 auto; min-width:0; margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:12px; }
+  .queue-panel .queue-song-details .tools { flex:none; width:auto; margin:0; flex-wrap:nowrap; gap:4px;
+  }
+  .queue-panel .queue-song-details .tools button { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:28px; padding:3px 7px; font-size:11px; white-space:nowrap; }
+}
+@container queuepanel (max-width:560px) {
+  .queue-panel .queue-song-details { gap:5px; }
+  .queue-panel .queue-song-details .tools button { width:28px; min-width:28px; min-height:28px; justify-content:center; padding:0; }
+  .queue-panel .queue-song-details .tools button span { display:none; }
+}
+
+/* Queue promotion sheet: clear vote status, album art, and one compact action per song. */
+.fak-queue-sheet { gap:12px; padding:18px; }
+.fak-message-sheet { gap:12px; padding:18px; }
+.fak-queue-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:12px; border-bottom:1px solid rgba(255,255,255,.10); }
+.fak-queue-heading { display:grid; gap:3px; min-width:0; }
+.fak-queue-sheet .fak-queue-header h3, .fak-message-sheet .fak-queue-header h3 { margin:0; font-size:18px; line-height:1.3; }
+.fak-queue-subtitle { color:rgba(255,255,255,.58); font-size:12px; line-height:1.45; }
+.fak-queue-count { flex:none; padding:6px 10px; border:1px solid rgba(255,255,255,.12); border-radius:999px; background:rgba(255,255,255,.055); color:rgba(255,255,255,.82); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.fak-vote-list { display:grid; gap:8px; max-height:min(48dvh,420px); overflow-y:auto; overscroll-behavior:contain; padding:1px 3px 2px 1px; }
+.fak-panel .fak-vote-card { display:grid; grid-template-columns:56px minmax(0,1fr) auto; align-items:center; gap:11px; width:100%; min-height:76px; padding:9px 10px; text-align:left; border:1px solid rgba(255,255,255,.10); border-radius:16px; background:rgba(255,255,255,.035); color:var(--text); transition:background .16s ease,border-color .16s ease; }
+.fak-panel .fak-vote-card:hover { background:rgba(255,255,255,.075); border-color:rgba(255,255,255,.20); }
+.fak-panel .fak-vote-card.on { background:rgba(255,255,255,.085); border-color:rgba(255,255,255,.30); }
+.fak-panel .fak-vote-card.promoted { border-color:rgba(255,255,255,.23); background:rgba(255,255,255,.05); }
+.fak-panel .fak-vote-card.on.promoted { background:rgba(255,255,255,.09); }
+.fak-vote-art { position:relative; display:grid; place-items:center; width:56px; height:56px; overflow:hidden; border-radius:12px; background:rgba(255,255,255,.07); }
+.fak-vote-art > img { display:block; width:100%; height:100%; max-width:none; border-radius:0; object-fit:cover; }
+.fak-vote-art-fallback { display:grid; place-items:center; width:100%; height:100%; color:rgba(255,255,255,.42); }
+.fak-vote-art-fallback .fak-ic { width:21px; height:21px; }
+.fak-vote-copy { display:grid; gap:4px; min-width:0; }
+.fak-vote-title { display:-webkit-box; overflow:hidden; color:#f4f5f7; font-size:13.5px; font-weight:650; line-height:1.4; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.fak-vote-details { display:flex; flex-wrap:wrap; gap:2px 8px; min-width:0; color:rgba(255,255,255,.55); font-size:11px; line-height:1.35; }
+.fak-vote-artist, .fak-vote-by { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fak-vote-artist { color:rgba(255,255,255,.70); }
+.fak-vote-meter { display:block; width:100%; height:3px; overflow:hidden; border-radius:999px; background:rgba(255,255,255,.12); }
+.fak-vote-meter > span { display:block; height:100%; border-radius:inherit; background:#f0f1f3; transition:width .2s ease; }
+.fak-vote-side { display:grid; justify-items:end; align-content:center; gap:4px; min-width:54px; }
+.fak-vote-count { display:flex; align-items:baseline; gap:2px; color:rgba(255,255,255,.82); font-size:12px; font-variant-numeric:tabular-nums; }
+.fak-vote-count strong { color:#fff; font-size:16px; font-weight:700; }
+.fak-vote-unit { color:rgba(255,255,255,.45); font-size:10px; }
+.fak-vote-action { display:inline-flex; align-items:center; gap:4px; padding:4px 7px; border:1px solid rgba(255,255,255,.10); border-radius:999px; background:rgba(255,255,255,.045); color:rgba(255,255,255,.78); font-size:10px; line-height:1; white-space:nowrap; }
+.fak-vote-action .fak-ic { width:13px; height:13px; }
+.fak-vote-card.on .fak-vote-action { border-color:rgba(255,255,255,.20); background:rgba(255,255,255,.11); color:#fff; }
+.fak-queue-actions { display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:center; gap:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,.09); }
+.fak-panel .fak-queue-summary { min-height:36px; padding:6px 11px; border-radius:12px; background:rgba(255,255,255,.045); font-size:12px; }
+.fak-queue-actions .fak-tools { min-width:0; gap:6px; justify-content:flex-end; }
+.fak-queue-actions .fak-tools > * { min-height:36px; padding:6px 10px; border-radius:12px; font-size:12px; }
+.fak-vote-empty { display:grid; justify-items:center; gap:5px; padding:28px 16px; border:1px dashed rgba(255,255,255,.15); border-radius:16px; color:rgba(255,255,255,.52); text-align:center; font-size:12px; }
+.fak-vote-empty strong { color:rgba(255,255,255,.86); font-size:14px; }
+@media(max-width:380px) {
+  .fak-queue-sheet, .fak-message-sheet { padding:14px; }
+  .fak-panel .fak-vote-card { grid-template-columns:48px minmax(0,1fr) auto; gap:8px; padding:8px; }
+  .fak-vote-art { width:48px; height:48px; }
+  .fak-vote-title { font-size:12.5px; }
+  .fak-queue-actions { grid-template-columns:1fr; }
+  .fak-panel .fak-queue-summary { justify-self:start; }
+}
+
+/* Match the dedication form to the queue sheet's glass header, spacing, and song cards. */
+.fak-message-fields { display:grid; gap:11px; }
+.fak-message-field { display:grid; gap:6px; min-width:0; }
+.fak-message-label { color:rgba(255,255,255,.72); font-size:12px; font-weight:600; line-height:1.4; }
+.fak-message-sheet input, .fak-message-sheet textarea {
+  width:100%; min-width:0; padding:10px 13px; border:1px solid rgba(255,255,255,.12); border-radius:13px;
+  background:rgba(0,0,0,.22); color:var(--text); font:inherit; font-size:14px; line-height:1.45;
+  transition:border-color .16s ease,background .16s ease;
+}
+.fak-message-sheet input { min-height:42px; }
+.fak-message-sheet textarea { min-height:78px; max-height:150px; resize:vertical; }
+.fak-message-sheet input:focus, .fak-message-sheet textarea:focus { outline:none; border-color:rgba(255,255,255,.32); background:rgba(0,0,0,.32); }
+.fak-message-sheet input::placeholder, .fak-message-sheet textarea::placeholder { color:rgba(255,255,255,.38); }
+.fak-message-song-section { display:grid; gap:9px; min-width:0; padding:12px; border:1px solid rgba(255,255,255,.09); border-radius:16px; background:rgba(255,255,255,.025); }
+.fak-message-section-head { display:grid; gap:3px; }
+.fak-message-section-title { margin:0; color:rgba(255,255,255,.88); font-size:13px; font-weight:650; }
+.fak-message-section-note { color:rgba(255,255,255,.48); font-size:11px; line-height:1.4; }
+.fak-message-song-section .fak-srow { gap:7px; }
+.fak-message-song-section .fak-srow button { min-height:40px; padding:7px 12px; border-radius:12px; font-size:12px; }
+.fak-song-results { display:grid; gap:6px; max-height:190px; overflow-y:auto; overscroll-behavior:contain; }
+.fak-song-results:empty { display:none; }
+.fak-panel .fak-song-result { display:grid; grid-template-columns:46px minmax(0,1fr) auto; align-items:center; gap:9px; width:100%; min-height:62px; padding:7px 9px; text-align:left; border:1px solid rgba(255,255,255,.09); border-radius:13px; background:rgba(255,255,255,.035); color:var(--text); }
+.fak-panel .fak-song-result:hover { background:rgba(255,255,255,.075); border-color:rgba(255,255,255,.18); }
+.fak-song-result-art { position:relative; display:grid; place-items:center; width:46px; height:46px; flex:none; overflow:hidden; border-radius:10px; background:rgba(255,255,255,.07); }
+.fak-song-result-art > img { display:block; width:100%; height:100%; max-width:none; border-radius:0; object-fit:cover; }
+.fak-song-result-fallback { display:grid; place-items:center; width:100%; height:100%; color:rgba(255,255,255,.42); }
+.fak-song-result-fallback .fak-ic { width:18px; height:18px; }
+.fak-song-result-copy { display:grid; gap:2px; min-width:0; }
+.fak-song-result-title { display:-webkit-box; overflow:hidden; color:rgba(255,255,255,.92); font-size:12px; font-weight:600; line-height:1.35; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.fak-song-result-author { overflow:hidden; color:rgba(255,255,255,.50); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.fak-song-result-action { display:inline-flex; align-items:center; gap:4px; padding:5px 7px; border:1px solid rgba(255,255,255,.10); border-radius:999px; background:rgba(255,255,255,.045); color:rgba(255,255,255,.72); font-size:10px; white-space:nowrap; }
+.fak-song-result-action .fak-ic { width:13px; height:13px; }
+.fak-chosen.fak-song-chosen { display:flex; align-items:center; justify-content:flex-start; gap:9px; min-width:0; padding:7px 9px; border:1px solid rgba(255,255,255,.16); border-radius:14px; background:rgba(255,255,255,.055); }
+.fak-chosen.fak-song-chosen[hidden] { display:none; }
+.fak-song-chosen .fak-song-result-art { width:46px; height:46px; }
+.fak-song-chosen .fak-song-result-copy { flex:1; }
+.fak-song-chosen .fak-remove-song { min-height:32px !important; width:32px; padding:0 !important; border-radius:10px; background:rgba(255,255,255,.06); }
+.fak-message-actions { display:grid; gap:8px; padding-top:10px; border-top:1px solid rgba(255,255,255,.09); }
+.fak-message-actions .fak-send-message { width:100%; min-height:44px; border-radius:13px; }
+.fak-message-sheet .fak-song-lock-note { padding:9px 11px; border:1px solid rgba(255,255,255,.10); border-radius:12px; background:rgba(255,255,255,.035); color:var(--muted); font-size:12px; }
+@media(max-width:380px) {
+  .fak-message-song-section { padding:10px; }
+  .fak-panel .fak-song-result { grid-template-columns:42px minmax(0,1fr) auto; gap:7px; padding:6px 7px; }
+  .fak-song-result-art, .fak-song-chosen .fak-song-result-art { width:42px; height:42px; }
+  .fak-song-result-action { padding:5px; }
 }

@@ -1,29 +1,8 @@
-"""FakSong: song dedications, emoji reactions, queue votes, random picks, and event summaries."""
-import random, time
+"""FakSong: song dedications, emoji reactions, queue votes, and event summaries."""
+import time
 from collections import Counter
-from pathlib import Path
 
 EMOJI = ["❤️", "🔥", "😂", "👏", "🥹", "🎉"]
-SONGS = Path(__file__).with_name("songs.txt")
-DEFAULT_SONGS = (
-    "ทรงอย่างแบด Paper Planes",
-    "ธาตุทองซาวด์ YOUNGOHM",
-    "ฤดูที่ฉันเหงา Flure",
-    "แสงสุดท้าย Bodyslam",
-    "คุกเข่า Cocktail",
-    "ลาลาลอย The TOYS",
-    "ทุกฤดู Lomosonic",
-    "พริบตา Stamp",
-)
-
-def song_choices():
-    try:
-        choices = [song.strip() for song in SONGS.read_text("utf-8").splitlines() if song.strip()]
-    except OSError:
-        choices = []
-    return choices or list(DEFAULT_SONGS)
-
-
 def data(room):
     d = room.setdefault("fak", {})
     # Fill in missing keys for rooms saved by older versions.
@@ -37,18 +16,14 @@ def added(room, item):
     d = data(room)
     d["req"][item["by"]] = d["req"].get(item["by"], 0) + 1
 
-def handle(h, path, q, get_room, bump, search, advance, online):
+def handle(h, path, q, get_room, bump, advance, online):
     act = path.rsplit("/", 1)[-1]
+    if act not in {"summary", "fx", "msg", "react", "vote", "skip"}:
+        return h._json(404, {"error": "ไม่พบคำสั่งนี้"})
     room = get_room(q.get("room", ""))
     if not room or room["closed"]:
         return h._json(404, {"error": "ไม่พบห้อง"})
     cid = str(q.get("clientId", ""))[:64]
-    if act == "random":
-        try:
-            pick = random.choice(song_choices())
-            return h._json(200, {"videoId": search(pick, 1)[0]["videoId"], "name": pick})
-        except Exception:
-            return h._json(502, {"error": "สุ่มไม่สำเร็จ ลองอีกครั้ง"})
     with room["cond"]:
         d = data(room)
         if cid:
@@ -168,7 +143,9 @@ def handle(h, path, q, get_room, bump, search, advance, online):
             "now": now and {"id": now["id"], "title": now["title"]},
             "skip": {"count": len(d["skip"][1]), "need": skip_need, "mine": cid in d["skip"][1]},
             "votePercent": percent,
-            "queue": [{"id": i["id"], "title": i["title"], "by": who(i.get("by", "")), "mine": i.get("by") == cid,
+            "queue": [{"id": i["id"], "videoId": i["videoId"], "title": i["title"],
+                       "thumb": i.get("art") or i.get("thumb") or f"https://i.ytimg.com/vi/{i['videoId']}/mqdefault.jpg",
+                       "author": i.get("author", ""), "by": who(i.get("by", "")), "mine": i.get("by") == cid,
                        "votes": len(i.get("votes", [])), "need": need,
                        "promoted": len(i.get("votes", [])) >= need,
                        "voted": cid in i.get("votes", [])} for i in room["queue"][:30]]})

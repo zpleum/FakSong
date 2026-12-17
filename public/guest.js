@@ -49,7 +49,7 @@
     setTimeout(() => t.remove(), 700);
   }
 
-  function toast(msg, kind) {
+  function toast(msg, kind, action = null) {
     if (closed) return;
     for (const old of activeToasts) dismissToast(old);
     const k = kind === "ok" ? "ok" : kind === "err" ? "err" : "info";
@@ -57,10 +57,22 @@
     t.className = "toast " + k;
     t.innerHTML = TIC[k] + "<span></span>";
     t.lastChild.textContent = window.t(msg);
+    if (action) {
+      const actionButton = document.createElement("button");
+      actionButton.className = "toast-action";
+      actionButton.type = "button";
+      actionButton.textContent = window.t(action.label || "ยกเลิก");
+      actionButton.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        dismissToast(t);
+        try { await action.onClick(); } catch (error) { toast(error.message, "err"); }
+      });
+      t.appendChild(actionButton);
+    }
     document.body.appendChild(t);
     activeToasts.add(t);
     requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("show")));
-    t._kill = setTimeout(() => dismissToast(t), 2800);
+    t._kill = setTimeout(() => dismissToast(t), action ? 14000 : 2800);
   }
 
   async function api(path, body) {
@@ -80,11 +92,29 @@
         setAdmin("");
         toast("สิทธิ์ผู้ดูแลหมดอายุ", "err");
       }
-      throw new Error(msg);
+      const error = new Error(msg);
+      error.status = r.status;
+      error.data = j;
+      throw error;
     }
     return j;
   }
   const cmd = (body) => api("/fs/host/cmd", Object.assign({ room: ROOM, token: adminToken }, body));
+
+  async function addSong(payload, allowDuplicate = false) {
+    try {
+      return await api("/fs/add", { room: ROOM, clientId, token: adminToken, ...payload, allowDuplicate });
+    } catch (error) {
+      if (!error.data?.duplicate || allowDuplicate) throw error;
+      const match = error.data.match || {};
+      const confirmed = await window.FakUI.confirm(
+        `${window.t("พบเพลงซ้ำ")}: ${match.title || window.t("เพลงนี้")} · ${window.t(match.where || "อยู่ในคิว")} · ${window.t("ต้องการเพิ่มซ้ำหรือไม่?")}`,
+        { title: window.t("พบเพลงซ้ำ"), okText: window.t("เพิ่มซ้ำ"), cancelText: window.t("ยกเลิก") },
+      );
+      if (!confirmed) { const cancelled = new Error("ยกเลิกการเพิ่มเพลงซ้ำ"); cancelled.name = "AbortError"; throw cancelled; }
+      return addSong(payload, true);
+    }
+  }
 
   // ---------------------------------------------------------------- //
   // Add songs.
@@ -97,11 +127,12 @@
         toast("ห้องปิดรับเพลงชั่วคราว", "err");
         return;
       }
-      await api("/fs/add", Object.assign({ room: ROOM, clientId, token: adminToken }, payload));
+      await addSong(payload);
       toast("เพิ่มเพลงแล้ว", "ok");
       $("#q").value = "";
       $("#results").innerHTML = "";
     } catch (e) {
+      if (e.name === "AbortError") return;
       toast(e.message, "err");
     }
   }
@@ -151,13 +182,13 @@
   // ---------------------------------------------------------------- //
   // Rendering.
   // ---------------------------------------------------------------- //
-  function songRow(it, extra, num) {
-    return `<div class="song ${it.mine ? "mine" : ""}">
+  function songRow(it, extra, num, queueRow = false) {
+    return `<div class="song ${it.mine ? "mine" : ""}${queueRow ? " queue-song-layout" : ""}">
       ${num !== undefined && num !== "" ? `<div class="num">${num}</div>` : ""}
       <img src="${esc(it.thumb)}" alt="" loading="lazy">
       <div class="meta"><div class="title">${esc(it.title)}</div>
         <div class="sub">${it.mine ? '<span class="by">ของคุณ</span><span class="sep"></span>' : ""}${esc(it.author)}${it.duration != null ? '<span class="sep"></span>' + fmt(it.duration) : ""}</div></div>
-      ${extra || ""}</div>`;
+      ${extra ? (queueRow ? `<div class="song-footer">${extra}</div>` : extra) : ""}</div>`;
   }
 
   function renderAutoplayNote() {
@@ -287,15 +318,18 @@
       ? S.queue.map((it, i) =>
           songRow(
             it,
-            isStaff
+            `${it.mine ? `<div class="mine-progress"><span>${window.t("อันดับคิว")} #${i + 1}</span><span>${it.promoted
+              ? window.t("ผ่านเกณฑ์ดันคิว")
+              : `${window.t("โหวตดันคิว")} ${it.votes || 0}/${it.need || 1}`}</span></div>` : ""}${isStaff
               ? `<div class="tools">
                   <button data-move="up" data-id="${esc(it.id)}" ${i === 0 ? "disabled" : ""}><svg class="ic"><use href="#i-up"></use></svg>ขึ้น</button>
                   <button data-move="down" data-id="${esc(it.id)}" ${i === S.queue.length - 1 ? "disabled" : ""}><svg class="ic"><use href="#i-down"></use></svg>ลง</button>
                   <button class="rm" data-remove="${esc(it.id)}"><svg class="ic"><use href="#i-trash"></use></svg>ลบ</button></div>`
               : it.mine
                 ? `<div class="tools"><button class="btn small danger" data-remove="${esc(it.id)}"><svg class="ic"><use href="#i-trash"></use></svg>ลบ</button></div>`
-                : "",
-            i + 1
+                : ""}`,
+            i + 1,
+            true
           )).join("")
       : '<div class="empty muted">คิวว่าง</div>';
     renderAutoplayNote();
@@ -345,8 +379,8 @@
     try {
       if (requeue) {
         requeue.disabled = true;
-        await api("/fs/add", { room: ROOM, clientId, token: adminToken, videoId: requeue.dataset.requeue,
-          title: requeue.dataset.title, author: requeue.dataset.author, duration: requeue.dataset.duration, thumb: requeue.dataset.thumb });
+        await addSong({ videoId: requeue.dataset.requeue, title: requeue.dataset.title, author: requeue.dataset.author,
+          duration: requeue.dataset.duration, thumb: requeue.dataset.thumb });
         toast("เพิ่มเพลงกลับเข้าคิวแล้ว", "ok");
       }
       if (mv) await api("/fs/host/move", { room: ROOM, token: adminToken, id: mv.dataset.id, to: mv.dataset.move });
@@ -360,8 +394,13 @@
         toast("ย้อนเพลงแล้ว", "ok");
       }
       if (ad && ad.dataset.admin === "clear" && await window.FakUI.confirm(window.t("ล้างคิวทั้งหมดของห้องนี้?"), { title: window.t("ยืนยันการล้างคิว"), okText: window.t("ล้างคิว"), cancelText: window.t("ยกเลิก"), danger: true })) {
-        await api("/fs/host/clear", { room: ROOM, token: adminToken });
-        toast("ล้างคิวแล้ว", "ok");
+        const result = await api("/fs/host/clear", { room: ROOM, token: adminToken });
+        toast(`${window.t("ล้างคิวแล้ว")} · ${window.t("ยกเลิกได้อีก")} ${Math.max(1, Math.ceil((result.expiresAt * 1000 - Date.now()) / 1000))} ${window.t("วินาที")}`, "ok", {
+          label: "กู้คืนคิว", onClick: async () => {
+            const restored = await api("/fs/host/undo-clear", { room: ROOM, token: adminToken });
+            toast(`${window.t("กู้คืนเพลง")} ${restored.count} ${window.t("เพลงเข้าคิวแล้ว")}`, "ok");
+          },
+        });
       }
       if (ad && ad.dataset.admin === "close") {
         if (!await window.FakUI.confirm(`${window.t("ปิดห้อง")} ${ROOM}?`, { title: window.t("ยืนยันการปิดห้อง"), okText: window.t("ปิดห้อง"), cancelText: window.t("ยกเลิก"), danger: true })) return;
@@ -382,7 +421,7 @@
       }
     } catch (err) {
       if (requeue) requeue.disabled = false;
-      toast(err.message, "err");
+      if (err.name !== "AbortError") toast(err.message, "err");
     }
   });
 

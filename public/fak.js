@@ -10,7 +10,16 @@
   };
   const post = async (url, body) => {
     const r = await fetch(url, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
+    const j = await r.json();
+    if (r.status === 409 && url === "/fs/add" && j.duplicate && !body?.allowDuplicate) {
+      const match = j.match || {};
+      const confirmed = await window.FakUI.confirm(window.t("พบเพลงซ้ำ") + ": " + (match.title || window.t("เพลงนี้")) + " · " + window.t(match.where || "อยู่ในคิว") + " · " + window.t("ต้องการเพิ่มซ้ำหรือไม่?"),
+        { title: window.t("พบเพลงซ้ำ"), okText: window.t("เพิ่มซ้ำ"), cancelText: window.t("ยกเลิก") });
+      if (!confirmed) { const cancelled = new Error("ยกเลิกการเพิ่มเพลงซ้ำ"); cancelled.name = "AbortError"; throw cancelled; }
+      return post(url, { ...body, allowDuplicate: true });
+    }
+    if (!r.ok) { const error = new Error(j.error); error.data = j; throw error; }
+    return j;
   };
   const args = (extra) => ({ room, clientId: cid(), name: localStorage.getItem("fak.name") || "", ...extra });
   const call = async (act, extra) => {
@@ -29,10 +38,10 @@
     mail: "M3 6h18v12H3zM3 7l9 7 9-7",
     skip: "M5 5l10 7-10 7zM19 5v14",
     close: "M6 6l12 12M18 6L6 18",
-    dice: "M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01",
     up: "M12 19V5M6 11l6-6 6 6",
     list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
     check: "M5 13l4.5 4.5L19 7.5",
+    share: "M12 16V4M7 9l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6",
     info: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 11v5M12 7.5v.7",
   };
   const REACT = { "\u2764\uFE0F": ["heart", "หัวใจ"], "\u{1F525}": ["flame", "ไฟ"], "\u{1F602}": ["laugh", "ขำ"], "\u{1F44F}": ["thumb", "ถูกใจ"], "\u{1F979}": ["star", "ประทับใจ"], "\u{1F389}": ["spark", "ฉลอง"] };
@@ -58,7 +67,102 @@
   };
   const btn = (text, fn, parent, cls) => {
     const b = el("button", cls, text, parent); b.type = "button";
-    b.onclick = () => Promise.resolve(fn()).catch((e) => toast(e.message, "err")); return b;
+    b.onclick = () => Promise.resolve(fn()).catch((e) => { if (e.name !== "AbortError") toast(e.message, "err"); }); return b;
+  };
+  const summaryImage = async (data) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200; canvas.height = 1480;
+    const ctx = canvas.getContext("2d");
+    const pad = 64;
+    const rounded = (x, y, w, h, r, fill, stroke = "") => {
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill();
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+    };
+    const write = (text, x, y, size, color = "#f5f6f8", weight = 500) => {
+      ctx.font = `${weight} ${size}px system-ui, 'Noto Sans Thai', sans-serif`;
+      ctx.fillStyle = color; ctx.fillText(String(text ?? ""), x, y);
+    };
+    const shorten = (text, max, size, weight = 500) => {
+      let value = String(text ?? "");
+      ctx.font = `${weight} ${size}px system-ui, 'Noto Sans Thai', sans-serif`;
+      while (value.length > 2 && ctx.measureText(value).width > max) value = value.slice(0, -2) + "…";
+      return value;
+    };
+    const bg = ctx.createLinearGradient(0, 0, 1200, 1480);
+    bg.addColorStop(0, "#25272d"); bg.addColorStop(.52, "#151619"); bg.addColorStop(1, "#0d0e10");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const glow = ctx.createRadialGradient(1040, 20, 10, 1040, 20, 450);
+    glow.addColorStop(0, "rgba(87,166,255,.18)"); glow.addColorStop(1, "rgba(87,166,255,0)");
+    ctx.fillStyle = glow; ctx.fillRect(600, 0, 600, 520);
+
+    write("FakSong", pad, 78, 28, "#ffffff", 750);
+    write(shorten(`${window.t("ห้อง")} ${room}`, 550, 17), pad, 112, 17, "#c7cbd2", 500);
+    ctx.textAlign = "right";
+    write(new Intl.DateTimeFormat(window.FSLang === "en" ? "en" : "th-TH", { dateStyle: "medium" }).format(new Date()), 1200 - pad, 78, 16, "#a5a9b1", 500);
+    write(window.t("สรุปอันดับ"), 1200 - pad, 145, 43, "#ffffff", 750);
+    ctx.textAlign = "left";
+    write(window.t("เรื่องราวและสถิติของห้องนี้"), pad, 150, 17, "#aeb2ba", 450);
+
+    const heading = (text, y) => write(text, pad, y, 22, "#eef0f4", 700);
+    heading(window.t("สถิติในห้อง"), 220);
+    const metrics = data.metrics || [];
+    const metricW = (1200 - pad * 2 - 28) / 3;
+    metrics.slice(0, 6).forEach((item, i) => {
+      const x = pad + (i % 3) * (metricW + 14), y = 244 + Math.floor(i / 3) * 112;
+      rounded(x, y, metricW, 98, 17, "rgba(255,255,255,.055)", "rgba(255,255,255,.12)");
+      write(shorten(window.t(item.label), metricW - 28, 14), x + 16, y + 28, 14, "#c6cad1", 500);
+      write(shorten(item.value, metricW - 28, 31, 700), x + 16, y + 67, 31, "#ffffff", 700);
+      write(shorten(window.t(item.note), metricW - 28, 12), x + 16, y + 87, 12, "#898e98", 450);
+    });
+
+    heading(window.t("รางวัลประจำงาน"), 500);
+    const awards = data.awards || [];
+    const awardW = (1200 - pad * 2 - 28) / 3;
+    awards.slice(0, 3).forEach((item, i) => {
+      const x = pad + i * (awardW + 14), y = 524;
+      rounded(x, y, awardW, 148, 17, "rgba(255,255,255,.045)", "rgba(255,255,255,.11)");
+      write(shorten(window.t(item.title), awardW - 28, 14), x + 16, y + 30, 14, "#aeb2ba", 500);
+      write(shorten(item.name, awardW - 28, 18, 700), x + 16, y + 68, 18, "#ffffff", 700);
+      write(shorten(item.detail, awardW - 28, 12), x + 16, y + 101, 12, "#a0a4ad", 450);
+    });
+
+    heading(window.t("อันดับของห้อง"), 730);
+    const ranks = data.rankings || [];
+    const rankW = (1200 - pad * 2 - 16) / 2;
+    ranks.slice(0, 4).forEach((item, i) => {
+      const x = pad + (i % 2) * (rankW + 16), y = 754 + Math.floor(i / 2) * 294;
+      rounded(x, y, rankW, 278, 18, "rgba(255,255,255,.045)", "rgba(255,255,255,.11)");
+      write(shorten(window.t(item.title), rankW - 32, 18, 700), x + 18, y + 34, 18, "#ffffff", 700);
+      write(shorten(window.t(item.caption), rankW - 32, 13), x + 18, y + 59, 13, "#9297a1", 450);
+      (item.rows || []).slice(0, 4).forEach(([name, count], rowIndex) => {
+        const ry = y + 94 + rowIndex * 42;
+        ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.beginPath(); ctx.moveTo(x + 18, ry - 17); ctx.lineTo(x + rankW - 18, ry - 17); ctx.stroke();
+        write(String(rowIndex + 1).padStart(2, "0"), x + 18, ry + 5, 12, "#858b95", 600);
+        write(shorten(name, rankW - 120, 15), x + 58, ry + 5, 15, "#e9ebef", 500);
+        ctx.textAlign = "right"; write(count, x + rankW - 18, ry + 5, 14, "#ffffff", 650); ctx.textAlign = "left";
+      });
+      if (!(item.rows || []).length) write(window.t("ยังไม่มีข้อมูลในหมวดนี้"), x + 18, y + 104, 14, "#8e939d", 450);
+    });
+    ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.beginPath(); ctx.moveTo(pad, 1380); ctx.lineTo(1200 - pad, 1380); ctx.stroke();
+    write("FakSong", pad, 1420, 14, "#c1c5cc", 650);
+    write(window.t("สรุปอันดับจากห้องเพลงนี้"), pad + 78, 1420, 13, "#7f848e", 450);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error(window.t("สร้างรูปสรุปไม่สำเร็จ"));
+    const safeRoom = room.replace(/[^\p{L}\p{N}-]+/gu, "-").replace(/^-|-$/g, "") || "room";
+    const filename = `faksong-${safeRoom}-summary.png`;
+    const file = new File([blob], filename, { type: "image/png" });
+    if (navigator.share && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: `FakSong · ${window.t("สรุปอันดับ")}`, text: `${window.t("ห้อง")} ${room}` });
+        return "shared";
+      } catch (error) { if (error.name === "AbortError") return "cancelled"; }
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url; link.download = filename;
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return "saved";
   };
   const summary = async () => {
     if (summaryOpen || document.querySelector(".fak-summary-backdrop")) return;
@@ -76,6 +180,7 @@
       const titles = el("div", "", "", head);
       el("h2", "", "สรุปอันดับ", titles).id = "fakSummaryTitle";
       el("p", "fak-summary-subtitle", "เรื่องราวและสถิติของห้องนี้", titles);
+      const actions = el("div", "fak-summary-actions", "", head);
       let onKey;
       const closeSummary = () => {
         if (!backdrop || backdrop.classList.contains("ui-closing")) return;
@@ -86,7 +191,16 @@
           summaryOpen = false;
         }, 170);
       };
-      const close = btn("", closeSummary, head, "fak-summary-close");
+      const exportButton = btn("", async () => {
+        exportButton.disabled = true;
+        try {
+          const result = await summaryImage(d);
+          if (result === "shared") toast("แชร์สรุปแล้ว", "ok");
+          else if (result === "saved") toast("บันทึกรูปสรุปแล้ว", "ok");
+        } finally { exportButton.disabled = false; }
+      }, actions, "fak-summary-export");
+      label(exportButton, "share", window.t("บันทึกรูปสรุป"));
+      const close = btn("", closeSummary, actions, "fak-summary-close");
       label(close, "close", "");
       close.setAttribute("aria-label", "ปิดสรุปอันดับ");
       const pageOverview = el("div", "fak-summary-page", "", box);
@@ -153,6 +267,7 @@
       onKey = (e) => { if (e.key === "Escape") closeSummary(); };
       backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeSummary(); });
       document.addEventListener("keydown", onKey);
+      if (window.translatePage) window.translatePage();
       close.focus();
     } catch (error) {
       backdrop?.remove();
@@ -228,7 +343,7 @@
 
   window.FakDropdown = { create: dropdown };
 
-  let since = -1, sig = "", state = {}, list, target, skip, chip;
+  let since = -1, sig = "", state = {}, list, skip, chip, queueCount;
   if (host) {
     const controls = document.querySelector(".controls");
     const sum = label(btn("", summary, controls, "btn small ghost"), "list", "สรุปอันดับ");
@@ -248,44 +363,87 @@
     const sheet = msgSheet;
 
     // ---------- Song dedication (with an optional requested track) ----------
-    el("h3", "", "ฝากข้อความขึ้นจอ", msgSheet);
-    const name = el("input", "", "", msgSheet); name.placeholder = "ชื่อเล่น"; name.maxLength = 24;
+    msgSheet.classList.add("fak-message-sheet");
+    const messageHeader = el("div", "fak-queue-header", "", msgSheet);
+    const messageHeading = el("div", "fak-queue-heading", "", messageHeader);
+    el("h3", "", "ฝากข้อความขึ้นจอ", messageHeading);
+    el("p", "fak-queue-subtitle", "เขียนข้อความสั้น ๆ แล้วเลือกได้ว่าจะให้ขึ้นตอนไหน", messageHeading);
+    const messageCount = el("span", "fak-queue-count", "0 / 120", messageHeader);
+    messageCount.setAttribute("aria-label", window.t("จำนวนอักขระในข้อความ"));
+    messageCount.setAttribute("aria-live", "polite");
+    const messageFields = el("div", "fak-message-fields", "", msgSheet);
+    const nameField = el("label", "fak-message-field", "", messageFields);
+    el("span", "fak-message-label", "ชื่อเล่น", nameField);
+    const name = el("input", "", "", nameField); name.placeholder = "ใส่ชื่อที่อยากให้แสดง"; name.maxLength = 24;
     name.value = localStorage.getItem("fak.name") || "";
     name.oninput = () => localStorage.setItem("fak.name", name.value.trim());
-    const msg = el("input", "", "", msgSheet); msg.placeholder = "เช่น เพลงนี้ให้คนชื่อ"; msg.maxLength = 120;
-    el("h3", "fak-sub", "เพลงที่ต้องการ (ไม่ใส่ก็ได้)", msgSheet);
+    const messageField = el("label", "fak-message-field", "", messageFields);
+    el("span", "fak-message-label", "ข้อความ", messageField);
+    const msg = el("textarea", "", "", messageField); msg.placeholder = "เช่น เพลงนี้ให้คนชื่อ..."; msg.maxLength = 120; msg.rows = 3;
+    const updateMessageCount = () => { messageCount.textContent = `${msg.value.length} / 120`; };
+    msg.addEventListener("input", updateMessageCount);
+    const songSection = el("section", "fak-message-song-section", "", msgSheet);
+    const songHeading = el("div", "fak-message-section-head", "", songSection);
+    el("h3", "fak-message-section-title", "ผูกข้อความกับเพลง", songHeading);
+    el("p", "fak-message-section-note", "ไม่เลือกเพลงก็ส่งข้อความขึ้นจอได้", songHeading);
     const srow = el("div", "fak-srow", "", msgSheet);
     const songIn = el("input", "", "", srow); songIn.placeholder = "ลิงก์ YouTube หรือชื่อเพลง"; songIn.enterKeyHint = "search";
-    const results = el("div", "fak-list", "", msgSheet);
-    const chosen = el("div", "fak-chosen", "", msgSheet); chosen.hidden = true;
+    songSection.append(srow);
+    const results = el("div", "fak-list fak-song-results", "", songSection);
+    const chosen = el("div", "fak-chosen fak-song-chosen", "", songSection); chosen.hidden = true;
     let pick = null;
     const setPick = (p, text) => {
       if (p && state.accepting === false) { toast("ห้องปิดรับเพลงชั่วคราว", "err"); return; }
       pick = p; chosen.hidden = !p; chosen.textContent = "";
-      if (p) { el("span", "", text, chosen); btn("✕", () => setPick(null), chosen, "fak-remove-song").setAttribute("aria-label", "เอาออก"); }
-      target.root.hidden = !!p;
+      if (p) {
+        const art = el("span", "fak-song-result-art", "", chosen);
+        const videoId = p.videoId || p.url?.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/)?.[1] || (/^[\w-]{11}$/.test(p.url || "") ? p.url : "");
+        const cover = el("img", "", "", art);
+        const coverSrc = p.thumb || (videoId ? `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg` : "");
+        if (coverSrc) cover.src = coverSrc;
+        cover.alt = ""; cover.hidden = !coverSrc; cover.loading = "lazy";
+        const fallback = el("span", "fak-song-result-fallback", "", art); label(fallback, "info", ""); fallback.hidden = !!coverSrc;
+        cover.onerror = () => { cover.hidden = true; fallback.hidden = false; };
+        const copy = el("span", "fak-song-result-copy", "", chosen);
+        el("strong", "fak-song-result-title", text || window.t("เพลงจากลิงก์ YouTube"), copy);
+        if (p.author) el("span", "fak-song-result-author", p.author, copy);
+        btn("✕", () => setPick(null), chosen, "fak-remove-song").setAttribute("aria-label", window.t("เอาเพลงออก"));
+      }
     };
     const isLink = (v) => /youtu\.?be|youtube\.com|^[\w-]{11}$/.test(v);
     const find = async () => {
       if (state.accepting === false) throw new Error("ห้องปิดรับเพลงชั่วคราว");
       const v = songIn.value.trim(); if (!v) return;
-      if (isLink(v)) { setPick({ url: v }, v); results.textContent = ""; songIn.value = ""; return; }
+      if (isLink(v)) { setPick({ url: v }, "เพลงจากลิงก์ YouTube"); results.textContent = ""; songIn.value = ""; return; }
       results.textContent = ""; el("p", "", "กำลังค้นใน YouTube…", results);
       const r = await fetch("/fs/search?q=" + encodeURIComponent(v)).then((x) => x.json()).catch(() => ({}));
       results.textContent = "";
       if (state.accepting === false) throw new Error("ห้องปิดรับเพลงชั่วคราว");
       const list2 = (r.results || []).slice(0, 5);
       if (!list2.length) return void el("p", "", "ไม่เจอเพลง ลองชื่ออื่นดูนะ", results);
-      list2.forEach((x) => btn(`${x.title} (${x.author || ""})`, () => {
-        setPick({ videoId: x.videoId, title: x.title, author: x.author, duration: x.duration || "", thumb: x.thumb || "" }, x.title);
-        results.textContent = ""; songIn.value = "";
-      }, results));
+      list2.forEach((x) => {
+        const result = btn("", () => {
+          setPick({ videoId: x.videoId, title: x.title, author: x.author, duration: x.duration || "", thumb: x.thumb || "" }, x.title);
+          results.textContent = ""; songIn.value = "";
+        }, results, "fak-song-result");
+        const art = el("span", "fak-song-result-art", "", result);
+        const cover = el("img", "", "", art);
+        cover.src = x.thumb || `https://i.ytimg.com/vi/${encodeURIComponent(x.videoId)}/mqdefault.jpg`;
+        cover.alt = ""; cover.loading = "lazy";
+        const fallback = el("span", "fak-song-result-fallback", "", art); label(fallback, "info", ""); fallback.hidden = true;
+        cover.onerror = () => { cover.hidden = true; fallback.hidden = false; };
+        const copy = el("span", "fak-song-result-copy", "", result);
+        el("strong", "fak-song-result-title", x.title, copy);
+        if (x.author) el("span", "fak-song-result-author", x.author, copy);
+        const action = el("span", "fak-song-result-action", "", result); label(action, "check", "เลือก");
+      });
+      if (window.translatePage) window.translatePage();
     };
     songIn.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); Promise.resolve(find()).catch((x) => toast(x.message, "err")); } };
     const songSearch = btn("ค้นหา", find, srow);
-    target = dropdown(msgSheet, "ส่งข้อความตอนไหน"); target.root = target.el;
     const songLockNote = el("p", "fak-song-lock-note", "ห้องปิดรับเพลงชั่วคราว", msgSheet);
     songLockNote.hidden = true;
+    const messageActions = el("div", "fak-message-actions", "", msgSheet);
     const fresh = () => post("/fs/fak/fx?" + new URLSearchParams(args({ since: -1 })));
     const sendBtn = btn("ส่งข้อความ", async () => {
       if (!msg.value.trim()) throw new Error("พิมพ์ข้อความก่อนนะ");
@@ -294,7 +452,7 @@
       if (!pick && songIn.value.trim()) throw new Error("เลือกเพลงจากผลค้นหาก่อนนะ");
       sendBtn.disabled = true;
       try {
-        let id = target.value;
+        let id = "";
         if (pick) {
           const before = new Set((await fresh()).queue.map((i) => i.id));
           await post("/fs/add", args(pick));
@@ -303,10 +461,10 @@
           id = it ? it.id : "";
         }
         await call("msg", { text: msg.value, id });
-        toast(id ? "ข้อความจะขึ้นตอนเพลงนั้นเล่น" : "ข้อความขึ้นจอแล้ว", "ok"); msg.value = ""; setPick(null);
+        toast(id ? "ข้อความจะขึ้นตอนเพลงนั้นเล่น" : "ข้อความขึ้นจอแล้ว", "ok"); msg.value = ""; updateMessageCount(); setPick(null);
         if (!host) setOpen("");
       } finally { sendBtn.disabled = false; }
-    }, msgSheet, "main fak-send-message");
+    }, messageActions, "main fak-send-message");
     msgSheet._syncSongAccepting = (accepting) => {
       const paused = accepting === false;
       songIn.disabled = paused;
@@ -317,20 +475,16 @@
     };
 
     // ---------- Queue promotion ----------
-    el("h3", "", "ดันคิว (แตะเพลงที่อยากฟังก่อน)", qSheet);
-    list = el("div", "fak-list", "", qSheet);
-    const dice = btn("", async () => {
-      dice.disabled = true;
-      try {
-        const s = await post("/fs/fak/random", args());
-        await post("/fs/add", args({ url: "https://youtu.be/" + s.videoId }));
-        toast("ดวงคุณได้ " + s.name, "ok");
-      } finally { dice.disabled = false; }
-    }, qSheet);
-    label(dice, "dice", "สุ่มดวงเพลง");
-    qSheet._syncSongAccepting = (accepting) => { dice.disabled = accepting === false; };
-    btn("ดูสรุปอันดับ", summary, qSheet);
-    const tools = el("div", "fak-tools", "", qSheet);
+    qSheet.classList.add("fak-queue-sheet");
+    const queueHeader = el("div", "fak-queue-header", "", qSheet);
+    const queueHeading = el("div", "fak-queue-heading", "", queueHeader);
+    el("h3", "", "ดันคิว", queueHeading);
+    el("p", "fak-queue-subtitle", "แตะเพลงที่อยากฟังเพื่อโหวต", queueHeading);
+    queueCount = el("span", "fak-queue-count", "", queueHeader);
+    list = el("div", "fak-list fak-vote-list", "", qSheet);
+    const queueActions = el("div", "fak-queue-actions", "", qSheet);
+    btn("ดูสรุปอันดับ", summary, queueActions, "fak-queue-summary");
+    const tools = el("div", "fak-tools", "", queueActions);
     ["adminBtn", "hostBtn"].forEach((id) => { const b = document.getElementById(id); if (b) tools.append(b); });
 
     const dock = el("nav", "fak-dock", "", document.body);
@@ -372,7 +526,6 @@
       const path = e.composedPath();
       if (openNow && !path.includes(msgSheet) && !path.includes(qSheet) && !path.includes(dock)) setOpen("");
     });
-    target.set([["", "ส่งขึ้นจอตอนนี้เลย"]]);
   }
 
   function render(d) {
@@ -386,13 +539,51 @@
     skip.classList.toggle("on", k.mine);
     skip.setAttribute("aria-pressed", k.mine);
     skip.style.setProperty("--p", d.now ? Math.min(100, (k.count / k.need) * 100) + "%" : "0%");
+    queueCount.textContent = `${d.queue.length} ${window.t("เพลง")}`;
     const next = JSON.stringify(d.queue);
     if (next === sig) return;
     sig = next;
     list.textContent = "";
-    target.set([["", "ส่งขึ้นจอตอนนี้เลย"], ...d.queue.filter((s) => s.mine).map((s) => [s.id, "ตอนเพลง " + s.title])]);
-    d.queue.forEach((s) => label(btn("", () => call("vote", { id: s.id }), list, [s.voted ? "on" : "", s.promoted ? "promoted" : ""].filter(Boolean).join(" ")), "up", `${s.promoted ? "▲ " : ""}${s.votes}/${s.need} โหวต · ${s.title} (${s.by})`));
-    if (!d.queue.length) el("p", "", "ยังไม่มีเพลงในคิว เพิ่มเพลงแรกได้เลย", list);
+    d.queue.forEach((s) => {
+      const votes = Number(s.votes) || 0, need = Math.max(1, Number(s.need) || 1);
+      const percent = Math.min(100, Math.round(votes / need * 100));
+      const card = btn("", () => call("vote", { id: s.id }), list,
+        `fak-vote-card${s.voted ? " on" : ""}${s.promoted ? " promoted" : ""}`);
+      card.setAttribute("aria-pressed", String(!!s.voted));
+      card.setAttribute("aria-label", `${window.t(s.voted ? "ยกเลิกโหวตเพลง" : "โหวตเพลง")} ${s.title} · ${votes}/${need} ${window.t("เสียง")}`);
+      const art = el("span", "fak-vote-art", "", card);
+      const cover = el("img", "", "", art);
+      cover.src = s.thumb || `https://i.ytimg.com/vi/${encodeURIComponent(s.videoId || "")}/mqdefault.jpg`;
+      cover.alt = ""; cover.loading = "lazy";
+      const fallback = el("span", "fak-vote-art-fallback", "", art);
+      label(fallback, "info", "");
+      fallback.hidden = true;
+      cover.onerror = () => { cover.hidden = true; fallback.hidden = false; };
+
+      const copy = el("span", "fak-vote-copy", "", card);
+      el("strong", "fak-vote-title", s.title, copy);
+      const details = el("span", "fak-vote-details", "", copy);
+      if (s.author) el("span", "fak-vote-artist", s.author, details);
+      if (s.by) el("span", "fak-vote-by", `${window.t("เพิ่มโดย")} ${s.by}`, details);
+      const meter = el("span", "fak-vote-meter", "", copy);
+      meter.setAttribute("role", "progressbar");
+      meter.setAttribute("aria-valuemin", "0"); meter.setAttribute("aria-valuemax", String(need)); meter.setAttribute("aria-valuenow", String(Math.min(votes, need)));
+      const fill = el("span", "", "", meter); fill.style.width = `${percent}%`;
+
+      const side = el("span", "fak-vote-side", "", card);
+      const count = el("span", "fak-vote-count", "", side);
+      el("strong", "", String(votes), count);
+      el("span", "", `/ ${need}`, count);
+      el("small", "fak-vote-unit", "เสียง", side);
+      const status = el("span", "fak-vote-action", "", side);
+      label(status, s.voted ? "check" : "up", s.promoted ? "ถึงเกณฑ์" : s.voted ? "โหวตแล้ว" : "โหวต");
+    });
+    if (!d.queue.length) {
+      const empty = el("div", "fak-vote-empty", "", list);
+      el("strong", "", "ยังไม่มีเพลงในคิว", empty);
+      el("span", "", "เพิ่มเพลงเข้ามา แล้วกลับมาโหวตดันคิวได้เลย", empty);
+    }
+    if (window.translatePage) window.translatePage();
   }
 
   const show = (e) => {

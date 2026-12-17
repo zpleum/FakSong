@@ -91,7 +91,7 @@
     return copied;
   }
 
-  function toast(msg, kind, duration = 2800) {
+  function toast(msg, kind, duration = 2800, action = null) {
     for (const old of activeToasts) dismissToast(old);
     const k = kind === "ok" ? "ok" : kind === "err" ? "err" : "info";
     const t = document.createElement("div");
@@ -111,6 +111,18 @@
         toast(copied ? "คัดลอก error แล้ว" : "คัดลอกไม่สำเร็จ", copied ? "ok" : "info");
       });
       t.appendChild(copyButton);
+    }
+    if (action) {
+      const actionButton = document.createElement("button");
+      actionButton.className = "toast-action";
+      actionButton.type = "button";
+      actionButton.textContent = window.t(action.label || "ยกเลิก");
+      actionButton.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        dismissToast(t);
+        try { await action.onClick(); } catch (error) { toast(error.message, "err"); }
+      });
+      t.appendChild(actionButton);
     }
     document.body.appendChild(t);
     activeToasts.add(t);
@@ -450,12 +462,12 @@
   });
 
   function songRow(it, extra, num) {
-    return `<div class="song">
+    return `<div class="song queue-song-layout">
       ${num !== undefined && num !== "" ? `<div class="num">${num}</div>` : ""}
       <img src="${esc(it.thumb)}" alt="" loading="lazy">
       <div class="meta"><div class="title">${esc(it.title)}</div>
-        <div class="sub">${esc(it.author)}${it.duration != null ? '<span class="sep"></span>' + fmt(it.duration) : ""}</div></div>
-      ${extra || ""}</div>`;
+        <div class="queue-song-details"><div class="sub">${esc(it.author)}${it.duration != null ? '<span class="sep"></span>' + fmt(it.duration) : ""}</div>${extra || ""}</div></div>
+    </div>`;
   }
 
   function renderAutoplayNote() {
@@ -530,9 +542,9 @@
           songRow(
             it,
             `<div class="tools">
-              <button data-move="up" data-id="${esc(it.id)}" ${i === 0 ? "disabled" : ""}><svg class="ic"><use href="#i-up"></use></svg>ขึ้น</button>
-              <button data-move="down" data-id="${esc(it.id)}" ${i === S.queue.length - 1 ? "disabled" : ""}><svg class="ic"><use href="#i-down"></use></svg>ลง</button>
-              <button class="rm" data-remove="${esc(it.id)}"><svg class="ic"><use href="#i-trash"></use></svg>ลบ</button>
+              <button data-move="up" data-id="${esc(it.id)}" ${i === 0 ? "disabled" : ""} aria-label="${window.t("ขึ้น")}" title="${window.t("ขึ้น")}"><svg class="ic"><use href="#i-up"></use></svg><span>${window.t("ขึ้น")}</span></button>
+              <button data-move="down" data-id="${esc(it.id)}" ${i === S.queue.length - 1 ? "disabled" : ""} aria-label="${window.t("ลง")}" title="${window.t("ลง")}"><svg class="ic"><use href="#i-down"></use></svg><span>${window.t("ลง")}</span></button>
+              <button class="rm" data-remove="${esc(it.id)}" aria-label="${window.t("ลบ")}" title="${window.t("ลบ")}"><svg class="ic"><use href="#i-trash"></use></svg><span>${window.t("ลบ")}</span></button>
             </div>`,
             i + 1
           )).join("")
@@ -1951,12 +1963,17 @@
       toast(on ? "เปิดรับเพลงแล้ว" : "หยุดรับเพลงแล้ว", "ok");
     } catch (_) {}
   };
+  const undoClearedQueue = async () => {
+    const result = await post("/fs/host/undo-clear", null, true);
+    toast(`${window.t("กู้คืนเพลง")} ${result.count} ${window.t("เพลงเข้าคิวแล้ว")}`, "ok");
+  };
   $("#cClear").onclick = async () => {
     if (!S || !await window.FakUI.confirm(window.t("ล้างคิวทั้งหมดใช่ไหม?"), { title: window.t("ยืนยันการล้างคิว"), okText: window.t("ล้างคิว"), cancelText: window.t("ยกเลิก"), danger: true })) return;
     if (!S.queue.length) { toast("คิวว่าง ไม่มีเพลงให้ล้าง", "info"); return; }
     try {
-      await post("/fs/host/clear");
-      toast("ล้างคิวแล้ว", "ok");
+      const result = await post("/fs/host/clear");
+      toast(`${window.t("ล้างคิวแล้ว")} · ${window.t("ยกเลิกได้อีก")} ${Math.max(1, Math.ceil((result.expiresAt * 1000 - Date.now()) / 1000))} ${window.t("วินาที")}`, "ok", 14000,
+        { label: "กู้คืนคิว", onClick: undoClearedQueue });
     } catch (_) {}
   };
   $("#cClose").onclick = async () => {
