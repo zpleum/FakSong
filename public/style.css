@@ -873,6 +873,7 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 #autoplayNote.autoplay-note--searching .autoplay-label { color:#c8e3ff; }
 #autoplayNote.autoplay-note--unavailable .autoplay-label { color:#f4d796; }
 #autoplayNote.autoplay-note--off .autoplay-label { color:#d5d7db; }
+body.host-page #autoplayNote::before { display:none; }
 .played-history { flex:none; margin-top:8px; border-top:1px solid rgba(255,255,255,.06); color:var(--text); }
 .played-history summary { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 4px 8px; cursor:pointer; color:var(--text); font-size:13px; font-weight:600; list-style:none; }
 .played-history summary::-webkit-details-marker { display:none; }
