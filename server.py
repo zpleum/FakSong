@@ -11,6 +11,7 @@ Pure Python stdlib + qrcode. Live updates over Server-Sent Events.
 
 import hashlib
 import json
+import math
 import os
 import random
 import re
@@ -41,7 +42,7 @@ PUBLIC_URL = (
     or os.environ.get("RENDER_EXTERNAL_URL")
     or ""
 ).rstrip("/")
-BASE_PATH = (os.environ.get("FAKSONG_BASE") or "").rstrip("/")   # โดเมนเพลงเปิดที่ root ไม่ต้องมี /music
+BASE_PATH = (os.environ.get("FAKSONG_BASE") or "").rstrip("/")   # Set this when the app is hosted below a path such as /music.
 
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -49,7 +50,7 @@ UA = (
 )
 
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
-# อักขระที่ทำให้ลิงก์/QR พัง เวลาใส่ใน URL
+# Characters that would break room URLs or QR codes.
 NAME_BAD_RE = re.compile(r'[/\\?#%&=+:;@$^*"<>|{}\[\]`]')
 MAX_QUEUE = 300
 GUEST_STALE = 75          # seconds until a guest is no longer counted online
@@ -223,7 +224,7 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
         r"(?i)\s*[-|｜]?\s*(?:official\s+(?:music\s+)?(?:video|audio|mv)|lyrics?(?:\s+video)?|visuali[sz]er)\s*[|｜]?\s*$",
         "", title,
     )
-    # Thai lyric uploads commonly append labels such as “( เนื้อเพลง )”.
+    # Thai lyric uploads often append a parenthetical lyric label.
     # Remove those before splitting “song - artist”, otherwise the label can
     # make both sides look like Thai and prevent the artist from being parsed.
     title = re.sub(
@@ -238,7 +239,7 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
     artist = re.sub(r"(?i)\s*(?:-\s*)?(?:official\s+(?:channel|artist)|topic)\s*$", "", artist).strip()
 
     # Some Thai uploads put the artist directly before the song title without
-    # a dash, e.g. “เอเชียเซเว่น Loop (ฉันจึงวนกลับมา)”.
+    # a dash; some Thai uploads put the artist before the song title.
     leading_artist = re.match(r"(?i)^\s*(เอเชียเซเว่น|asia\s*0?7)\s+(.+?)\s*$", title)
     if leading_artist:
         artist = leading_artist.group(1)
@@ -645,15 +646,16 @@ def _lyrics_youtube_music(track: dict):
         return None
 
 
-def _lyrics_liriqo(track: dict):
-    """Last-resort aggregator covering additional regional lyric providers."""
+def _lyrics_liriqo_candidates(track: dict, *, full=False):
+    """Fetch LiriQo results, optionally waiting for its full provider set."""
     title, artist = _lyrics_metadata(track)
     params = {
         "v": track.get("videoId", ""),
         "title": title,
         "artist": artist,
-        "fast": "1",
     }
+    if full:
+        params["full"] = "1"
     if track.get("duration"):
         params["duration"] = str(int(track["duration"]))
     url = "https://api.liriqo-alfarrizi.my.id/v1/lyrics?" + urllib.parse.urlencode(params)
@@ -661,7 +663,7 @@ def _lyrics_liriqo(track: dict):
         "User-Agent": "FakSong/1.0 (+https://github.com/zpleum/FakSong)",
         "X-Client-ID": "faksong-lyrics-integration",
     }
-    data = json.loads(_lyrics_http(url, timeout=5.0, headers=headers))
+    data = json.loads(_lyrics_http(url, timeout=12.0 if full else 7.0, headers=headers))
     tracks = data.get("tracks") if isinstance(data, dict) else None
     primary = data.get("primary") if isinstance(data, dict) else None
     candidates = ([primary] if isinstance(primary, dict) else [])
@@ -683,6 +685,7 @@ def _lyrics_liriqo(track: dict):
     metadata = data.get("metadata") if isinstance(data, dict) else {}
     if not isinstance(metadata, dict):
         metadata = {}
+    results = []
     for item in candidates:
         timed = item.get("timed") or []
         if not isinstance(timed, list):
@@ -713,11 +716,24 @@ def _lyrics_liriqo(track: dict):
             source_url = "https://github.com/AlFarrizi-Studio/LiriQo"
         sync_level = str(item.get("syncLevel") or "").lower()
         quality = 4 if sync_level == "word" else 3 if sync_level == "line" else 2
-        return _lyrics_result(
+        result = _lyrics_result(
             lines, source, source_url, synced=True, quality=quality,
             match="metadata", duration=item.get("duration") or (metadata or {}).get("duration"),
         )
-    return None
+        if result:
+            provider_key = re.sub(r"[^a-z0-9]+", "_", provider.lower()).strip("_") or "unknown"
+            result["sourceKey"] = "liriqo:" + provider_key
+            results.append(result)
+    return results
+
+
+def _lyrics_liriqo(track: dict):
+    candidates = _lyrics_liriqo_candidates(track)
+    return max(candidates, key=lambda item: _lyrics_rank(item, track), default=None)
+
+
+def _lyrics_liriqo_full(track: dict):
+    return _lyrics_liriqo_candidates(track, full=True)
 
 
 LYRICS_PROVIDERS = (
@@ -736,15 +752,33 @@ def _lyrics_cache_key(track: dict) -> str:
     return track.get("videoId", "") + "|" + str(track.get("title", "")) + "|" + str(track.get("author", ""))
 
 
+def _lyrics_candidates_cache_key(track: dict, *, full=False) -> str:
+    key = _lyrics_cache_key(track)
+    return key + ("|full" if full else "")
+
+
 def _lyrics_rank(item: dict, track: dict):
     match_rank = {"metadata": 0, "exact": 1, "video": 2}
     expected_duration = track.get("duration") or 0
     delta = _lyrics_duration_delta({"duration": item.get("duration")}, expected_duration)
     duration_fit = delta is not None and delta <= _lyrics_duration_tolerance(expected_duration)
+    lines = item.get("lines") or []
+    times = [
+        float(line["time"])
+        for line in lines
+        if line.get("time") is not None
+        and isinstance(line.get("time"), (int, float))
+        and math.isfinite(float(line["time"]))
+    ]
+    try:
+        expected_seconds = float(expected_duration or 0)
+    except (TypeError, ValueError):
+        expected_seconds = _lyrics_time(expected_duration) or 0.0
+    coverage = min(max(times) / expected_seconds, 1.0) if times and expected_seconds > 0 else 0.0
     return (
-        bool(item.get("synced")), match_rank.get(item.get("match"), 0),
-        duration_fit, -delta if delta is not None else float("-inf"),
-        item.get("quality", 1), min(len(item.get("lines", [])), 100),
+        bool(item.get("synced")), min(len(lines), 250), coverage, duration_fit,
+        -delta if delta is not None else float("-inf"),
+        match_rank.get(item.get("match"), 0), item.get("quality", 1),
     )
 
 
@@ -767,15 +801,17 @@ def _rank_unique_lyrics_candidates(candidates: list[dict], track: dict) -> list[
 
 def _finish_lyrics_provider(cache_key: str, lookup_id: str, track: dict,
                             source_key: str, provider, future) -> None:
-    candidate = None
+    new_candidates = []
     failed = False
     try:
-        candidate = future.result()
-        if _usable_lyrics(candidate):
+        result = future.result()
+        provider_candidates = result if isinstance(result, list) else [result]
+        for candidate in provider_candidates:
+            if not _usable_lyrics(candidate):
+                continue
             candidate = dict(candidate)
-            candidate["sourceKey"] = source_key
-        else:
-            candidate = None
+            candidate.setdefault("sourceKey", source_key)
+            new_candidates.append(candidate)
     except Exception as exc:
         failed = True
         print(f"[lyrics-options] {provider.__name__} failed: {type(exc).__name__}")
@@ -785,11 +821,9 @@ def _finish_lyrics_provider(cache_key: str, lookup_id: str, track: dict,
         if not cached or len(cached) < 7 or cached[6] != lookup_id:
             return
         candidates = list(cached[1])
-        if candidate and not any(
-            (item.get("sourceKey") or item.get("source")) == source_key
-            for item in candidates
-        ):
-            candidates.append(candidate)
+        seen = {item.get("sourceKey") or item.get("source") for item in candidates}
+        candidates.extend(candidate for candidate in new_candidates
+                          if (candidate.get("sourceKey") or candidate.get("source")) not in seen)
         candidates = _rank_unique_lyrics_candidates(candidates, track)
         failed_sources = cached[3] + int(failed)
         outstanding = max(0, cached[5] - 1)
@@ -797,17 +831,17 @@ def _finish_lyrics_provider(cache_key: str, lookup_id: str, track: dict,
             time.time(), candidates, outstanding == 0, failed_sources,
             cached[4], outstanding, lookup_id,
         )
-        if candidate:
+        if new_candidates:
             # A previous fast miss must not hide a result returned by a slow provider.
-            LYRICS_CACHE.pop(cache_key, None)
+            LYRICS_CACHE.pop(_lyrics_cache_key(track), None)
 
 
-def find_lyrics_candidates(track: dict):
+def find_lyrics_candidates(track: dict, *, full=False):
     """Find alternate synchronized lyric sources on demand for the host picker."""
     video_id = track.get("videoId", "")
     if not VIDEO_ID_RE.fullmatch(video_id or ""):
         return []
-    cache_key = _lyrics_cache_key(track)
+    cache_key = _lyrics_candidates_cache_key(track, full=full)
     now = time.time()
     with LYRICS_CACHE_LOCK:
         cached = LYRICS_CANDIDATES_CACHE.get(cache_key)
@@ -816,9 +850,13 @@ def find_lyrics_candidates(track: dict):
         if cached and now - cached[0] < cached_ttl:
             return cached[1]
 
+    providers = tuple(
+        (_lyrics_liriqo_full if full and source_key == "liriqo" else provider, source_key)
+        for provider, source_key in LYRICS_PROVIDERS
+    )
     futures = {
         LYRICS_CANDIDATES_POOL.submit(provider, track): (provider, source_key)
-        for provider, source_key in LYRICS_PROVIDERS
+        for provider, source_key in providers
     }
     done, pending = wait(futures, timeout=5.5)
     candidates = []
@@ -826,10 +864,13 @@ def find_lyrics_candidates(track: dict):
     for future in done:
         provider, source_key = futures[future]
         try:
-            candidate = future.result()
-            if _usable_lyrics(candidate):
+            result = future.result()
+            provider_candidates = result if isinstance(result, list) else [result]
+            for candidate in provider_candidates:
+                if not _usable_lyrics(candidate):
+                    continue
                 candidate = dict(candidate)
-                candidate["sourceKey"] = source_key
+                candidate.setdefault("sourceKey", source_key)
                 candidates.append(candidate)
         except Exception as exc:
             failed_sources += 1
@@ -890,7 +931,7 @@ def find_lyrics(track: dict):
         LYRICS_CACHE[cache_key] = (now, result)
     return result
 
-# ---------------- ความปลอดภัย: hash + กันเดาสุ่ม ----------------
+# ---------------- Security: password hashing and brute-force protection ----------------
 
 def _hash_token(token: str) -> str:
     return hashlib.sha256(("fs.tok." + (token or "")).encode("utf-8")).hexdigest()
@@ -909,7 +950,7 @@ def _verify_password(password: str, saved) -> bool:
             key = hashlib.scrypt((password or "").encode("utf-8"), salt=salt, n=2 ** 14, r=8, p=1, maxmem=2 ** 25)
             return secrets.compare_digest(key.hex(), saved["hash"])
         if isinstance(saved, str) and saved:
-            # ห้องเก่าที่ยังเก็บรหัสแบบเดิม (เคลื่อนย้ายอัตโนมัติ)
+            # Automatically migrate rooms that still use the legacy plain-text password format.
             return secrets.compare_digest(saved, password or "")
     except Exception:  # noqa: BLE001
         return False
@@ -946,7 +987,7 @@ LOCK = threading.Lock()
 
 
 def room_key(name: str) -> str:
-    # case-sensitive: เก็บชื่อตามที่พิมพ์ (ตัดเฉพาะช่องว่างหน้า-หลัง)
+    # Room names are case-sensitive; preserve spelling and trim surrounding whitespace only.
     return (name or "").strip()[:40]
 
 
@@ -958,7 +999,7 @@ def valid_name(name: str) -> bool:
         return False
     if any(ord(c) < 32 or ord(c) == 127 for c in n):
         return False
-    if n.strip(".") == "":   # ".", ".." ฯลฯ
+    if n.strip(".") == "":   # Reject names made only of dots, such as "." or "..".
         return False
     return True
 
@@ -967,7 +1008,7 @@ def new_room(key: str, password: str) -> dict:
     return {
         "key": key,
         "password": password,
-        "host_token_hash": "",   # เก็บเฉพาะค่า hash — ตัวจริงออกให้ตอน claim เท่านั้น
+        "host_token_hash": "",   # Store only the hash; reveal the raw token only when claimed.
         "host_seen": time.time(),
         "queue": [],
         "now": None,
@@ -1022,7 +1063,7 @@ SAVE_LK = threading.Lock()
 
 
 def schedule_save() -> None:
-    """หน่วงการเขียนไฟล์ (อย่างน้อย ~5 วิ/ครั้ง) — เร็วขึ้นทุกคำสั่ง ข้อมูลยังปลอดภัย"""
+    """Debounce disk writes to roughly once every five seconds while keeping each update safe."""
     global SAVE_TIMER
     with SAVE_LK:
         if SAVE_TIMER is None:
@@ -1148,11 +1189,11 @@ def load_rooms():
         room.update({k: v for k, v in snap.items() if k not in ("cond",)})
         room["cond"] = threading.Condition()
         room["seen"] = {}
-        # อัปเกรดข้อมูลเก่า: โทเคนดิบ -> hash
+        # Migrate legacy data from raw tokens to hashes.
         if snap.get("host_token") and not room.get("host_token_hash"):
             room["host_token_hash"] = _hash_token(snap["host_token"])
         room.pop("host_token", None)
-        # อัปเกรดรหัสผ่านห้องเก่า (plain) เป็น hash ทันทีที่โหลด
+        # Hash a legacy plain-text room password as soon as it is loaded.
         if isinstance(room.get("password"), str):
             room["password"] = _hash_password(room["password"])
         adm = room.get("admins") or {}
@@ -1367,7 +1408,7 @@ def _num_dur(value):
 
 
 def enrich_item(room: dict, item: dict) -> None:
-    """ดึงชื่อ/ปกจริงแบบเบื้องหลัง แล้วเด้งอัปเดตให้ทุกจอ (ไม่ขวางคิว)"""
+    """Fetch the canonical title and artwork in the background, then update every screen without delaying the queue."""
     def work():
         try:
             vid = item["videoId"]
@@ -1403,31 +1444,31 @@ def make_item(info: dict, client_id: str) -> dict:
 
 
 # --------------------------------------------------------------------------- #
-# Autoplay: คิวหมดแล้วหาเพลงต่อเอง
+# Autoplay: find another song when the queue is empty.
 # --------------------------------------------------------------------------- #
 
-AUTO_HISTORY = 50          # จำเพลงที่เล่นล่าสุด กันวนซ้ำ
-AUTO_MIN_SECS = 60         # ตัด Shorts / คลิปสั้น
-AUTO_MAX_SECS = 600        # ตัดคลิปรวมเพลง / ไลฟ์
+AUTO_HISTORY = 50          # Remember recent tracks to avoid repeats.
+AUTO_MIN_SECS = 60         # Exclude Shorts and other short clips.
+AUTO_MAX_SECS = 600        # Exclude compilations and long live streams.
 AUTO_RETRY_SECS = 15
 AUTO_SOURCE_TIMEOUT_SECS = 6
 AUTO_SEARCH_TIMEOUT_SECS = 25
-AUTO_SPREAD = 5            # พยายามไม่ซ้ำศิลปินกับกี่เพลงล่าสุด
-AUTO_BUSY: set = set()     # ไม่เก็บลง rooms.json
+AUTO_SPREAD = 5            # Avoid artists from this many recent tracks when possible.
+AUTO_BUSY: set = set()     # Kept in memory; not saved to rooms.json.
 AUTO_FAILED: dict = {}
 AUTO_RETRY_TIMERS: dict = {}
 AUTO_LOCK = threading.Lock()
 
 
 def _title_key(title: str) -> str:
-    """ย่อชื่อเพลงไว้เทียบ กันได้เพลงเดิมที่อัปโหลดคนละคลิป"""
+    """Normalize a title so duplicate songs uploaded as different clips can be detected."""
     t = re.sub(r"\([^)]*\)|\[[^\]]*\]|【[^】]*】", "", (title or "").lower())
     t = re.split(r"\bofficial\b|\bmv\b|\|", t)[0]
     return re.sub(r"[\s\-_/.,'\"!?:]+", "", t)
 
 
 def _panel_items(data) -> list:
-    """ดึงรายการเพลงจากผลของ YouTube / YouTube Music"""
+    """Extract song entries from YouTube or YouTube Music responses."""
     found = []
 
     def walk(node):
@@ -1456,7 +1497,7 @@ def _panel_items(data) -> list:
 
 
 def yt_radio(video_id: str, timeout: float = 12) -> list:
-    """วิทยุของ YouTube Music: เพลงแนวใกล้กัน หลายศิลปิน"""
+    """Fetch a YouTube Music radio mix with similar songs from different artists."""
     body = {
         "context": {"client": {"clientName": "WEB_REMIX", "clientVersion": "1.20240101.01.00",
                                "hl": "th", "gl": "TH"}},
@@ -1475,7 +1516,7 @@ def yt_radio(video_id: str, timeout: float = 12) -> list:
 
 
 def yt_mix(video_id: str, timeout: float = 12) -> list:
-    """รายการ Mix ที่ YouTube จัดต่อจากคลิปนี้ (สำรอง)"""
+    """Fetch YouTube's Mix playlist for this clip as a fallback."""
     url = f"https://www.youtube.com/watch?v={video_id}&list=RD{video_id}"
     req = urllib.request.Request(
         url,
@@ -1490,7 +1531,7 @@ def yt_mix(video_id: str, timeout: float = 12) -> list:
 
 
 def _artist_keys(song: dict):
-    """คืน (ชื่อช่อง, ท่อนต่าง ๆ ของชื่อคลิป) ไว้เดาว่าเป็นศิลปินเดียวกันไหม"""
+    """Return the channel name and title fragments used to identify the artist."""
     squash = lambda t: re.sub(r"[\s_.,'\"!?:]+", "", t)
     author = (song.get("author") or "").lower()
     author = squash(re.sub(r"- topic$|official|vevo|channel", "", author.strip()))
@@ -1510,7 +1551,7 @@ def _same_artist(a: dict, b: dict) -> bool:
 
 
 def find_next_song(seed: dict, history: list):
-    """สุ่มเพลงแนวเดียวกับเพลงล่าสุด โดยเลี่ยงศิลปินที่เพิ่งเล่น"""
+    """Choose a song similar to the latest track while avoiding recently played artists."""
     deadline = time.monotonic() + AUTO_SEARCH_TIMEOUT_SECS
 
     def request_timeout():
@@ -1542,7 +1583,7 @@ def find_next_song(seed: dict, history: list):
             if r["videoId"] not in seen:
                 seen.add(r["videoId"])
                 pool.append(r)
-        # เข้มก่อน (ไม่ซ้ำหลายเพลงหลัง) แล้วค่อยผ่อนเป็นไม่ซ้ำเพลงล่าสุด
+        # First avoid artists from several recent tracks, then relax to the latest track only.
         for spread in (AUTO_SPREAD, 1):
             recent = history[-spread:]
             good = [r for r in pool if not any(_same_artist(r, h) for h in recent)]
@@ -1600,7 +1641,7 @@ def find_next_song(seed: dict, history: list):
 
 
 def take_auto(room: dict):
-    """หยิบเพลงที่เตรียมไว้ (ถ้ายังตรงกับเพลงล่าสุด)"""
+    """Take the prepared song if it still matches the latest track."""
     ready = room.pop("auto_next", None)
     history = room.get("history") or []
     if ready and history and ready["seed"] == history[-1]["videoId"]:
@@ -1642,7 +1683,7 @@ def _schedule_autoplay_retry(room: dict, seed_id: str) -> None:
 
 
 def maybe_autoplay(room: dict) -> None:
-    """เรียกทุกครั้งที่ห้องเปลี่ยน: จดประวัติ, เตรียมเพลงถัดไปล่วงหน้า, เริ่มเล่นถ้าจอว่าง"""
+    """Record room changes, prepare the next song, and start it if the player is idle."""
     with room["cond"]:
         if room["closed"]:
             return
@@ -1651,7 +1692,7 @@ def maybe_autoplay(room: dict) -> None:
         if now:
             entry = {"videoId": now["videoId"], "title": now["title"], "author": now.get("author", "")}
             if history and history[-1]["videoId"] == now["videoId"]:
-                history[-1] = entry          # ชื่อจริงอาจเพิ่งดึงมาได้
+                history[-1] = entry          # The canonical title may have just been fetched.
             else:
                 history.append(entry)
                 del history[:-AUTO_HISTORY]
@@ -1796,7 +1837,7 @@ def cleanup_worker():
                 elif room.get("host_token_hash") and room["host_seen"] and now - room["host_seen"] > HOST_TIMEOUT:
                     close_room(room, "timeout")
                 else:
-                    maybe_autoplay(room)    # ลองใหม่ถ้าหาเพลงรอบก่อนไม่สำเร็จ
+                    maybe_autoplay(room)    # Retry if the previous recommendation search failed.
             except Exception:  # noqa: BLE001
                 traceback.print_exc()
 
@@ -1940,7 +1981,16 @@ class Handler(BaseHTTPRequestHandler):
                         "lookup": {"reason": "missing_video", "queries": []},
                     })
                 if query.get("sources") == "1":
-                    return self._json(200, {"candidates": find_lyrics_candidates(current)})
+                    candidates = find_lyrics_candidates(current, full=True)
+                    sources_cache_key = _lyrics_candidates_cache_key(current, full=True)
+                    with LYRICS_CACHE_LOCK:
+                        sources_state = LYRICS_CANDIDATES_CACHE.get(sources_cache_key)
+                    complete = bool(sources_state and len(sources_state) > 2 and sources_state[2])
+                    pending = sources_state[5] if sources_state and len(sources_state) > 5 else 0
+                    return self._json(200, {
+                        "candidates": candidates,
+                        "lookup": {"complete": complete, "pending": pending},
+                    })
                 result = find_lyrics(current)
                 if result:
                     return self._json(200, result)
@@ -2070,7 +2120,7 @@ class Handler(BaseHTTPRequestHandler):
                     vid = body["videoId"]
                 else:
                     return self._json(400, {"error": "ไม่มีเพลงให้เพิ่ม"})
-                # ข้อมูลที่หน้าเว็บส่งมา (ผลค้นหา) หรือคิวที่เคยเจอ = ใช้เลย ไม่ต้องรอเน็ต
+                # Use search-result or previously queued metadata immediately without a network lookup.
                 cached = meta_cached(vid)
                 if not cached and body.get("title"):
                     cached = {
@@ -2085,7 +2135,7 @@ class Handler(BaseHTTPRequestHandler):
                     if info.get("title"):
                         meta_store(vid, info)
                 else:
-                    # ตอบทันทีด้วยข้อมูลพื้นฐาน แล้วค่อยเติมชื่อจริงเบื้องหลัง
+                    # Respond immediately with basic metadata, then fetch the canonical title in the background.
                     info = {
                         "videoId": vid,
                         "title": "YouTube video " + vid,
@@ -2097,7 +2147,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(413, {"error": "คิวเต็มแล้ว"})
                 item = make_item(info, client_id)
                 if not cached:
-                    enrich_item(room, item)   # เติมชื่อ/ปกจริงเบื้องหลัง ไม่ขวางการตอบ
+                    enrich_item(room, item)   # Fetch the canonical title and artwork without delaying the response.
                 with room["cond"]:
                     if not room.get("accepting", True):
                         return self._json(403, {"error": "ห้องปิดรับเพลงชั่วคราว"})
@@ -2192,7 +2242,7 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 if not password:
                     return self._json(400, {"error": "ต้องตั้งรหัสผ่าน"})
-                rl_tag = f"pw|{key}"   # คิดรวมทั้งระบบ (ไม่แยกราย IP — เหมาะกับเน็ตที่ใช้ IP ร่วมกัน)
+                rl_tag = f"pw|{key}"   # Apply the limit across the service, not per IP (shared networks may share an IP).
                 if rate_limited(rl_tag):
                     return self._json(429, {"error": "ลองอีกครั้งในอีกสักครู่"})
                 room = get_room(key)
@@ -2234,7 +2284,7 @@ class Handler(BaseHTTPRequestHandler):
                     room["auto_status"] = "off"
                 elif room.get("auto_status") == "off":
                     room["auto_status"] = "idle"
-                room["admins"] = {}   # โทเคนผู้ดูแลชุดเก่าหมดอายุแบบเงียบ ไม่ต้องแจ้งใคร
+                room["admins"] = {}   # Silently expire old admin tokens.
                 host_raw = secrets.token_urlsafe(16)
                 room["host_token_hash"] = _hash_token(host_raw)
                 room["host_seen"] = time.time()
@@ -2353,7 +2403,7 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/fs/admin/login":
                 room = get_or_die(body.get("room", ""))
-                rl_tag = f"pw|{room['key']}"   # ชุดเดียวกับการเปิดห้อง นับรวมกัน
+                rl_tag = f"pw|{room['key']}"   # Share the same rate-limit bucket as room creation.
                 if rate_limited(rl_tag):
                     return self._json(429, {"error": "ลองอีกครั้งในอีกสักครู่"})
                 if not _verify_password(body.get("password", ""), room["password"]):

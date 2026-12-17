@@ -1,4 +1,4 @@
-"""FakSong: ข้อความฝากเพลง, อีโมจิ, โหวตดันคิว/ข้าม, สุ่มเพลง, สรุปงาน"""
+"""FakSong: song dedications, emoji reactions, queue votes, random picks, and event summaries."""
 import random, time
 from collections import Counter
 from pathlib import Path
@@ -26,7 +26,7 @@ def song_choices():
 
 def data(room):
     d = room.setdefault("fak", {})
-    # เติมคีย์ที่ขาด (ข้อมูลห้องที่บันทึกจากเวอร์ชันเก่า)
+    # Fill in missing keys for rooms saved by older versions.
     for k, v in (("n", 0), ("fx", []), ("names", {}), ("req", {}), ("love", {}),
                  ("song", {}), ("vote", {}), ("cool", {}), ("skip", [None, []])):
         d.setdefault(k, v)
@@ -68,7 +68,7 @@ def handle(h, path, q, get_room, bump, search, advance, online):
         now = room["now"]
         nid = now["id"] if now else None
         if d["skip"][0] != nid:
-            d["skip"] = [nid, []]  # ใช้ list เพราะ set บันทึกลง JSON ไม่ได้
+            d["skip"] = [nid, []]  # Use a list because sets cannot be serialized to JSON.
         percent = max(1, min(100, int(room.get("vote_percent", 50))))
         online_count = max(0, int(online(room)))
         voters = max(1, online_count)

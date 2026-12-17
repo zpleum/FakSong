@@ -1,5 +1,5 @@
-/* FakSong — ระบบสลับภาษา TH/EN (default: TH)
-   แปลข้อความทั้งหน้าอัตโนมัติ + ปุ่มลูกโลก (มีตัว v/^ บอกสถานะเมนู) */
+/* FakSong — TH/EN language switcher (default: TH).
+   Translates page text and provides a globe button with a menu-state indicator. */
    (function () {
     "use strict";
   
@@ -8,9 +8,9 @@
     try { LANG = localStorage.getItem(LS_KEY) || "th"; } catch (_) {}
     if (LANG !== "en") LANG = "th";
   
-    // ---- ดิกชันนารี: ไทย -> อังกฤษ (key = ข้อความไทยที่ใช้จริงในเว็บ) ----
+    // ---- Dictionary: Thai to English (keys are the Thai strings used in the UI). ----
     const MAP = {
-      // ทั่วไป
+      // General.
       "ชื่อห้อง": "Room name",
       "รหัสห้อง": "Room password",
       "รหัสห้อง (ถ้าเป็นห้องใหม่ ตั้งเองได้เลย)": "Room password (for a new room, pick your own)",
@@ -89,13 +89,13 @@
       "แสดง": "show",
       "ซ่อน": "hide",
   
-      // หน้าแรก
+      // Landing page.
       "ใส่ชื่อห้องที่ขึ้นบนจอใหญ่ หรือสแกน QR บนจอ": "Enter the room name shown on the big screen — or scan its QR",
       "เว็บเปิดเพลงร่วมกันผ่าน YouTube ให้ทุกคนเพิ่มเพลงเข้าคิวและโหวตจากมือถือ เหมาะสำหรับงานเลี้ยงและกิจกรรม": "A shared YouTube music room where everyone can add songs and vote from their phone — made for parties and events.",
       "ใส่ชื่อห้องที่ขึ้นบนจอใหญ่": "Enter the room name shown on the big screen",
       'หน้าใหม่ใช่ไหม? กดปุ่ม "จอใหญ่" (มุมขวาล่าง) เพื่อเริ่มห้อง': 'New here? Tap "Big screen" (bottom-right) to start a room',
   
-      // หน้าผู้ฟัง
+      // Guest page.
       "วางลิงก์ YouTube หรือพิมพ์ชื่อเพลง": "Paste a YouTube link or type a song name",
       "ลิงก์จะเข้าคิวทันที": "Links go straight to the queue",
       "ชื่อเพลงจะค้นจาก YouTube ให้เลือก": "Names are searched on YouTube for you to pick",
@@ -152,7 +152,7 @@
       "กำลังค้นใน YouTube…": "Searching YouTube…",
       "ไม่เจอเพลง ลองชื่ออื่นดูนะ": "Nothing found — try another name",
   
-      // หน้าจอใหญ่
+      // Host page.
       'อุปกรณ์นี้จะเป็น "จอใหญ่" ทุกคนจะเพิ่มเพลงมาขึ้นที่นี่': "This device becomes the big screen — everyone adds songs to it",
       "เปิดห้อง": "Open room",
       "เปิดห้องใหม่": "Open a new room",
@@ -165,7 +165,7 @@
       "แตะเพื่อเล่น": "Tap to play",
       "กำลังลองเล่นอีกครั้ง": "Trying to play again",
   
-      // ข้อความสถานะ/ข้อความแจ้ง
+      // Status and notification messages.
       "น่า": "",
       "หยุดรับเพลงชั่วคราว? (คิวเดิมยังอยู่)": "Stop accepting songs temporarily? (the queue stays)",
       "ล้างคิวทั้งหมดของห้องนี้?": "Clear the entire queue of this room?",
@@ -203,7 +203,7 @@
       "ใช้ตัวเล่นแบบง่าย ควบคุมด้วยปุ่มของ YouTube เอง": "Basic player mode — use YouTube's own controls",
       "เคล็ดลับ: ใช้ HTTPS เพื่อให้เล่นอัตโนมัติลื่น ๆ": "Tip: use HTTPS for smooth autoplay",
   
-      // ข้อความแจ้งจากระบบ (server)
+      // Server messages.
       "ไม่พบห้องชื่อนี้": "Room not found",
       "มีคนแย่งจอไป": "Someone took over the big screen",
       "ตกลง": "OK",
@@ -264,7 +264,7 @@
     }
   
     function translatePage() {
-      if (LANG !== "en") return;   // ไทยคือต้นฉบับ — ข้ามงานเดิน DOM ทั้งหมด (เร็วขึ้นทุกอัปเดต)
+      if (LANG !== "en") return;   // Thai is the source text; skip DOM traversal to keep updates fast.
       translateTree(document.body || document.documentElement);
       if (document.title) {
         if (!window.__origTitle) window.__origTitle = document.title;
@@ -272,7 +272,7 @@
       }
     }
   
-    // ---- ปุ่มเปลี่ยนภาษา: ลูกโลก + ภาษาปัจจุบัน + ตัว v/^ ----
+    // ---- Language button: globe, current language, and menu-state indicator. ----
     function injectSwitcher() {
       if (document.getElementById("langSw")) return;
       const wrap = document.createElement("div");
@@ -288,7 +288,7 @@
         '<button type="button" role="menuitemradio" data-lang="th">ไทย' + "</button>" +
         '<button type="button" role="menuitemradio" data-lang="en">English' + "</button>" +
         "</div>";
-      // ถ้ามี slot ในหัวหน้า (หน้าคิวเพลง) ให้ฝังในแถว, ไม่งั้นลอยมุมขวาบนตามปกติ
+      // Place the button in the guest-page header slot; otherwise keep it in the top-right corner.
       const slot = document.getElementById("langSlot");
       if (slot) {
         wrap.classList.add("inline");

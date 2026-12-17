@@ -18,7 +18,7 @@
     if (d.queue) render(d);
     return d;
   };
-  // ไอคอนเส้น (ค่าคงที่ในโค้ดเท่านั้น จึงใช้ innerHTML ได้)
+  // Line icons are static markup, so they can be assigned with innerHTML.
   const ICONS = {
     heart: "M12 20s-8-4.7-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.300 12 20 12 20z",
     flame: "M12 3c1 4 6 5.500 6 11a6 6 0 0 1-12 0c0-2.500 1.500-4 2.500-5 .3 2 1.200 2.800 2 3C10 9 10.500 6 12 3z",
@@ -36,7 +36,7 @@
     info: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 11v5M12 7.5v.7",
   };
   const REACT = { "\u2764\uFE0F": ["heart", "หัวใจ"], "\u{1F525}": ["flame", "ไฟ"], "\u{1F602}": ["laugh", "ขำ"], "\u{1F44F}": ["thumb", "ถูกใจ"], "\u{1F979}": ["star", "ประทับใจ"], "\u{1F389}": ["spark", "ฉลอง"] };
-  // ส่งค่า emoji เป็นรหัสให้เซิร์ฟเวอร์เหมือนเดิม (เขียนเป็น escape) แต่แสดงเป็นไอคอน
+  // Keep sending emoji codes to the server while displaying their icon versions.
   const icon = (name) => `<svg class="fak-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
   const label = (node, name, text) => {
     node.innerHTML = icon(name);
@@ -112,7 +112,7 @@
     }
   };
 
-  // dropdown แบบกำหนดเอง มี .value และ .set(options)
+  // Custom dropdown API with .value and .set(options).
   function dropdown(parent, label, onChange, options = {}) {
     const box = el("div", "fak-dd", "", parent);
     const head = btn("", () => toggle(menu.hidden), box, "fak-dd-head");
@@ -196,7 +196,7 @@
     const msgSheet = mkSheet(), qSheet = mkSheet();
     const sheet = msgSheet;
 
-    // ---------- ฝากข้อความ (พร้อมเพลงที่ต้องการ) ----------
+    // ---------- Song dedication (with an optional requested track) ----------
     el("h3", "", "ฝากข้อความขึ้นจอ", msgSheet);
     const name = el("input", "", "", msgSheet); name.placeholder = "ชื่อเล่น"; name.maxLength = 24;
     name.value = localStorage.getItem("fak.name") || "";
@@ -265,7 +265,7 @@
       if (paused && pick) setPick(null);
     };
 
-    // ---------- ดันคิว ----------
+    // ---------- Queue promotion ----------
     el("h3", "", "ดันคิว (แตะเพลงที่อยากฟังก่อน)", qSheet);
     list = el("div", "fak-list", "", qSheet);
     const dice = btn("", async () => {
@@ -303,7 +303,7 @@
     setOpen("");
     label(skip, "skip", "โหวตข้าม");
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.defaultPrevented && !e.target.closest(".fak-dd")) setOpen(""); });
-    // composedPath: ปุ่มใน dropdown ถูกวาดใหม่ตอนคลิก จึงใช้ contains ไม่ได้
+    // Dropdown buttons are recreated on click, so use composedPath instead of contains.
     document.addEventListener("click", (e) => {
       const path = e.composedPath();
       if (openNow && !path.includes(msgSheet) && !path.includes(qSheet) && !path.includes(dock)) setOpen("");

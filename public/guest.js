@@ -1,4 +1,4 @@
-/* FakSong — หน้าผู้ฟัง: เพิ่มเพลงเข้าคิว */
+/* FakSong — guest page: add songs to the queue. */
 (function () {
   const $ = (s) => document.querySelector(s);
   const store = {
@@ -42,7 +42,7 @@
     clearTimeout(t._kill);
     activeToasts.delete(t);
     t.classList.remove("show");
-    t.classList.add("dismiss"); /* fade-out พร้อมเฟดอินของใหม่ที่ตำแหน่งเดียวกัน (cross-fade ไม่ใช่ stack) */
+    t.classList.add("dismiss"); /* Cross-fade the new toast in place instead of stacking them. */
     t.addEventListener("transitionend", (e) => {
       if (e.propertyName === "opacity") t.remove();
     }, { once: true });
@@ -76,7 +76,7 @@
     if (!r.ok) {
       const msg = j.error || "เกิดข้อผิดพลาด";
       if ((r.status === 401 || (r.status === 403 && msg.includes("เฉพาะ"))) && adminToken) {
-        // สิทธิ์หมดอายุ (host เปลี่ยนรหัส/เปิดห้องใหม่) — เครื่องนี้เคยคุม จึงแจ้งเฉพาะที่นี่
+        // This device previously had admin access; report when the host changes the password or reopens the room.
         setAdmin("");
         toast("สิทธิ์ผู้ดูแลหมดอายุ", "err");
       }
@@ -87,7 +87,7 @@
   const cmd = (body) => api("/fs/host/cmd", Object.assign({ room: ROOM, token: adminToken }, body));
 
   // ---------------------------------------------------------------- //
-  // เพิ่มเพลง
+  // Add songs.
   // ---------------------------------------------------------------- //
   const looksLikeLink = (s) => /youtu\.?be|youtube\.com|^[\w-]{11}$/.test(s);
 
@@ -149,7 +149,7 @@
   };
 
   // ---------------------------------------------------------------- //
-  // แสดงผล
+  // Rendering.
   // ---------------------------------------------------------------- //
   function songRow(it, extra, num) {
     return `<div class="song ${it.mine ? "mine" : ""}">
@@ -190,7 +190,7 @@
   let lastSkipSeen = 0;
   let lastNowKey = null;
 
-  // อัปเดตเฉพาะข้อความสถานะ "กำลังเล่น / หยุดอยู่" (ไม่แตะลูบาร์/โครงสร้างเดิม)
+  // Update only the playing/paused label; leave the progress bar and surrounding markup intact.
   function updatePlayStateText() {
     const sp = $("#playStateText");
     if (!sp || !S) return;
@@ -199,7 +199,7 @@
     }`;
   }
 
-  // สร้าง/แทนที่ส่วน "กำลังเล่น" เฉพาะตอนจำเป็น — ไม่งั้น `<i id="prog">` ถูกทำลายแล้วบาร์กระชากทุกครั้งที่ state เด้ง
+  // Rebuild the now-playing block only when needed; otherwise replacing it destroys #prog and resets the progress bar on every state update.
   function renderNowBlock() {
     const el = $("#now");
     if (!el || !S) return;
@@ -229,7 +229,7 @@
   function render() {
     if (!S) return;
 
-    // แจ้งว่ามีคลิปเล่นไม่ได้ถูกข้าม (ข้ามทันที ไม่ลอง ไม่รอ)
+    // Report an unplayable clip that was skipped immediately without retries.
     if (S.lastSkip && S.lastSkip.at > lastSkipSeen) {
       lastSkipSeen = S.lastSkip.at;
       toast("ไม่สามารถเล่นวีดีโอได้", "err");
@@ -239,7 +239,7 @@
 
     const isStaff = !!adminToken;
 
-    // ปุ่มหยุด/เล่นในแถบผู้ดูแลใช้สถานะคำสั่งเดียวกับปุ่มบนจอใหญ่
+    // Keep the admin play/pause control in sync with the host control state.
     const ap = $("#adminPlayLabel");
     if (ap) {
       const playing = S.playback.requestedPlaying ?? S.playback.playing;
@@ -252,14 +252,14 @@
     const previousBtn = $("#adminPrevious");
     if (previousBtn) previousBtn.disabled = !S.played?.length;
 
-    // ปุ่มผู้ดูทำตามสถานะจริง: หยุดรับเพลง
+    // Reflect whether the room is currently accepting song requests.
     const accL = $("#adminAcceptLabel");
     if (accL) accL.textContent = window.t(S.accepting === false ? "เปิดรับเพลง" : "หยุดรับเพลง");
     const remoteSeek = $("#adminSeek"), remoteVolume = $("#adminVolume");
     if (remoteSeek) remoteSeek.disabled = !S.now || !(S.playback.dur || S.now.duration);
     if (remoteVolume) remoteVolume.disabled = !S.now;
 
-    // ช่วงหยุดรับเพลง: ปิดช่องเพิ่มของคนฟัง พร้อมข้อความบอกเหตุผล
+    // Disable guest song-entry fields and explain why while requests are paused.
     const locked = S.accepting === false;
     if (locked) {
       const res = $("#results");
@@ -305,7 +305,7 @@
   function tick() {
     if (!S || !S.now) return;
     const pb = S.playback;
-    // นับเวลาเฉพาะตอนที่จอใหญ่กำลังเล่นจริงเท่านั้น
+    // Advance the timer only while the host screen is actually playing.
     const running = pb.playing && S.hostActive !== false;
     const pos = pb.pos + (running ? Math.max(0, Date.now() / 1000 - pb.at) : 0);
     const dur = pb.dur || S.now.duration || 0;
@@ -384,15 +384,15 @@
   });
 
   // ---------------------------------------------------------------- //
-  // คู่มือ — แสดงอัตโนมัติทุกครั้งที่เปิดหน้า
+  // Automatically show the guide whenever the page opens.
   // ---------------------------------------------------------------- //
   const guide = $("#guide");
   guide.open = true;
 
   // ---------------------------------------------------------------- //
-  // จอใหญ่ + ผู้ดูแล
+  // Host screen and admin controls.
   // ---------------------------------------------------------------- //
-  // ปุ่มชื่อห้อง: เป็นปุ่ม (มี v/^ + กดเปิด) เฉพาะตอนชื่อยาวจนต้องตัด "..."
+  // Make the room-name control expandable only when the name is truncated.
   const roomSw = $("#roomSw");
   function updateRoomBtn() {
     const lbl = $("#roomNameLbl");
@@ -408,7 +408,7 @@
   $("#roomBtn").addEventListener("click", (e) => {
     e.stopPropagation();
     const btn = $("#roomBtn");
-    if (btn.classList.contains("plain")) return;   // ชื่อโชว์ครบ = ไม่ใช่ปุ่ม กดไม่ทำอะไร
+    if (btn.classList.contains("plain")) return;   // A fully visible name is not interactive.
     const menu = $("#roomMenu");
     const open = menu.classList.toggle("hidden") === false;
     roomSw.classList.toggle("open", open);
@@ -429,7 +429,7 @@
     adminToken = token || "";
     store.set("fs.admin." + ROOM, adminToken);
     if (wasAdmin && !adminToken) {
-      // ออกจากโหมดผู้ดูแล: ล้างผลค้นหา/ช่องพิมพ์ แล้วให้กติกาคนฟัง (รวมล็อกคิว) ทำงานตามปกติ
+      // On admin exit, clear search results and input so guest rules, including queue limits, apply normally.
       const res = $("#results");
       if (res) res.innerHTML = "";
       const qEl = $("#q");
@@ -477,7 +477,7 @@
     }
   });
 
-  // หน้าสำรอง (ชื่อห้องผิด / ห้องถูกปิด)
+  // Fallback page for an invalid room name or a closed room.
   // ---------------------------------------------------------------- //
   function showClosed(reason, entering = false) {
     if (closed) return;
@@ -513,7 +513,7 @@
   };
 
   // ---------------------------------------------------------------- //
-  // อัปเดตสด (SSE)
+  // Live updates (SSE).
   // ---------------------------------------------------------------- //
   let es = null;
   let reconnectTimer = null;

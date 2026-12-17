@@ -35,12 +35,12 @@ body {
 }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; }
-/* ทุกรูปมุมมน */
+/* Use rounded corners for images. */
 img { border-radius: 12px; }
 .hidden { display: none !important; }
 .muted { color: var(--muted); }
 
-/* ซ่อน indicator แต่ยังเลื่อนได้เหมือนเดิม */
+/* Hide scroll indicators while keeping scrolling enabled. */
 * { scrollbar-width: none; -ms-overflow-style: none; }
 ::-webkit-scrollbar { display: none; width: 0; height: 0; background: transparent; }
 
@@ -87,7 +87,7 @@ img { border-radius: 12px; }
 }
 
 /* ---------- song rows ---------- */
-/* song row — ชื่อคลิปแสดงครบทุกบรรทัด ปุ่มควบคุมอยู่แถวล่าง */
+/* Song rows show the full title, with controls on a separate line. */
 .song {
   display: flex; flex-wrap: wrap; gap: 12px;
   align-items: flex-start; padding: 10px; border-radius: 12px;
@@ -124,7 +124,7 @@ img { border-radius: 12px; }
 .bar > i {
   display: block; height: 100%; width: 0;
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  transition: none;   /* set ค่าความกว้างตรง ๆ ไม่มีไล่เลื่อน/animation */
+  transition: none;   /* Set the width directly without interpolation or animation. */
 }
 
 .empty {
@@ -142,7 +142,7 @@ img { border-radius: 12px; }
   box-shadow: 0 16px 40px rgba(7, 7, 7, 0.5);
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-/* เลื่อนลงกลับไปด้านล่างตอน dismiss — slide ขึ้น/ลงจากขอบล่างตามต้องการ */
+/* Move the toast back toward the bottom edge when it is dismissed. */
 .toast.dismiss { opacity: 0; transform: translateX(-50%) translateY(20px); }
 .toast .tic {
   width: 1.4em; height: 1.4em; flex: none;
@@ -277,7 +277,7 @@ h2.sec {
 .steps { align-items: start; }
 .steps figure { margin: 0; text-align: center; min-width: 0; }
 .steps img {
-  width: 100%; height: auto;         /* กรอบเท่ากับสัดส่วนของภาพนั้น ๆ ไปเลย — ไม่มีช่องว่าง ไม่ตัด */
+  width: 100%; height: auto;         /* Preserve the image's aspect ratio without gaps or cropping. */
   border-radius: 16px; border: 1px solid var(--line);
   display: block; background: #ffffff;
 }
@@ -323,11 +323,11 @@ h2.sec {
 .stage-col {
   min-width: 0; min-height: 0;
   display: grid;
-  grid-template-rows: auto auto;   /* stage ความสูงถูกตั้งโดย JS ให้เท่ากับกรอบ QR, controls คงเนื้อหาเดิม */
-  align-content: start;            /* พื้นที่ว่างปล่อยโล่งไว้ด้านล่าง */
+  grid-template-rows: auto auto;   /* JavaScript sizes the stage to the QR card; controls keep their content height. */
+  align-content: start;            /* Leave the remaining space empty below the panels. */
   gap: var(--host-gap);
 }
-/* โหมดซ่อนคิว/เต็มจอจำลอง: ไม่มีคิวฝั่งขวาให้เทียบ → วิดีโอยืดเต็มพื้นที่เหมือนเดิม */
+/* With the queue hidden or simulated fullscreen enabled, expand the video to fill the available space. */
 .stage-wrap.solo .stage-col, body.immersive .stage-col {
   grid-template-rows: minmax(0, 1fr) auto;
   align-content: stretch;
@@ -339,7 +339,7 @@ h2.sec {
   background: #050505; border: 1px solid var(--line); border-radius: 18px;
   overflow: hidden;
 }
-/* ความสูงเริ่มต้นก่อน JS วัดกรอบ QR จริง — เฉพาะโหมดสองคอลัมน์ ไม่รบกวน solo/immersive ที่ต้องยืดเต็มแถว */
+/* Provide an initial height before JavaScript measures the QR card; apply only to the two-column layout. */
 body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
 .stage iframe, .stage #player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .stage iframe.plain { z-index: 1; }
@@ -348,7 +348,7 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
   z-index: 6; font-size: 18px; padding: 14px 26px;
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
 }
-/* กัน `.btn:active` (transform: scale) ล้างค่า translate(-50%,-50%) ที่จัดกลางไว้ — ไม่งั้นกดปุ่มแล้วเด้งออกนอกกลาง */
+/* Preserve centering when the active button scale transform is applied. */
 .tapplay:active { transform: translate(-50%, -50%) scale(0.96); }
 
 #idle {
@@ -469,7 +469,7 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
 .qr-wrap.idleqr-wrap { width:min(320px,60%,52cqh); }
 .qr-wrap.joinqr-wrap { width:min(384px,100%,36dvh); }
 
-/* แผ่นกระจกที่อยู่หลัง QR จะเห็นเมื่อ QR จางออก */
+/* Reveal the glass surface behind the QR when the code fades out. */
 .qr-wrap::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; background:var(--popup-bg); border:1px solid var(--popup-border); box-shadow:inset 0 1px 0 rgba(255,255,255,.10); opacity:0; transition:opacity .35s ease; }
 .qr-wrap .qr { display:block; width:100%; transition:opacity .35s ease, filter .35s ease, transform .5s var(--qr-ease); }
 
@@ -483,7 +483,7 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
 .qr-hidden .qr-wrap .qr { opacity:0; filter:blur(14px); transform:scale(.94); }
 .qr-hidden .qr-toggle { opacity:1; }
 
-/* ลิงก์: เปลี่ยนแค่สี ไม่เปลี่ยนขนาดกล่อง เลย์เอาต์จึงไม่กระตุก */
+/* Hide the link by changing its color without resizing the layout. */
 .qr-link { position:relative; transition:color .25s ease; }
 .qr-link::after { content:""; position:absolute; left:50%; top:50%; width:60%; height:6px; border-radius:99px; background:rgba(255,255,255,.14); transform:translate(-50%,-50%) scaleX(.4); opacity:0; pointer-events:none; transition:opacity .25s ease, transform .4s cubic-bezier(.22,1,.36,1); }
 .qr-hidden .qr-link { color:transparent; user-select:none; pointer-events:none; }
@@ -506,7 +506,7 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
   background: rgba(5, 5, 5, 0.94); display: grid; place-items: center; place-items: safe center;
   padding: 20px; overflow-y: auto;
 }
-/* dialog "มีคนแย่งจอไป" — ครอบทุกอย่าง ปุ่ม "ตกลง" ปิดแล้วกลับหน้าเปิดห้อง */
+/* The host-takeover dialog covers the page; its confirmation button returns to room setup. */
 .takeover {
   position: fixed; inset: 0; z-index: 70;
   background: rgba(5, 5, 5, 0.82);
@@ -569,7 +569,7 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
 }
 .chipbtn:hover { background: rgba(67, 165, 255, 0.26); }
 
-/* icons (replace emoji) — ขนาดเท่าฟอนต์เสมอ */
+/* Icons replace emoji and scale with the surrounding text. */
 .ic {
   width: 1em; height: 1em; flex: none;
   vertical-align: -0.12em;
@@ -577,7 +577,7 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
   stroke-linecap: round; stroke-linejoin: round;
 }
 .ic.solid { fill: currentColor; stroke: none; }
-/* ตัวคั่นแบบ "เว้นว่าง" แทนจุด/ขีดกลาง — เว้นเท่า space เดียว */
+/* Use a small blank separator instead of a dot or dash. */
 .sep { display: inline-block; width: 4px; }
 
 /* responsive */
@@ -599,7 +599,7 @@ body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
   .steps { grid-template-columns: minmax(0, 1fr); }
   .steps figure { max-width: 340px; margin: 0 auto; }
 }
-/* ---------- แสดงผลพอดีทุกขนาดจอ: ขยาย/ย่ออัตโนมัติ ---------- */
+/* ---------- Responsive sizing ---------- */
 img { max-width: 100%; height: auto; }
 .song img { height: auto; }
 
@@ -660,12 +660,12 @@ h2.sec { font-size: clamp(11px, 0.55vw + 8px, 15px); }
   .langmenu { min-width: 164px; }
 }
 
-/* ข้อความปุ่มคู่มือเมื่อใช้ภาษาอังกฤษ */
+/* Guide button label when English is selected. */
 html[lang="en"] .guide summary::after { content: 'show'; }
 html[lang="en"] .guide[open] summary::after { content: 'hide'; }
 
 
-/* ปุ่มออกห้อง: แดง มีแค่ไอคอน */
+/* Icon-only red leave-room button. */
 .leavebtn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 42px; height: 42px; padding: 0;
@@ -678,25 +678,25 @@ html[lang="en"] .guide[open] summary::after { content: 'hide'; }
 .leavebtn:active { transform: scale(0.94); }
 .leavebtn .ic { width: 19px; height: 19px; margin: 0; }
 
-/* ปุ่มภาษาแบบฝังในหัวหน้า (ไม่ลอยทับใคร) */
+/* Inline language button in the page header. */
 .langsw.inline { position: relative; top: auto; right: auto; z-index: 40; }
 .langsw.inline .langmenu { top: calc(100% + 8px); right: 0; }
 .roomgroup { position: relative; }
 
-/* ปุ่ม "เพิ่ม" ในแถวผลค้นหา/โซนเพิ่มเพลง: จัดไอคอนให้ตรงแนว */
+/* Align the add icon in search results and the song-entry area. */
 .add { display: inline-flex; align-items: center; gap: 5px; }
 
-/* ปุ่มชื่อห้อง: ป้ายชื่อห้อง + v/^ เด้งป๊อปอัปแสดงชื่อห้อง */
+/* Room-name button with a menu indicator and popup for the full name. */
 .roomname {
   min-width: 160px; padding: 10px 12px; text-align: center;
   font-size: 21px; font-weight: 800; color: var(--accent-2);
   word-break: break-all; line-height: 1.3;
 }
 
-/* ปุ่มชื่อห้อง/ภาษา/ออกห้อง: สูงเท่ากันเสมอ */
+/* Keep the room-name, language, and leave-room controls the same height. */
 #roomSw .langbtn, .langsw .langbtn { height: 42px; }
 
-/* ปุ่มชื่อยาว: ตัดเป็น ... ไม่ให้ชนโลโก้ / ปุ่มขวา */
+/* Truncate long room names so they do not overlap the logo or right-side controls. */
 header.top .brand { flex: none; }
 .roomgroup { min-width: 0; }
 #roomSw { min-width: 0; max-width: min(52vw, 320px); }
@@ -706,14 +706,14 @@ header.top .brand { flex: none; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* ปุ่มชื่อห้อง: สถานะ "ชื่อโชว์ครบ" = ไม่ใช่ปุ่ม ไม่ต้องมี v/^ */
+/* A fully visible room name is not interactive and does not need a menu indicator. */
 #roomSw .langbtn.plain { pointer-events: none; cursor: default; padding-right: 14px; }
 #roomSw .langbtn.plain .chev { display: none; }
 
 /* FakSong: liquid glass */
 .glass, .keyform input, .miniForm, .shoot, .guide, .adminbar, .controls, .panel, .takeover-card, .gate { background: rgba(32,32,36,.55); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
   border: 1px solid rgba(255,255,255,.12); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 8px 32px rgba(0,0,0,.4); }
-/* หน้าแขก: เนื้อหาเลื่อนในช่องของตัวเอง แถบล่างมีพื้นที่แยก ไม่ทับกัน */
+/* Guest page: scroll the content independently and reserve space for the bottom dock. */
 body.fak-guest { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .fak-guest > #guest, .fak-guest > #landing { flex: 1; min-height: 0; overflow-y: auto; }
 body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
@@ -774,7 +774,7 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 .fak-toast.err .fak-toast-status { color:#ffb4b4; }
 .fak-toast.info { background:linear-gradient(145deg,rgba(117,196,255,.09),rgba(255,255,255,.025)),rgba(19,23,28,.88); border-color:rgba(117,196,255,.42); color:#f4f9ff; }
 .fak-toast.info .fak-toast-status { color:#a9d8ff; }
-/* ขนาดแถบล่างและไอคอน */
+/* Bottom dock and icon sizing. */
 .fak-dock { position: relative; order: 10; flex: none; left: auto; right: auto; bottom: auto; width: calc(100% - 20px); margin: 6px auto calc(8px + env(safe-area-inset-bottom)); padding: 6px; gap: 6px; box-shadow: inset 0 1px 0 #ffffff2e, 0 6px 18px #0007; }
 .fak-dock .fak-reacts button { min-height: 44px; display: grid; place-items: center; }
 .fak-dock .fak-acts button { min-height: 48px; }
@@ -829,11 +829,11 @@ body.fak-guest:has(> #guest.hidden) > .fak-dock { display: none; }
 @media (prefers-reduced-motion: reduce) { .fak-float { animation-duration: 1s; } }
 
 .fak-float .fak-ic { width: 7vmin; height: 7vmin; filter: drop-shadow(0 2px 6px #000a); }
-/* ---------- ฟอนต์ทั้งเว็บ ---------- */
+/* ---------- Site typography ---------- */
 body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
 .brand, h1, h2, h3, .joinurl, .key, .nowtitle, .takeover-msg { font-family: "Prompt", "Noto Sans Thai", system-ui, sans-serif; }
 
-/* ---------- ฝากข้อความ / ดันคิว แยกกัน ---------- */
+/* ---------- Song dedications and queue promotion ---------- */
 .fak-acts { grid-template-columns: 1.15fr 1fr 1fr; }
 .fak-dock .fak-acts button { padding: 8px 6px; font-size: 14px; white-space: nowrap; }
 .fak-sheet h3 { font-family: "Prompt", "Noto Sans Thai", sans-serif; font-size: 17px; }
@@ -863,7 +863,12 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 .played-list { display:grid; gap:4px; max-height:min(32dvh,260px); overflow-y:auto; padding-top:7px; }
 .queue-panel .played-history[open] { flex:none; max-height:none; overflow:visible; }
 .queue-panel .played-history[open] .played-list { height:clamp(72px,24dvh,140px); max-height:clamp(72px,24dvh,140px); min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
-@media (orientation:landscape) { .queue-panel { overflow:hidden; } }
+@media (orientation:landscape) {
+  .queue-panel { overflow:hidden; }
+  .queue-panel:has(.played-history[open]) { overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; }
+  .queue-panel:has(.played-history[open]) #queue { flex:0 1 auto; max-height:min(28dvh,200px); }
+  .queue-panel:has(.played-history[open]) .played-list { height:auto; max-height:none; overflow:visible; }
+}
 .played-item { display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:10px; min-width:0; padding:7px; border:1px solid rgba(255,255,255,.08); border-radius:13px; background:rgba(255,255,255,.025); }
 .played-cover { width:42px; height:42px; border-radius:9px; object-fit:cover; background:#25262a; }
 .played-meta { display:grid; gap:3px; min-width:0; }
@@ -890,7 +895,7 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 .fak-chosen[hidden] { display: none; }
 .fak-chosen button { min-height: 34px !important; padding: 4px 12px !important; }
 
-/* ---------- หน้า host (จอใหญ่) ให้สวยขึ้น ---------- */
+/* ---------- Host screen refinements ---------- */
 .stage { border-radius: 22px; border-color: rgba(255,255,255,.14); box-shadow: 0 0 0 1px rgba(255,255,255,.04), 0 24px 70px rgba(0,0,0,.55), 0 0 90px rgba(161,161,161,.10); }
 #idle { background: radial-gradient(900px 480px at 50% 15%, rgba(190,190,200,.20), transparent 65%), radial-gradient(600px 400px at 90% 100%, rgba(120,130,160,.16), transparent 70%), #0b0b0d; }
 #idle .brand { font-size: clamp(26px, 5vmin, 60px); letter-spacing: -.02em; }
@@ -1427,9 +1432,18 @@ body.video-fullscreen .controls { display:none !important; }
   .stage-col > .controls .playback-actions .btn { min-width:0; justify-content:center; padding-inline:8px; font-size:12px; }
   .stage-col > .controls .playback-actions kbd,
   .stage-col > .controls .control-meta kbd { display:none; }
-  .stage-col > .controls .audio-controls { display:grid; grid-template-columns:minmax(0,1fr) 40px auto; width:100%; }
-  .stage-col > .controls .audio-controls .volume-control { min-width:0; width:100%; }
-  .stage-col > .controls .speed-control { gap:5px; padding-inline:7px 3px; }
+  .stage-col > .controls .audio-controls {
+    display:grid; grid-template-columns:40px minmax(0,1fr); grid-template-rows:auto auto;
+    align-items:center; justify-content:stretch; gap:7px; width:100%; min-width:0; box-sizing:border-box;
+  }
+  .stage-col > .controls .audio-controls .volume-control {
+    grid-column:1 / -1; grid-row:1; min-width:0; width:100%; box-sizing:border-box;
+  }
+  .stage-col > .controls .audio-controls #muteToggle { grid-column:1; grid-row:2; }
+  .stage-col > .controls .speed-control {
+    grid-column:2; grid-row:2; justify-content:space-between; gap:8px;
+    width:100%; min-width:0; box-sizing:border-box; padding-inline:8px;
+  }
   .stage-col > .controls .room-actions { display:grid; grid-template-columns:1fr; }
   .stage-col > .controls .room-actions-primary,
   .stage-col > .controls .room-actions-danger { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -1456,4 +1470,56 @@ body.video-fullscreen .controls { display:none !important; }
   min-width:48px; min-height:22px; display:inline-flex; align-items:center; justify-content:center;
   padding:3px 8px; border-color:#55585f; background:#303238; color:#f8f9fb;
   font-size:10px; font-weight:700; line-height:1.2;
+}
+
+/* On small host screens, stack the same host panels into a page that can scroll. */
+@media (max-width:760px) {
+  body.host-page:not(.immersive):not(.video-fullscreen) {
+    height:auto; min-height:100dvh; overflow-x:hidden; overflow-y:auto;
+  }
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-wrap:not(.solo) {
+    display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto;
+    align-content:start; height:auto; min-height:100dvh;
+    gap:10px; padding:10px;
+    padding-top:max(10px,env(safe-area-inset-top));
+    padding-right:max(10px,env(safe-area-inset-right));
+    padding-bottom:max(10px,env(safe-area-inset-bottom));
+    padding-left:max(10px,env(safe-area-inset-left));
+  }
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-wrap:not(.solo) .stage-col {
+    min-height:0; grid-template-rows:auto auto; align-content:start; gap:10px;
+  }
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-wrap:not(.solo) .stage {
+    width:100%; height:auto; max-height:none; aspect-ratio:16/9;
+  }
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-col > .controls {
+    max-height:none; overflow:visible; padding:12px; gap:9px;
+  }
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-col > .controls .nowtitle { font-size:16px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-col > .controls .control-main { gap:8px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-col > .controls .control-tools { gap:8px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .side-col { min-height:0; overflow:visible; gap:10px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .join-card {
+    max-height:none; flex-direction:row; align-items:center; gap:12px;
+    padding:12px; text-align:left;
+  }
+  body.host-page:not(.immersive):not(.video-fullscreen) .join-card .qr-wrap.joinqr-wrap { width:76px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .join-card .info { flex:1; min-width:0; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .join-card .info h3 { font-size:14px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .join-card .key { font-size:20px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .join-card .muted { font-size:12px; overflow-wrap:anywhere; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .queue-panel { flex:0 0 auto; min-height:180px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .queue-panel #queue {
+    flex:0 1 auto; min-height:72px; max-height:min(42dvh,360px);
+    overflow-y:auto; overscroll-behavior:contain;
+  }
+}
+
+@media (max-width:420px) {
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-wrap:not(.solo) { gap:8px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-col { gap:8px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-col > .controls { padding:10px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .join-card .qr-wrap.joinqr-wrap { width:64px; }
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-col > .controls .control-main .btn,
+  body.host-page:not(.immersive):not(.video-fullscreen) .stage-col > .controls .control-tools .btn { min-height:38px; padding-inline:8px; font-size:12px; }
 }

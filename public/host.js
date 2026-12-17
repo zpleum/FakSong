@@ -1,5 +1,5 @@
 
-/* FakSong — หน้าจอใหญ่: เครื่องเล่น YouTube (ซ้าย) + คิวสด (ขวา) */
+/* FakSong — host screen: YouTube player on the left and live queue on the right. */
 (function () {
   const $ = (s) => document.querySelector(s);
   const store = {
@@ -14,15 +14,19 @@
   let ROOM = pathKey;
   let token = store.get("fs.hostToken." + ROOM) || "";
   let S = null, es = null, closed = false, started = false;
+  let playedHistorySignature = null;
   let hostSessionEstablished = false;
   let volume = parseInt(store.get("fs.vol") || "100", 10);
   if (!Number.isFinite(volume)) volume = 100;
   volume = Math.max(0, Math.min(100, volume));
   let muted = store.get("fs.muted") === "1";
-  let lyricsEnabled = store.get("fs.lyrics." + ROOM) === "1";
+  // Start with lyrics on for new rooms/devices; keep a visitor's explicit choice.
+  let lyricsEnabled = store.get("fs.lyrics." + ROOM) !== "0";
   let lyricsTrackId = null, lyricsRequestForId = null, lyricsData = null, lyricsCreditFor = null;
   let lyricsRetryTimer = null, lyricsRetryCount = 0;
   let lyricsAlternatives = null, lyricsAlternativesTrackId = null, lyricsSourcesRequestForId = null;
+  let lyricsSourcesPending = 0;
+  let lyricsUpgradeTimer = null, lyricsUpgradeAttempts = 0, lyricsSourceChosenManually = false;
   let lyricsRenderedLineKey = null;
   let lyricsSyncToastTimer = null;
   let fullscreenAutoLyrics = false;
@@ -471,12 +475,22 @@
   function renderPlayedHistory() {
     const list = $("#playedHistory");
     if (!list) return;
-    list.innerHTML = S.played?.length
-      ? S.played.map((it) => {
+    const history = Array.isArray(S.played) ? S.played : [];
+    const signature = JSON.stringify([
+      document.documentElement.lang,
+      S.accepting !== false,
+      history.map((it) => [it.videoId, it.title, it.author, it.playedAt, it.thumb, it.duration]),
+    ]);
+    if (signature === playedHistorySignature) return;
+    const scrollTop = list.scrollTop;
+    list.innerHTML = history.length
+      ? history.map((it) => {
           const playedAt = it.playedAt ? new Date(it.playedAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
           return `<article class="played-item"><img class="played-cover" src="${esc(it.thumb || "")}" alt="" loading="lazy"><div class="played-meta"><span class="played-title">${esc(it.title)}</span><span class="played-sub">${esc(it.author || "")}${playedAt ? `<span class="sep"></span>${esc(playedAt)}` : ""}</span></div><button class="history-requeue" data-requeue="${esc(it.videoId)}" data-title="${esc(it.title)}" data-author="${esc(it.author)}" data-duration="${esc(it.duration ?? "")}" data-thumb="${esc(it.thumb)}" ${S.accepting === false ? "disabled" : ""}>${window.t("เพิ่มไปยังคิว")}</button></article>`;
         }).join("")
       : `<p class="played-empty">${window.t("ยังไม่มีประวัติเพลง")}</p>`;
+    list.scrollTop = Math.min(scrollTop, Math.max(0, list.scrollHeight - list.clientHeight));
+    playedHistorySignature = signature;
   }
 
   function render() {
@@ -609,6 +623,11 @@
     lyricsAlternatives = null;
     lyricsAlternativesTrackId = null;
     lyricsSourcesRequestForId = null;
+    lyricsSourcesPending = 0;
+    clearTimeout(lyricsUpgradeTimer);
+    lyricsUpgradeTimer = null;
+    lyricsUpgradeAttempts = 0;
+    lyricsSourceChosenManually = false;
     closeLyricsSourceMenu();
     resetLyricsPresentation();
     renderLyricsAt(0);
@@ -621,7 +640,32 @@
     if (current) current.textContent = "";
   }
 
-  async function requestLyrics(track, silentRetry = false) {
+  function lyricsCandidateIsBetter(candidate, current, track) {
+    if (!candidate?.lines?.length) return false;
+    if (!current?.lines?.length) return true;
+    const lineDifference = candidate.lines.length - current.lines.length;
+    if (lineDifference) return lineDifference > 0;
+    const coverage = (data) => {
+      const duration = Number(track?.duration || 0);
+      const lastTime = Math.max(0, ...data.lines.map((line) => Number(line.time)).filter(Number.isFinite));
+      return duration > 0 ? Math.min(lastTime / duration, 1) : 0;
+    };
+    if (Math.abs(coverage(candidate) - coverage(current)) >= 0.05) return coverage(candidate) > coverage(current);
+    return Number(candidate.quality || 0) > Number(current.quality || 0);
+  }
+
+  function scheduleLyricsUpgrade(track) {
+    if (!lyricsEnabled || lyricsSourceChosenManually || !lyricsData?.lines?.length ||
+        lyricsData.lines.length > 2 || lyricsUpgradeTimer || lyricsUpgradeAttempts >= 6 || lyricsTrackId !== track?.id) return;
+    lyricsUpgradeTimer = setTimeout(() => {
+      lyricsUpgradeTimer = null;
+      if (lyricsTrackId !== track.id || !lyricsEnabled || lyricsSourceChosenManually) return;
+      lyricsUpgradeAttempts += 1;
+      requestLyrics(track, false, true);
+    }, 1800);
+  }
+
+  async function requestLyrics(track, silentRetry = false, upgradeOnly = false) {
     if (!track?.id || !lyricsEnabled || lyricsRequestForId === track.id) return;
     lyricsRequestForId = track.id;
     renderLyricsAt(0);
@@ -630,7 +674,8 @@
       if (!response.ok) throw new Error("lyrics lookup failed");
       const data = await response.json();
       if (lyricsTrackId !== track.id) return;
-      lyricsData = Array.isArray(data.lines) && data.lines.length ? data : null;
+      const candidate = Array.isArray(data.lines) && data.lines.length ? data : null;
+      if (!upgradeOnly || lyricsCandidateIsBetter(candidate, lyricsData, track)) lyricsData = candidate;
       lyricsRequestForId = null;
       if (!lyricsData) resetLyricsPresentation();
       renderLyricsAt(currentPosition());
@@ -663,7 +708,7 @@
         if (!silentRetry || !retrying) toast(message, "err", 6500);
       }
     } catch (error) {
-      if (error.name !== "AbortError" && lyricsTrackId === track.id && lyricsEnabled) {
+      if (error.name !== "AbortError" && lyricsTrackId === track.id && lyricsEnabled && !upgradeOnly) {
         lyricsData = null;
         lyricsRequestForId = null;
         renderLyricsAt(0);
@@ -672,6 +717,7 @@
       }
     } finally {
       if (lyricsRequestForId === track.id && !lyricsRetryTimer) lyricsRequestForId = null;
+      if (lyricsTrackId === track.id && lyricsData?.lines?.length <= 2) scheduleLyricsUpgrade(track);
     }
   }
 
@@ -692,15 +738,14 @@
     const menu = $("#lyricsSourceMenu");
     if (!menu || !lyricsAlternatives) return;
     menu.replaceChildren();
-    if (!lyricsAlternatives.length) {
+    if (!lyricsAlternatives.length && !lyricsSourcesPending) {
       const empty = document.createElement("div");
       empty.className = "lyrics-source-empty";
       empty.textContent = window.t("ไม่พบแหล่งอื่น");
       menu.append(empty);
-      return;
     }
     const activeKey = lyricsSourceKey(lyricsData);
-    lyricsAlternatives.forEach((candidate) => {
+    (lyricsAlternatives || []).forEach((candidate) => {
       const option = document.createElement("button");
       option.type = "button";
       option.className = "lyrics-source-option";
@@ -709,6 +754,9 @@
       option.textContent = candidate.source || "Lyrics";
       option.addEventListener("click", () => {
         if (lyricsTrackId !== lyricsAlternativesTrackId) return;
+        lyricsSourceChosenManually = true;
+        clearTimeout(lyricsUpgradeTimer);
+        lyricsUpgradeTimer = null;
         lyricsData = candidate;
         lyricsCreditFor = null;
         resetLyricsPresentation();
@@ -718,49 +766,66 @@
       });
       menu.append(option);
     });
-    if (lyricsAlternatives.length === 1) {
+    if (lyricsAlternatives.length === 1 && !lyricsSourcesPending) {
       const empty = document.createElement("div");
       empty.className = "lyrics-source-empty";
       empty.textContent = window.t("ไม่พบแหล่งอื่น");
       menu.append(empty);
     }
+    if (lyricsSourcesPending) {
+      const loading = document.createElement("div");
+      loading.className = "lyrics-source-loading";
+      loading.textContent = window.t("กำลังหาแหล่งอื่น…");
+      menu.append(loading);
+    }
   }
 
   async function loadLyricsAlternatives(trackId) {
-    if (!trackId || lyricsAlternativesTrackId === trackId || lyricsSourcesRequestForId === trackId) return;
+    if (!trackId || (lyricsAlternativesTrackId === trackId && !lyricsSourcesPending) || lyricsSourcesRequestForId === trackId) return;
     lyricsSourcesRequestForId = trackId;
     const menu = $("#lyricsSourceMenu");
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 9000);
+    const startedAt = Date.now();
     menu.replaceChildren();
     const loading = document.createElement("div");
     loading.className = "lyrics-source-loading";
     loading.textContent = window.t("กำลังหาแหล่งอื่น…");
     menu.append(loading);
     try {
-      const response = await fetch("/fs/lyrics?" + new URLSearchParams({ room: ROOM, token, sources: "1" }), { signal: controller.signal });
-      if (!response.ok) throw new Error("lyrics sources lookup failed");
-      const data = await response.json();
-      if (lyricsTrackId !== trackId) return;
-      const candidates = Array.isArray(data.candidates) ? data.candidates : [];
-      const merged = [];
-      const seen = new Set();
-      const add = (candidate) => {
-        if (!candidate?.lines?.length) return;
-        const key = lyricsSourceKey(candidate);
-        if (seen.has(key)) return;
-        seen.add(key);
-        merged.push(candidate);
-      };
-      // Keep the automatic choice available even if an upstream timed out while
-      // the alternatives were being collected.
-      add(lyricsData);
-      candidates.forEach(add);
-      lyricsAlternatives = merged;
-      lyricsAlternativesTrackId = trackId;
-      renderLyricsSourceOptions();
+      while (lyricsTrackId === trackId) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 9000);
+        let data;
+        try {
+          const response = await fetch("/fs/lyrics?" + new URLSearchParams({ room: ROOM, token, sources: "1" }), { signal: controller.signal });
+          if (!response.ok) throw new Error("lyrics sources lookup failed");
+          data = await response.json();
+        } finally {
+          clearTimeout(timeout);
+        }
+        if (lyricsTrackId !== trackId) return;
+        const candidates = Array.isArray(data.candidates) ? data.candidates : [];
+        const merged = [];
+        const seen = new Set();
+        const add = (candidate) => {
+          if (!candidate?.lines?.length) return;
+          const key = lyricsSourceKey(candidate);
+          if (seen.has(key)) return;
+          seen.add(key);
+          merged.push(candidate);
+        };
+        // Keep the automatic choice available while slower providers finish.
+        add(lyricsData);
+        candidates.forEach(add);
+        lyricsAlternatives = merged;
+        lyricsAlternativesTrackId = trackId;
+        lyricsSourcesPending = Math.max(0, Number(data.lookup?.pending) || 0);
+        renderLyricsSourceOptions();
+        if (!lyricsSourcesPending || menu.classList.contains("hidden") || Date.now() - startedAt >= 20000) break;
+        await new Promise((resolve) => setTimeout(resolve, 900));
+      }
     } catch (_) {
       if (lyricsTrackId !== trackId) return;
+      lyricsSourcesPending = 0;
       menu.replaceChildren();
       const error = document.createElement("div");
       error.className = "lyrics-source-empty";
@@ -772,7 +837,6 @@
       retry.addEventListener("click", () => loadLyricsAlternatives(trackId));
       menu.append(error, retry);
     } finally {
-      clearTimeout(timeout);
       if (lyricsSourcesRequestForId === trackId) lyricsSourcesRequestForId = null;
     }
   }
@@ -788,7 +852,7 @@
     }
     menu.classList.remove("hidden");
     toggle.setAttribute("aria-expanded", "true");
-    if (lyricsAlternativesTrackId === lyricsTrackId) renderLyricsSourceOptions();
+    if (lyricsAlternativesTrackId === lyricsTrackId && !lyricsSourcesPending) renderLyricsSourceOptions();
     else await loadLyricsAlternatives(lyricsTrackId);
   }
 
@@ -919,6 +983,7 @@
   }, 250);
 
   let player = null, playerReady = false, ytReady = false, currentItemId = null, seeking = false;
+  let lastPlayerSize = "";
   let apiRequested = false, apiRequestedAt = 0, fbTimer = null, plainStart = 0;
   let skipToastAt = 0, lastSkipSeen = 0, stuckSince = 0, errRetries = 0, endedNudgeAt = 0;
   let endedReportedFor = null;
@@ -1005,7 +1070,7 @@
     endedReportedFor = null;
   }
 
-  // รายงานว่าเพลงจบเพียงครั้งเดียวต่อเพลง
+  // Report each track ending only once.
   function reportEndedOnce() {
     const itemId = S?.now?.id;
     if (!itemId || endedReportedFor === itemId) return;
@@ -1162,6 +1227,27 @@
     stage.appendChild(btn);
   }
 
+  function stagePlayerSize() {
+    const stage = $("#stage");
+    if (!stage) return { width: 0, height: 0 };
+    return {
+      width: Math.round(stage.clientWidth || stage.getBoundingClientRect().width),
+      height: Math.round(stage.clientHeight || stage.getBoundingClientRect().height),
+    };
+  }
+
+  function resizePlayerToStage() {
+    if (!playerReady || !player || player.plain || typeof player.setSize !== "function") return;
+    const { width, height } = stagePlayerSize();
+    if (width < 1 || height < 1) return;
+    const size = `${width}x${height}`;
+    if (size === lastPlayerSize) return;
+    try {
+      player.setSize(width, height);
+      lastPlayerSize = size;
+    } catch (_) {}
+  }
+
   function ensurePlayer() {
     if (player || !S || !S.now) return;
     if (!ytReady) {
@@ -1173,10 +1259,11 @@
     }
     const startSec = startPosition();
     const autoplay = wantsPlayback();
+    const { width, height } = stagePlayerSize();
     currentItemId = S.now.id;
     player = new YT.Player("player", {
-      width: "100%",
-      height: "100%",
+      width: Math.max(1, width),
+      height: Math.max(1, height),
       videoId: S.now.videoId,
       playerVars: {
         rel: 0, playsinline: 1, modestbranding: 1, cc_load_policy: 0, origin: location.origin,
@@ -1189,6 +1276,7 @@
           if (e.target !== player) return;
           try {
             playerReady = true;
+            resizePlayerToStage();
             killCaptions();
             player.setVolume(volume);
             if (muted) player.mute();
@@ -1371,8 +1459,8 @@
     } catch (_) {}
   }, 2500);
 
-  // ระบบสำรอง: ตรวจจับเพลงจบ แม้ YouTube ไม่ส่ง ENDED event
-  // ส่งคำสั่งจบเพียงครั้งเดียวต่อเพลง
+  // Fallback: detect track completion if YouTube does not emit an ENDED event.
+  // Send the completion command only once per track.
   setInterval(() => {
     if (!currentPlayerReady() || !hasPlayed) return;
     try {
@@ -1532,7 +1620,7 @@
     if (!stage || !card) return;
     const stageFullscreen = fsElement() === stage || document.body.classList.contains("video-fullscreen");
     const sideBySide =
-      window.matchMedia("(orientation: landscape)").matches &&
+      window.matchMedia("(orientation: landscape) and (min-width: 761px)").matches &&
       !document.body.classList.contains("immersive") && !stageFullscreen;
     if (!sideBySide) {
       stage.style.height = "";
@@ -1543,7 +1631,13 @@
   }
   if (window.ResizeObserver) {
     const cardObserver = new ResizeObserver(() => syncStageToQrFrame());
-    cardObserver.observe($(".join-card"));
+    const joinCard = $(".join-card");
+    if (joinCard) cardObserver.observe(joinCard);
+    const stage = $("#stage");
+    if (stage) {
+      const stageObserver = new ResizeObserver(() => resizePlayerToStage());
+      stageObserver.observe(stage);
+    }
   }
   setInterval(() => {
     const stage = $("#stage"), card = $(".join-card");
@@ -1688,7 +1782,11 @@
   }
   document.addEventListener("fullscreenchange", handleFsChange);
   document.addEventListener("webkitfullscreenchange", handleFsChange);
-  window.addEventListener("resize", () => syncFsUI());
+  window.addEventListener("resize", () => {
+    syncFsUI();
+    syncStageToQrFrame();
+    resizePlayerToStage();
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !$("#lyricsSourceMenu").classList.contains("hidden")) {
       closeLyricsSourceMenu(true);

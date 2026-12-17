@@ -1,4 +1,4 @@
-/* FakSong — หน้าแรก: เลือกห้อง */
+/* FakSong — landing page: choose a room. */
 (function () {
   const $ = (s) => document.querySelector(s);
   const store = {
@@ -6,7 +6,7 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
   };
 
-  // ชื่อห้อง case-sensitive: เก็บตามที่พิมพ์ ไม่แต่งตัวอักษร (ตัดเฉพาะยาวเกิน 40)
+  // Room names are case-sensitive; preserve entered text and only truncate values over 40 characters.
   const cleanName = (v) => (v || "").trim().slice(0, 40);
 
   const TIC = {
@@ -21,7 +21,7 @@
     clearTimeout(t._kill);
     activeToasts.delete(t);
     t.classList.remove("show");
-    t.classList.add("dismiss"); /* fade-out พร้อมเฟดอินของใหม่ที่ตำแหน่งเดียวกัน (cross-fade ไม่ใช่ stack) */
+    t.classList.add("dismiss"); /* Cross-fade the new toast in place instead of stacking them. */
     t.addEventListener("transitionend", (e) => {
       if (e.propertyName === "opacity") t.remove();
     }, { once: true });
@@ -50,7 +50,7 @@
     location.href = "/r/" + encodeURIComponent(key);
   };
 
-  // ปุ่มมุมจอ "จอใหญ่" -> ไปที่ /host/<key>
+  // The host-screen button navigates to /host/<key>.
   $("#hostBtn").onclick = () => {
     const form = $("#hostForm");
     form.classList.toggle("hidden");
