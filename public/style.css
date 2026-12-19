@@ -1452,6 +1452,33 @@ dialog.ui-dialog-backdrop.ui-closing::backdrop { animation:popup-overlay-out var
 .lyrics-source-option:hover { background:rgba(255,255,255,.055); }
 .lyrics-source-option[aria-selected="true"] { border-color:rgba(255,255,255,.12); background:rgba(255,255,255,.075); }
 .lyrics-source-option[aria-selected="true"]::before { background:#fff; }
+.admin-source-row .fak-dd-head {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  min-height:34px; padding:6px 10px; border:1px solid var(--popup-border);
+  border-radius:10px; background:rgba(255,255,255,.055); color:var(--text);
+  font-size:12px; text-align:left;
+}
+.admin-source-row .fak-dd-head:hover,
+.admin-source-row .fak-dd-head[aria-expanded="true"] { background:rgba(255,255,255,.1); color:#fff; }
+.fak-dd-menu.lyrics-source-dropdown {
+  z-index:1000; width:max-content; max-width:min(320px,calc(100vw - 16px));
+  max-height:min(38vh,260px); gap:3px; padding:5px;
+  border:1px solid var(--popup-border); border-radius:var(--popup-radius);
+  background:var(--popup-bg); box-shadow:var(--popup-shadow);
+  -webkit-backdrop-filter:blur(24px) saturate(160%); backdrop-filter:blur(24px) saturate(160%);
+}
+.lyrics-source-dropdown button {
+  display:flex; align-items:center; gap:9px; width:100%; min-height:36px;
+  padding:8px 10px; border:1px solid transparent; border-radius:12px;
+  background:transparent; color:var(--text); font-size:12px; text-align:left;
+}
+.lyrics-source-dropdown button::before {
+  content:""; width:6px; height:6px; flex:none; border-radius:50%; background:transparent;
+}
+.lyrics-source-dropdown button:hover, .lyrics-source-dropdown button:focus-visible { background:rgba(255,255,255,.1); }
+.lyrics-source-dropdown button[aria-selected="true"] { border-color:rgba(255,255,255,.12); background:rgba(255,255,255,.075); }
+.lyrics-source-dropdown button[aria-selected="true"]::before { background:#fff; }
+.lyrics-source-dropdown button[aria-selected="true"]::after { content:none; }
 .lyrics-source-loading, .lyrics-source-empty { padding:10px 11px; color:var(--muted); font-size:12px; white-space:nowrap; }
 @keyframes host-lyrics-in { from { opacity:0; } to { opacity:1; } }
 @media (max-width:560px) {
