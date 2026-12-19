@@ -1030,6 +1030,8 @@ def new_room(key: str, password: str) -> dict:
         "accepting": True,
         "vote_percent": 50,
         "fullscreen": False,
+        "summary_display": False,
+        "summary_page": 0,
         "cond": threading.Condition(),
         "created_at": time.time(),
         "closed": None,
@@ -1148,6 +1150,9 @@ def public_state(room: dict, viewer: str = "") -> dict:
         "autoNext": decorated(auto_next["item"], viewer) if auto_next.get("item") else None,
         "songLimit": int(room.get("song_limit", 3)),
         "votePercent": int(room.get("vote_percent", 50)),
+        "displaySettings": room.get("display_settings"),
+        "displayRevision": room.get("display_revision", 0),
+        "lyricsOptions": room.get("lyrics_options"),
         "mine": sum(1 for i in room["queue"] if i.get("by") == viewer),
         "playback": {
             "playing": effective_playing(room),
@@ -1161,6 +1166,9 @@ def public_state(room: dict, viewer: str = "") -> dict:
         "lastSkip": room.get("last_skip"),
         "accepting": room.get("accepting", True),
         "fullscreen": bool(room.get("fullscreen", False)),
+        "summaryDisplay": bool(room.get("summary_display", False)),
+        "summaryPage": int(room.get("summary_page", 0)),
+        "fullscreenMode": room.get("fullscreen_mode", ""),
         "seq": room["seq"],
     }
 
@@ -2037,8 +2045,8 @@ class Handler(BaseHTTPRequestHandler):
                 room = get_room(query.get("room", ""))
                 if not room or room["closed"]:
                     return self._json(404, {"error": "ไม่พบห้อง"})
-                if not self._is_host(room, query.get("token", "")):
-                    return self._json(401, {"error": "ไม่ใช่จอใหญ่ของห้องนี้"})
+                if not self._is_staff(room, query.get("token", "")):
+                    return self._json(401, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
                 with room["cond"]:
                     history = room.get("history") or []
                     seed = dict(room["now"] or (history[-1] if history else {}))
@@ -2411,7 +2419,10 @@ class Handler(BaseHTTPRequestHandler):
                     room["auto_status"] = "off"
                 elif room.get("auto_status") == "off":
                     room["auto_status"] = "idle"
-                room["admins"] = {}   # Silently expire old admin tokens.
+                # Reclaiming the screen with the same room password keeps existing
+                # room admins signed in. A recreated room starts with no admins.
+                room["summary_display"] = False
+                room["summary_page"] = 0
                 host_raw = secrets.token_urlsafe(16)
                 room["host_token_hash"] = _hash_token(host_raw)
                 room["host_seen"] = time.time()
@@ -2478,6 +2489,29 @@ class Handler(BaseHTTPRequestHandler):
                     bump(room)
                 return self._json(200, {"count": len(restored)})
 
+            if path == "/fs/host/lyrics-options":
+                room = get_or_die(body.get("room", ""))
+                if not self._is_host(room, body.get("token", "")):
+                    return self._json(403, {"error": "เฉพาะจอใหญ่เท่านั้น"})
+                if body.get("trackId") != (room.get("now") or {}).get("id"):
+                    return self._json(400, {"error": "เพลงเปลี่ยนแล้ว"})
+                items = body.get("items", [])
+                if not isinstance(items, list) or len(items) > 30 or any(
+                    not isinstance(item, dict) or not isinstance(item.get("key"), str)
+                    or not isinstance(item.get("label"), str) or len(item["key"]) > 500
+                    or len(item["label"]) > 100 for item in items
+                ):
+                    return self._json(400, {"error": "รายการแหล่งเนื้อเพลงไม่ถูกต้อง"})
+                offset = body.get("offset", 0)
+                if type(offset) not in (int, float) or not -120 <= offset <= 120:
+                    return self._json(400, {"error": "ค่าซิงก์ไม่ถูกต้อง"})
+                options = {"trackId": body.get("trackId"), "items": [{"key": i["key"], "label": i["label"]} for i in items],
+                           "selected": body.get("selected"), "offset": offset}
+                if options != room.get("lyrics_options"):
+                    room["lyrics_options"] = options
+                    bump(room)
+                return self._json(200, "ok")
+
             if path == "/fs/host/pos":
                 room = get_room(body.get("room", ""))
                 if not room:
@@ -2490,6 +2524,23 @@ class Handler(BaseHTTPRequestHandler):
                     room["host_seen"] = time.time()
                     self._update_playback(room, body)
                 return self._json(200, "ok")
+
+            if path == "/fs/host/summary-display":
+                room = get_or_die(body.get("room", ""))
+                if not self._is_staff(room, body.get("token", "")):
+                    return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
+                if not isinstance(body.get("on"), bool):
+                    return self._json(400, {"error": "ค่าการแสดงสรุปไม่ถูกต้อง"})
+                if "page" in body and (type(body["page"]) is not int or body["page"] not in (0, 1)):
+                    return self._json(400, {"error": "หน้าสรุปไม่ถูกต้อง"})
+                with room["cond"]:
+                    if not body["on"] or not room.get("summary_display"):
+                        room["summary_page"] = 0
+                    if body["on"] and "page" in body:
+                        room["summary_page"] = body["page"]
+                    room["summary_display"] = body["on"]
+                    bump(room)
+                return self._json(200, {"on": body["on"], "page": room["summary_page"]})
 
             if path == "/fs/host/accepting":
                 room = get_or_die(body.get("room", ""))
@@ -2522,8 +2573,44 @@ class Handler(BaseHTTPRequestHandler):
                         return self._json(400, {"error": "จำกัดเพลงต่อคนได้ตั้งแต่ 1-10 เพลง"})
                 if "autoplay" in body and not isinstance(body["autoplay"], bool):
                     return self._json(400, {"error": "ค่าการเล่นเพลงแนะนำไม่ถูกต้อง"})
+                display = None
+                if "displaySettings" in body:
+                    incoming = body["displaySettings"]
+                    if not isinstance(incoming, dict):
+                        return self._json(400, {"error": "การตั้งค่าการแสดงผลไม่ถูกต้อง"})
+                    display = dict(room.get("display_settings") or {})
+                    for name in ("normalScale", "fullscreenScale"):
+                        if name in incoming:
+                            value = incoming[name]
+                            if type(value) not in (int, float) or not 70 <= value <= 200:
+                                return self._json(400, {"error": "ขนาดเนื้อเพลงต้องอยู่ระหว่าง 70-200%"})
+                            display[name] = value
+                    if "lyricsEnabled" in incoming:
+                        if not isinstance(incoming["lyricsEnabled"], bool):
+                            return self._json(400, {"error": "ค่าเนื้อเพลงไม่ถูกต้อง"})
+                        display["lyricsEnabled"] = incoming["lyricsEnabled"]
+                    if "speed" in incoming:
+                        if incoming["speed"] not in (0.5, 0.75, 1, 1.25, 1.5, 2):
+                            return self._json(400, {"error": "ความเร็วคลิปไม่ถูกต้อง"})
+                        display["speed"] = incoming["speed"]
+                    if "volume" in incoming:
+                        value = incoming["volume"]
+                        if type(value) not in (int, float) or not 0 <= value <= 100:
+                            return self._json(400, {"error": "ระดับเสียงไม่ถูกต้อง"})
+                        display["volume"] = value
+                    if "muted" in incoming:
+                        if not isinstance(incoming["muted"], bool):
+                            return self._json(400, {"error": "ค่าเสียงไม่ถูกต้อง"})
+                        display["muted"] = incoming["muted"]
+                    if "qrHidden" in incoming:
+                        if not isinstance(incoming["qrHidden"], bool):
+                            return self._json(400, {"error": "ค่าการแสดง QR ไม่ถูกต้อง"})
+                        display["qrHidden"] = incoming["qrHidden"]
                 room["vote_percent"] = vote_percent
                 room["song_limit"] = song_limit
+                if display is not None and display != room.get("display_settings"):
+                    room["display_settings"] = display
+                    room["display_revision"] = room.get("display_revision", 0) + 1
                 if "autoplay" in body:
                     room["autoplay_enabled"] = bool(body["autoplay"])
                     if not room["autoplay_enabled"]:
@@ -2539,14 +2626,33 @@ class Handler(BaseHTTPRequestHandler):
                 if not self._is_staff(room, body.get("token", "")):
                     return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
                 action = body.get("action", "")
-                if action not in ("toggle", "restart", "volup", "voldown", "fullscreen", "set_volume", "seek"):
+                if action not in ("toggle", "restart", "volup", "voldown", "fullscreen", "video_fullscreen", "set_volume", "seek", "lyrics_offset", "lyrics_source"):
                     return self._json(400, {"error": "ไม่รู้จักคำสั่งนี้"})
-                room["cmd"] = action
+                value = None
                 if action in ("set_volume", "seek"):
                     try:
-                        room["cmd_value"] = max(0, min(100 if action == "set_volume" else 86400, float(body.get("value", 0))))
+                        value = max(0, min(100 if action == "set_volume" else 86400, float(body.get("value", 0))))
                     except (TypeError, ValueError):
                         return self._json(400, {"error": "ค่าไม่ถูกต้อง"})
+                if action == "lyrics_offset":
+                    incoming = body.get("value")
+                    if not isinstance(incoming, dict) or not room.get("now") or incoming.get("videoId") != room["now"].get("videoId"):
+                        return self._json(400, {"error": "เพลงที่กำลังเล่นเปลี่ยนแล้ว"})
+                    try:
+                        offset = max(-120, min(120, float(incoming.get("offset", 0))))
+                    except (TypeError, ValueError):
+                        return self._json(400, {"error": "ค่าซิงก์ไม่ถูกต้อง"})
+                    value = {"videoId": incoming["videoId"], "offset": round(offset, 1)}
+                if action == "lyrics_source":
+                    incoming = body.get("value")
+                    options = room.get("lyrics_options") or {}
+                    if not isinstance(incoming, dict) or incoming.get("trackId") != (room.get("now") or {}).get("id") or not any(
+                        item.get("key") == incoming.get("key") for item in options.get("items", [])
+                    ):
+                        return self._json(400, {"error": "แหล่งเนื้อเพลงเปลี่ยนแล้ว"})
+                    value = {"trackId": incoming["trackId"], "key": incoming["key"]}
+                room["cmd"] = action
+                room["cmd_value"] = value
                 room["cmd_seq"] += 1
                 bump(room)
                 return self._json(200, "ok")
@@ -2560,7 +2666,9 @@ class Handler(BaseHTTPRequestHandler):
                     rate_fail(rl_tag)
                     return self._json(403, {"error": "รหัสห้องไม่ถูกต้อง"})
                 token = secrets.token_urlsafe(16)
-                room["admins"][_hash_token(token)] = time.time()
+                with room["cond"]:
+                    room["admins"][_hash_token(token)] = time.time()
+                schedule_save()
                 return self._json(
                     200,
                     {"token": token},
@@ -2610,7 +2718,7 @@ class Handler(BaseHTTPRequestHandler):
             if not control and revision != current_revision:
                 return  # Position sample from before a command, or before it arrived.
 
-        snapshot = (room["playing"], room["fullscreen"], room.get("dur"), room.get("last_skip"), now_id)
+        snapshot = (room["playing"], room["fullscreen"], room.get("fullscreen_mode", ""), room.get("dur"), room.get("last_skip"), now_id)
         seek_jump = False
         if "pos" in body:
             incoming = max(0.0, float(body.get("pos") or 0))
@@ -2624,6 +2732,8 @@ class Handler(BaseHTTPRequestHandler):
             room["dur"] = float(body["dur"])
         if "fullscreen" in body:
             room["fullscreen"] = bool(body["fullscreen"])
+            if body.get("fullscreenMode") in ("", "page", "video"):
+                room["fullscreen_mode"] = body["fullscreenMode"]
         if "playing" in body:
             playing = bool(body["playing"])
             # Older Host clients report transient pauses while the next video loads.
@@ -2644,6 +2754,7 @@ class Handler(BaseHTTPRequestHandler):
         current = (
             room["playing"],
             room["fullscreen"],
+            room.get("fullscreen_mode", ""),
             room.get("dur"),
             room.get("last_skip"),
             (room["now"] or {}).get("id"),

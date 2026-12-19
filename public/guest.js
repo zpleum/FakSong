@@ -19,6 +19,87 @@
   let S = null;
   let adminToken = store.get("fs.admin." + ROOM) || "";
   let closed = false;
+  let adminRulesDirty = false, adminLastVolume = 100;
+  let adminQueueSignature = "";
+  let adminRecommendations = [], adminRecommendationSeed = null, adminRecommendationRequest = 0;
+  let adminRecommendationAccepting = null;
+  let adminSpeedDropdown = null, adminSourceDropdown = null, adminSourceSignature = "";
+  const saveDisplay = (displaySettings) => api("/fs/host/settings", { room: ROOM, token: adminToken, displaySettings });
+  function buttonLabel(button, label) {
+    if (!button) return;
+    let span = button.querySelector("[data-control-label]");
+    if (!span) {
+      [...button.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).forEach((node) => node.remove());
+      span = document.createElement("span");
+      span.dataset.controlLabel = "";
+      button.append(span);
+    }
+    if (span.textContent !== label) span.textContent = label;
+  }
+  function renderAdminMute(value) {
+    const button = $("#adminMute");
+    const label = window.t(value ? "ปิดเสียง" : "เปิดเสียง");
+    button.querySelector("use").setAttribute("href", value ? "#i-vol" : "#i-mute");
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    $("#adminVolume").style.setProperty("--volume-level", value + "%");
+  }
+  function renderAdminDisplay() {
+    if (!adminToken || !S) return;
+    const d = S.displaySettings || {};
+    const lyricsOn = d.lyricsEnabled !== false;
+    $("#adminLyricsToggle").setAttribute("aria-pressed", String(lyricsOn));
+    buttonLabel($("#adminQrToggle"), window.t(d.qrHidden ? "แสดง QR และลิงก์" : "ซ่อน QR และลิงก์"));
+    $("#adminQrToggle").setAttribute("aria-pressed", String(!!d.qrHidden));
+    buttonLabel($("#adminPageFull"), window.t(S.fullscreenMode === "page" ? "ออกจากเต็มจอ" : "เต็มจอ"));
+    buttonLabel($("#adminVideoFull"), window.t(S.fullscreenMode === "video" ? "ออกจากเต็มคลิป" : "เต็มคลิป"));
+    $("#adminPageFull").setAttribute("aria-pressed", String(S.fullscreenMode === "page"));
+    $("#adminVideoFull").setAttribute("aria-pressed", String(S.fullscreenMode === "video"));
+    $("#adminSyncOpen").disabled = !lyricsOn || !S.now;
+    const present = $("#adminPresentSummary");
+    present.setAttribute("aria-pressed", String(!!S.summaryDisplay));
+    present.querySelector("span").textContent = window.t(S.summaryDisplay ? "ปิดสรุปบนจอใหญ่" : "เปิดสรุปบนจอใหญ่");
+    $("#adminSummaryNav").hidden = !S.summaryDisplay;
+    $("#adminSummaryPage").textContent = (S.summaryPage === 1 ? "2" : "1") + " / 2";
+    $("#adminSummaryPrev").disabled = S.summaryPage !== 1;
+    $("#adminSummaryNext").disabled = S.summaryPage === 1;
+    for (const [id, value] of [["Normal", d.normalScale ?? 100], ["Full", d.fullscreenScale ?? 100]]) {
+      const slider = $("#admin" + id + "Scale");
+      if (document.activeElement !== slider) {
+        slider.value = String(value);
+        $("#admin" + id + "ScaleLabel").textContent = value + "%";
+      }
+    }
+    adminSpeedDropdown?.setValue(String(d.speed ?? 1));
+    const options = S.lyricsOptions?.trackId === S.now?.id ? S.lyricsOptions : null;
+    const signature = JSON.stringify(options?.items || []);
+    if (adminSourceDropdown && signature !== adminSourceSignature) {
+      adminSourceSignature = signature;
+      adminSourceDropdown.set((options?.items || []).map((item) => [item.key, item.label]));
+      const head = adminSourceDropdown.el.querySelector(".fak-dd-head");
+      head.disabled = !options?.items?.length;
+      if (head.disabled) head.textContent = window.t("ยังไม่มีแหล่ง");
+    }
+    if (options?.selected) adminSourceDropdown?.setValue(options.selected);
+    const offset = Number(options?.offset || 0);
+    $("#adminOffset").textContent = options ? (offset > 0 ? "+" : "") + offset.toFixed(1) + "s" : "—";
+    document.querySelectorAll("[data-admin-offset]").forEach((button) => { button.disabled = !options; });
+    if (d.volume != null && document.activeElement !== $("#adminVolume")) {
+      $("#adminVolume").value = String(d.muted ? 0 : d.volume);
+      $("#adminVolume").dispatchEvent(new Event("input"));
+    }
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    if (!window.FakDropdown) return;
+    adminSpeedDropdown = window.FakDropdown.create($("#adminSpeedMount"), "ความเร็วคลิป", (value) => {
+      saveDisplay({ speed: Number(value) }).catch((err) => toast(err.message, "err"));
+    }, { portal: true });
+    adminSpeedDropdown.set([["0.5", "0.5×"], ["0.75", "0.75×"], ["1", "1×"], ["1.25", "1.25×"], ["1.5", "1.5×"], ["2", "2×"]]);
+    adminSourceDropdown = window.FakDropdown.create($("#adminSourceMount"), "แหล่งเนื้อเพลง", (key) => {
+      if (S?.now) cmd({ action: "lyrics_source", value: { trackId: S.now.id, key } }).catch((err) => toast(err.message, "err"));
+    });
+    renderAdminDisplay();
+  });
 
   function esc(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) =>
@@ -75,6 +156,27 @@
     t._kill = setTimeout(() => dismissToast(t), action ? 14000 : 2800);
   }
 
+  let adminVerification = null;
+  async function verifyAdminSession(token) {
+    if (adminVerification?.token === token) return adminVerification.promise;
+    const promise = (async () => {
+      try {
+        const params = new URLSearchParams({ room: ROOM, token });
+        const response = await fetch("/fs/admin/check?" + params);
+        // Only the admin check can establish that this token is invalid.
+        if (response.status === 401 && adminToken === token) {
+          setAdmin("");
+          toast("สิทธิ์ผู้ดูแลหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง", "err");
+        }
+      } catch (_) {
+        // A network failure does not invalidate the session.
+      }
+    })();
+    adminVerification = { token, promise };
+    try { await promise; }
+    finally { if (adminVerification?.promise === promise) adminVerification = null; }
+  }
+
   async function api(path, body) {
     const opts = body
       ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
@@ -87,10 +189,8 @@
     }
     if (!r.ok) {
       const msg = j.error || "เกิดข้อผิดพลาด";
-      if ((r.status === 401 || (r.status === 403 && msg.includes("เฉพาะ"))) && adminToken) {
-        // This device previously had admin access; report when the host changes the password or reopens the room.
-        setAdmin("");
-        toast("สิทธิ์ผู้ดูแลหมดอายุ", "err");
+      if ((r.status === 401 || r.status === 403) && adminToken && !path.startsWith("/fs/admin/login")) {
+        await verifyAdminSession(adminToken);
       }
       const error = new Error(msg);
       error.status = r.status;
@@ -292,6 +392,36 @@
     const remoteSeek = $("#adminSeek"), remoteVolume = $("#adminVolume");
     if (remoteSeek) remoteSeek.disabled = !S.now || !(S.playback.dur || S.now.duration);
     if (remoteVolume) remoteVolume.disabled = !S.now;
+    const nowCard = $("#adminNow");
+    if (nowCard) {
+      $("#adminIdleTitle").hidden = !!S.now;
+      $("#adminNowInfo").hidden = !S.now;
+      if (S.now) {
+        const art = $("#adminNowArt");
+        const src = S.now.thumb || S.now.art || "";
+        if (art.dataset.source !== src) {
+          art.dataset.source = src;
+          art.hidden = !src;
+          art.onerror = () => {
+            if (S?.now?.art && art.getAttribute("src") !== S.now.art) art.src = S.now.art;
+            else art.hidden = true;
+          };
+          if (src) art.src = src;
+          else art.removeAttribute("src");
+        }
+        $("#adminNowTitle").textContent = S.now.title || "";
+        $("#adminNowAuthor").textContent = S.now.author || "";
+      } else {
+        $("#adminNowArt").hidden = true;
+        delete $("#adminNowArt").dataset.source;
+      }
+    }
+    if (!adminRulesDirty) {
+      $("#adminVotePercent").value = String(S.votePercent || 50);
+      $("#adminSongLimit").value = String(S.songLimit || 3);
+      $("#adminAutoplay").checked = S.autoplayEnabled !== false;
+    }
+    if (adminToken) { renderAdminQueue(); renderAdminDisplay(); maybeLoadAdminRecommendations(); }
 
     // Disable guest song-entry fields and explain why while requests are paused.
     const locked = S.accepting === false;
@@ -339,6 +469,108 @@
     tick();
   }
 
+  function renderAdminQueue() {
+    const list = $("#adminQueueList");
+    if (!list || !S) return;
+    $("#adminQueueCount").textContent = S.queue.length + " " + window.t("เพลง");
+    const signature = JSON.stringify(S.queue.map((item) => [item.id, item.title, item.author, item.art, item.thumb]));
+    if (signature === adminQueueSignature) return;
+    adminQueueSignature = signature;
+    list.innerHTML = S.queue.length ? S.queue.map((item, i) => `
+      <article class="admin-queue-card">
+        <span class="admin-queue-number">${i + 1}</span>
+        <img src="${esc(item.thumb || item.art || "")}" alt="" loading="lazy">
+        <div class="admin-queue-copy"><strong>${esc(item.title)}</strong><span>${esc(item.author || "")}${item.duration ? " · " + fmt(item.duration) : ""}</span></div>
+        <div class="admin-queue-buttons">
+          <button type="button" data-admin-play="${esc(item.id)}" title="เล่นทันที" aria-label="เล่นทันที"><svg class="ic solid"><use href="#i-play"></use></svg></button>
+          <button type="button" data-move="up" data-id="${esc(item.id)}" title="เลื่อนขึ้น" aria-label="เลื่อนขึ้น" ${i === 0 ? "disabled" : ""}><svg class="ic"><use href="#i-up"></use></svg></button>
+          <button type="button" data-move="down" data-id="${esc(item.id)}" title="เลื่อนลง" aria-label="เลื่อนลง" ${i === S.queue.length - 1 ? "disabled" : ""}><svg class="ic"><use href="#i-down"></use></svg></button>
+          <button type="button" data-remove="${esc(item.id)}" class="admin-remove" title="ลบเพลง" aria-label="ลบเพลง"><svg class="ic"><use href="#i-trash"></use></svg></button>
+        </div>
+      </article>`).join("") : '<p class="admin-queue-empty">คิวว่าง</p>';
+  }
+
+  function drawAdminRecommendations() {
+    const track = $("#adminRecommendationsTrack");
+    track.innerHTML = adminRecommendations.map((item, index) => `
+      <article class="recommend-card">
+        <div class="recommend-art">
+          <img src="${esc(item.thumb || "")}" alt="" loading="lazy">
+          <div class="recommend-actions">
+            <button type="button" data-admin-recommend="${index}" data-action="play" aria-label="${esc(window.t("เล่นทันที"))}" title="${esc(window.t("เล่นทันที"))}"><svg class="ic solid" aria-hidden="true"><use href="#i-play"></use></svg></button>
+            <button type="button" data-admin-recommend="${index}" data-action="queue" aria-label="${esc(window.t("เพิ่มเข้าคิว"))}" title="${esc(window.t("เพิ่มเข้าคิว"))}" ${S?.accepting === false ? "disabled" : ""}><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+          </div>
+        </div>
+        <div class="recommend-title" title="${esc(item.title)}">${esc(item.title)}</div>
+        <div class="recommend-author">${esc(item.author || "")}${item.duration ? " · " + fmt(item.duration) : ""}</div>
+      </article>`).join("");
+  }
+
+  async function loadAdminRecommendations(seed) {
+    const request = ++adminRecommendationRequest;
+    adminRecommendationSeed = seed;
+    const status = $("#adminRecommendationsStatus");
+    const refresh = $("#adminRefreshRecommendations");
+    status.textContent = window.t("กำลังหาเพลงแนะนำ…");
+    refresh.disabled = true;
+    try {
+      const params = new URLSearchParams({ room: ROOM, token: adminToken });
+      const data = await api("/fs/recommendations?" + params);
+      if (request !== adminRecommendationRequest || !adminToken || closed) return;
+      adminRecommendations = Array.isArray(data.results) ? data.results : [];
+      drawAdminRecommendations();
+      $("#adminRecommendationsTrack").scrollLeft = 0;
+      status.textContent = adminRecommendations.length ? "" : window.t("ยังไม่พบเพลงแนะนำ ลองเปลี่ยนชุดอีกครั้ง");
+    } catch (_) {
+      if (request === adminRecommendationRequest) status.textContent = window.t("โหลดเพลงแนะนำไม่สำเร็จ ลองเปลี่ยนชุดอีกครั้ง");
+    } finally {
+      if (request === adminRecommendationRequest) refresh.disabled = false;
+    }
+  }
+
+  function adminRecommendationCurrentSeed() {
+    return S?.now?.videoId || S?.played?.[0]?.videoId || "";
+  }
+  function maybeLoadAdminRecommendations() {
+    const accepting = S?.accepting !== false;
+    if (accepting !== adminRecommendationAccepting) {
+      adminRecommendationAccepting = accepting;
+      document.querySelectorAll("#adminRecommendationsTrack [data-action='queue']").forEach((button) => {
+        button.disabled = !accepting;
+      });
+    }
+    if (!adminToken || !S || !$("#adminBar").closest("details")?.open) return;
+    const seed = adminRecommendationCurrentSeed();
+    if (seed === adminRecommendationSeed) return;
+    adminRecommendations = [];
+    drawAdminRecommendations();
+    loadAdminRecommendations(seed);
+  }
+  document.addEventListener("toggle", (event) => {
+    if (event.target.matches?.(".fak-admin-details") && event.target.open) maybeLoadAdminRecommendations();
+  }, true);
+  $("#adminRefreshRecommendations").addEventListener("click", () => loadAdminRecommendations(adminRecommendationCurrentSeed()));
+  $("#adminRecommendationsTrack").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-admin-recommend]");
+    if (!button || !adminToken) return;
+    const item = adminRecommendations[Number(button.dataset.adminRecommend)];
+    if (!item) return;
+    const play = button.dataset.action === "play";
+    const buttons = button.closest(".recommend-actions").querySelectorAll("button");
+    buttons.forEach((b) => b.disabled = true);
+    try {
+      if (play) await api("/fs/host/play-recommendation", { room: ROOM, token: adminToken, ...item });
+      else await addSong(item);
+      adminRecommendations = adminRecommendations.filter((entry) => entry.videoId !== item.videoId);
+      drawAdminRecommendations();
+      $("#adminRecommendationsStatus").textContent = adminRecommendations.length ? "" : window.t("ยังไม่พบเพลงแนะนำ ลองเปลี่ยนชุดอีกครั้ง");
+      toast(window.t(play ? "เริ่มเล่นเพลงแล้ว" : "เพิ่มเพลงเข้าคิวแล้ว"), "ok");
+    } catch (err) {
+      buttons.forEach((b) => b.disabled = false);
+      if (err.name !== "AbortError") toast(err.message, "err");
+    }
+  });
+
   function tick() {
     if (!S || !S.now) return;
     const pb = S.playback;
@@ -355,28 +587,188 @@
       seek.max = String(Math.max(1, Math.round(dur * 10)));
       seek.value = String(Math.min(Number(seek.max), Math.round(capped * 10)));
       seek.style.setProperty("--remote-level", (Number(seek.value) / Number(seek.max) * 100) + "%");
+      $("#adminProgress").style.width = (dur ? Math.min(100, capped / dur * 100) : 0) + "%";
     }
+    $("#adminSeekPos").textContent = fmt(capped);
+    $("#adminSeekDur").textContent = fmt(dur);
     if (seekLabel) seekLabel.textContent = dur ? `${fmt(capped)} / ${fmt(dur)}` : fmt(capped);
   }
   setInterval(tick, 1000);
   $("#adminVolume")?.addEventListener("input", (e) => {
     const value = Number(e.currentTarget.value);
     $("#adminVolumeLabel").textContent = value + "%";
+    renderAdminMute(value);
     e.currentTarget.style.setProperty("--remote-level", value + "%");
   });
-  $("#adminVolume")?.addEventListener("change", (e) => cmd({ action: "set_volume", value: Number(e.currentTarget.value) }).catch((err) => toast(err.message, "err")));
+  $("#adminVolume")?.addEventListener("change", (e) => {
+    const value = Number(e.currentTarget.value);
+    if (value > 0) adminLastVolume = value;
+    saveDisplay({ volume: value, muted: value === 0 }).catch((err) => toast(err.message, "err"));
+  });
   $("#adminSeek")?.addEventListener("input", (e) => {
     const dur = Number(S?.playback?.dur || S?.now?.duration || 0), value = Number(e.currentTarget.value) / 10;
     e.currentTarget.style.setProperty("--remote-level", (Number(e.currentTarget.value) / Number(e.currentTarget.max) * 100) + "%");
     $("#adminSeekLabel").textContent = `${fmt(value)} / ${fmt(dur)}`;
   });
   $("#adminSeek")?.addEventListener("change", (e) => cmd({ action: "seek", value: Number(e.currentTarget.value) / 10 }).catch((err) => toast(err.message, "err")));
+  function updateRulesStatus() {
+    $("#adminRulesStatus").textContent = window.t(adminRulesDirty ? "มีการเปลี่ยนแปลง" : "ค่าปัจจุบัน");
+    $("#adminSaveRules").disabled = false;
+    $("#adminResetRules").disabled = !adminRulesDirty;
+  }
+  ["adminVotePercent", "adminSongLimit", "adminAutoplay"].forEach((id) => {
+    $("#" + id).addEventListener("input", () => { adminRulesDirty = true; updateRulesStatus(); });
+  });
+  $("#adminResetRules").onclick = () => {
+    adminRulesDirty = false;
+    if (S) {
+      $("#adminVotePercent").value = String(S.votePercent || 50);
+      $("#adminSongLimit").value = String(S.songLimit || 3);
+      $("#adminAutoplay").checked = S.autoplayEnabled !== false;
+    }
+    updateRulesStatus();
+  };
+  updateRulesStatus();
+  $("#adminSaveRules").onclick = async () => {
+    const votePercent = Number($("#adminVotePercent").value);
+    const songLimit = Number($("#adminSongLimit").value);
+    if (!Number.isInteger(votePercent) || votePercent < 1 || votePercent > 100 ||
+        !Number.isInteger(songLimit) || songLimit < 1 || songLimit > 10) {
+      return toast("กรอกเกณฑ์โหวต 1–100 และจำนวนเพลง 1–10", "err");
+    }
+    const button = $("#adminSaveRules");
+    button.disabled = true;
+    try {
+      await api("/fs/host/settings", { room: ROOM, token: adminToken, votePercent, songLimit, autoplay: $("#adminAutoplay").checked });
+      adminRulesDirty = false;
+      updateRulesStatus();
+      closeAdminDialog(adminSettingsDialog);
+      toast("บันทึกกติกาห้องแล้ว", "ok");
+    } catch (err) { toast(err.message, "err"); }
+    finally { updateRulesStatus(); }
+  };
+  async function setAdminVolume(value) {
+    const slider = $("#adminVolume");
+    value = Math.max(0, Math.min(100, Math.round(value)));
+    if (Number(slider.value) > 0) adminLastVolume = Number(slider.value);
+    slider.value = String(value);
+    slider.dispatchEvent(new Event("input"));
+    renderAdminMute(value);
+    try { await saveDisplay({ volume: value || adminLastVolume, muted: value === 0 }); }
+    catch (err) { toast(err.message, "err"); }
+  }
+  $("#adminMute").onclick = () => setAdminVolume(Number($("#adminVolume").value) ? 0 : adminLastVolume || 100);
+  $("#adminLyricsToggle").onclick = () => {
+    saveDisplay({ lyricsEnabled: S?.displaySettings?.lyricsEnabled === false }).catch((err) => toast(err.message, "err"));
+  };
+  $("#adminQrToggle").onclick = () => {
+    saveDisplay({ qrHidden: !S?.displaySettings?.qrHidden }).catch((err) => toast(err.message, "err"));
+  };
+  $("#adminSummary").onclick = () => window.FakRoomSummary?.();
+  $("#adminPresentSummary").onclick = async () => {
+    try {
+      const on = !S?.summaryDisplay;
+      await api("/fs/host/summary-display", { room: ROOM, token: adminToken, on });
+      toast(on ? "เปิดสรุปบนจอใหญ่แล้ว" : "ปิดสรุปบนจอใหญ่แล้ว", "ok");
+    } catch (err) { toast(err.message, "err"); }
+  };
+  for (const [id, page] of [["adminSummaryPrev", 0], ["adminSummaryNext", 1]]) {
+    $("#" + id).onclick = () => {
+      if (!S?.summaryDisplay) return;
+      api("/fs/host/summary-display", { room: ROOM, token: adminToken, on: true, page })
+        .catch((err) => toast(err.message, "err"));
+    };
+  }
+  const adminSettingsDialog = $("#adminSettingsDialog"), adminSyncDialog = $("#adminSyncDialog");
+  function openAdminDialog(dialog) {
+    if (adminToken && !dialog.open) dialog.showModal();
+  }
+  function closeAdminDialog(dialog) {
+    window.FakUI.closeDialog(dialog);
+  }
+  $("#adminSettingsOpen").onclick = () => {
+    adminRulesDirty = false;
+    render();
+    updateRulesStatus();
+    openAdminDialog(adminSettingsDialog);
+  };
+  $("#adminSyncOpen").onclick = () => {
+    const song = $("#adminSyncSong");
+    song.hidden = !S?.now;
+    if (S?.now) {
+      song.querySelector("img").src = S.now.thumb || "";
+      song.querySelector("strong").textContent = S.now.title || "";
+      song.querySelector("span").textContent = S.now.author || "";
+    }
+    openAdminDialog(adminSyncDialog);
+  };
+  [adminSettingsDialog, adminSyncDialog].forEach((dialog) => {
+    dialog.querySelectorAll("[data-close-admin-dialog]").forEach((button) => {
+      button.addEventListener("click", () => closeAdminDialog(dialog));
+    });
+    dialog.addEventListener("cancel", (event) => { event.preventDefault(); closeAdminDialog(dialog); });
+    dialog.addEventListener("click", (event) => { if (event.target === dialog) closeAdminDialog(dialog); });
+  });
+  adminSettingsDialog.addEventListener("close", () => {
+    adminRulesDirty = false;
+    if (S) render();
+    updateRulesStatus();
+  });
+  $("#adminSettingsForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    $("#adminSaveRules").click();
+  });
+  for (const [id, field] of [["Normal", "normalScale"], ["Full", "fullscreenScale"]]) {
+    const slider = $("#admin" + id + "Scale");
+    slider.addEventListener("input", () => { $("#admin" + id + "ScaleLabel").textContent = slider.value + "%"; });
+    slider.addEventListener("change", () => {
+      saveDisplay({ [field]: Number(slider.value) }).catch((err) => toast(err.message, "err"));
+    });
+  }
+  document.querySelectorAll("[data-admin-scale]").forEach((button) => button.addEventListener("click", () => {
+    const full = button.dataset.adminScale === "Full";
+    const field = full ? "fullscreenScale" : "normalScale";
+    const current = Number(S?.displaySettings?.[field] ?? 100);
+    const value = button.dataset.step === "reset" ? 100 : Math.max(70, Math.min(200, current + Number(button.dataset.step)));
+    saveDisplay({ [field]: value }).catch((err) => toast(err.message, "err"));
+  }));
+  document.querySelectorAll("[data-rule-step]").forEach((button) => button.addEventListener("click", () => {
+    const input = $("#" + button.dataset.ruleStep);
+    input.value = String(Math.max(Number(input.min), Math.min(Number(input.max), Number(input.value) + Number(button.dataset.step))));
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }));
+  document.querySelectorAll("[data-admin-offset]").forEach((button) => button.addEventListener("click", () => {
+    const options = S?.lyricsOptions;
+    if (!S?.now || options?.trackId !== S.now.id) return;
+    const step = button.dataset.adminOffset;
+    const offset = step === "reset" ? 0 : Math.max(-120, Math.min(120, Math.round((Number(options.offset || 0) + Number(step)) * 10) / 10));
+    cmd({ action: "lyrics_offset", value: { videoId: S.now.videoId, offset } }).catch((err) => toast(err.message, "err"));
+  }));
 
   document.body.addEventListener("click", async (e) => {
     const rm = e.target.closest("[data-remove]"), sk = e.target.closest("[data-skip]");
     const mv = e.target.closest("[data-move]"), c = e.target.closest("[data-cmd]"), ad = e.target.closest("[data-admin]");
     const requeue = e.target.closest("[data-requeue]");
     try {
+      const playNow = e.target.closest("[data-admin-play]");
+      if (ad && ["page-full", "video-full"].includes(ad.dataset.admin)) {
+        await cmd({ action: ad.dataset.admin === "page-full" ? "fullscreen" : "video_fullscreen" });
+      }
+      if (playNow && adminToken) {
+        const item = S?.queue.find((entry) => entry.id === playNow.dataset.adminPlay);
+        if (item) {
+          await api("/fs/host/play-recommendation", { room: ROOM, token: adminToken, ...item });
+          toast("เริ่มเล่นเพลงแล้ว", "ok");
+        }
+      }
+      if (ad && ["seek-back", "seek-forward"].includes(ad.dataset.admin) && S?.now) {
+        const dur = Number(S.playback.dur || S.now.duration || 0);
+        const value = Math.max(0, Math.min(dur, Number($("#adminSeek").value) / 10 + (ad.dataset.admin === "seek-forward" ? 5 : -5)));
+        await cmd({ action: "seek", value });
+      }
+      if (ad && ["volume-down", "volume-up"].includes(ad.dataset.admin)) {
+        await setAdminVolume(Number($("#adminVolume").value) + (ad.dataset.admin === "volume-up" ? 5 : -5));
+      }
       if (requeue) {
         requeue.disabled = true;
         await addSong({ videoId: requeue.dataset.requeue, title: requeue.dataset.title, author: requeue.dataset.author,
@@ -470,8 +862,16 @@
   function setAdmin(token) {
     const wasAdmin = !!adminToken;
     adminToken = token || "";
+    adminRulesDirty = false;
     store.set("fs.admin." + ROOM, adminToken);
     if (wasAdmin && !adminToken) {
+      ++adminRecommendationRequest;
+      adminRecommendationSeed = null;
+      adminRecommendationAccepting = null;
+      adminRecommendations = [];
+      drawAdminRecommendations();
+      $("#adminRecommendationsStatus").textContent = "";
+      $("#adminRefreshRecommendations").disabled = false;
       // On admin exit, clear search results and input so guest rules, including queue limits, apply normally.
       const res = $("#results");
       if (res) res.innerHTML = "";
@@ -483,7 +883,11 @@
     render();
   }
   $("#adminBtn").onclick = () => {
-    if (adminToken) return $("#adminBar").scrollIntoView({ behavior: "smooth" });
+    if (adminToken) {
+      const details = $("#adminBar").closest("details");
+      if (details && !details.open) details.querySelector("summary").click();
+      return $("#adminBar").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
     const form = $("#adminForm");
     const open = form.classList.contains("hidden");
     window.FakUI.setOpen(form, open);
@@ -496,6 +900,8 @@
     try {
       const { token } = await api("/fs/admin/login", { room: ROOM, password: pw });
       setAdmin(token);
+      const details = $("#adminBar").closest("details");
+      if (details && !details.open) details.querySelector("summary").click();
       window.FakUI.setOpen($("#adminForm"), false);
       $("#adminPw").value = "";
       toast("เป็นผู้ดูแลห้องนี้แล้ว", "ok");
@@ -619,9 +1025,9 @@
           "/fs/admin/check?room=" + encodeURIComponent(ROOM) + "&token=" + encodeURIComponent(adminToken)
         );
         if (await showRoomEnd(chk, true)) return;
-        if (!chk.ok) {
+        if (chk.status === 401) {
           setAdmin("");
-          toast("สิทธิ์ผู้ดูแลหมดอายุ", "err");
+          toast("สิทธิ์ผู้ดูแลหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง", "err");
         }
       } catch (_) {}
     }

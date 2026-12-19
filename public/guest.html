@@ -32,6 +32,12 @@
   <symbol id="i-exit" viewBox="0 0 24 24"><path d="M14 4h-7v16h7"/><path d="M11 12h9"/><path d="M17 8l4 4-4 4"/></symbol>
   <symbol id="i-enter" viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="M4 12h10"/><path d="M10 8l4 4-4 4"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.8 1.8 0 1 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 1 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3H3.7a1.8 1.8 0 1 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 1 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 1 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z"/></symbol>
+<symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 5.5h16M4 10h11M4 14.5h16M4 19h9"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9.5h8"/><path d="M8 14.5h8"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="m16 9 5 6m0-6-5 6"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
 </defs></svg>
 
 <section id="guest" class="hidden">
@@ -79,19 +85,108 @@
     </details>
 
     <div class="adminbar hidden" id="adminBar">
-      <div class="t"><span>ควบคุมจอใหญ่</span><button id="adminOut">ออกจากผู้ดูแล</button></div>
-      <div class="row">
-        <button class="btn small ghost" data-cmd="toggle" id="adminPlay"><svg class="ic solid"><use href="#i-pause"></use></svg><span id="adminPlayLabel">หยุด</span></button>
-        <button class="btn small ghost" data-admin="previous" id="adminPrevious" title="เพลงก่อนหน้า" disabled><svg class="ic solid"><use href="#i-previous"></use></svg>เพลงก่อนหน้า</button>
-        <button class="btn small ghost" data-admin="skip"><svg class="ic solid"><use href="#i-skip"></use></svg>ข้าม</button>
-        <button class="btn small ghost" data-cmd="restart"><svg class="ic"><use href="#i-restart"></use></svg>เริ่มใหม่</button>
-        <button class="btn small ghost" id="adminAccept"><svg class="ic"><use href="#i-lock"></use></svg><span id="adminAcceptLabel">หยุดรับเพลง</span></button>
-        <label class="remote-slider"><span>ตำแหน่งเพลง</span><input id="adminSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek song position"><output id="adminSeekLabel">0:00 / 0:00</output></label>
-        <label class="remote-slider"><span><svg class="ic"><use href="#i-vol"></use></svg> เสียง</span><input id="adminVolume" type="range" min="0" max="100" value="100" step="1" aria-label="ระดับเสียง"><output id="adminVolumeLabel">100%</output></label>
-        <button class="btn small danger" data-admin="clear"><svg class="ic"><use href="#i-trash"></use></svg>ล้างคิว</button>
-        <button class="btn small danger" data-admin="close"><svg class="ic"><use href="#i-power"></use></svg>ปิดห้อง</button>
+      <div class="admin-console-head"><strong>ควบคุมห้อง</strong><button type="button" id="adminOut">ออกจากผู้ดูแล</button></div>
+      <div class="controls admin-host-controls">
+        <div class="nowtitle" id="adminNow">
+          <img id="adminNowArt" alt="" hidden>
+          <span id="adminIdleTitle">ยังไม่มีเพลง</span>
+          <span id="adminNowInfo" hidden><small>กำลังเล่น</small><strong id="adminNowTitle"></strong><span class="by" id="adminNowAuthor"></span></span>
+        </div>
+        <div class="control-main" role="group" aria-label="ควบคุมเพลงและเสียง">
+          <div class="playback-actions">
+            <button type="button" class="btn small ghost" data-cmd="toggle" id="adminPlay"><svg class="ic solid" aria-hidden="true"><use href="#i-pause"></use></svg><span id="adminPlayLabel">หยุด</span></button>
+            <button type="button" class="btn small ghost " id="adminPrevious" data-admin="previous" disabled><svg class="ic" aria-hidden="true"><use href="#i-previous"></use></svg>เพลงก่อนหน้า</button>
+            <button type="button" class="btn small ghost" id="adminSkip" data-admin="skip"><svg class="ic solid" aria-hidden="true"><use href="#i-skip"></use></svg>ข้ามเพลง</button>
+            <button type="button" class="btn small ghost" data-cmd="restart"><svg class="ic" aria-hidden="true"><use href="#i-restart"></use></svg>เริ่มใหม่</button>
+            <button type="button" class="btn small ghost lyrics-toggle" id="adminLyricsToggle" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-lyrics"></use></svg>เนื้อเพลง</button>
+            <button type="button" class="btn small ghost admin-sync-button" id="adminSyncOpen" aria-label="ปรับซิงก์เนื้อเพลง" title="ปรับซิงก์เนื้อเพลง"><svg class="ic" aria-hidden="true"><use href="#i-clock"></use></svg><span>ซิงก์เนื้อเพลง</span></button>
+          </div>
+          <div class="audio-controls">
+            <label class="volume-control" for="adminVolume"><svg class="ic" aria-hidden="true"><use href="#i-vol"></use></svg><input id="adminVolume" type="range" min="0" max="100" value="100" step="1" aria-label="ระดับเสียง"><output id="adminVolumeLabel">100%</output></label>
+            <button type="button" class="btn small ghost icononly" id="adminMute" aria-label="ปิดเสียง" title="ปิดเสียง"><svg class="ic" aria-hidden="true"><use href="#i-vol"></use></svg></button>
+            <div class="speed-control"><span>ความเร็ว</span><div id="adminSpeedMount"></div></div>
+          </div>
+        </div>
+        <div class="control-tools" role="group" aria-label="ควบคุมห้อง">
+          <div class="room-actions">
+            <div class="room-actions-primary">
+              <button type="button" class="btn small ghost " id="adminPageFull" data-admin="page-full"><svg class="ic" aria-hidden="true"><use href="#i-expand"></use></svg>เต็มจอ</button>
+              <button type="button" class="btn small ghost " id="adminVideoFull" data-admin="video-full"><svg class="ic" aria-hidden="true"><use href="#i-monitor"></use></svg>เต็มคลิป</button>
+              <button type="button" class="btn small ghost" id="adminAccept"><svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg><span id="adminAcceptLabel">หยุดรับเพลง</span></button>
+              <button type="button" class="btn small ghost " id="adminQrToggle" ><svg class="ic" aria-hidden="true"><use href="#i-eye"></use></svg>ซ่อน QR และลิงก์</button>
+            </div>
+            <div class="room-actions-danger">
+              <button type="button" class="btn small danger" data-admin="clear"><svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>ล้างคิว</button>
+              <button type="button" class="btn small danger" data-admin="close"><svg class="ic" aria-hidden="true"><use href="#i-power"></use></svg>ปิดห้อง</button>
+            </div>
+          </div>
+          <div class="control-meta">
+            <button type="button" class="btn small ghost " id="adminSettingsOpen" ><svg class="ic" aria-hidden="true"><use href="#i-settings"></use></svg>ตั้งค่าห้อง</button>
+            <button type="button" class="btn small ghost summary-btn" id="adminSummary"><svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg>สรุปอันดับ</button>
+            <button type="button" class="btn small ghost" id="adminPresentSummary" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-monitor"></use></svg><span>เปิดสรุปบนจอใหญ่</span></button>
+            <div class="admin-summary-nav" id="adminSummaryNav" hidden>
+              <button type="button" class="btn small ghost" id="adminSummaryPrev">ก่อนหน้า</button>
+              <span id="adminSummaryPage" aria-live="polite">1 / 2</span>
+              <button type="button" class="btn small ghost" id="adminSummaryNext">ถัดไป</button>
+            </div>
+          </div>
+        </div>
+        <div class="seek-controls">
+          <div class="bar seekbar"><i id="adminProgress"></i><input id="adminSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="ตำแหน่งเพลง"></div>
+          <div class="times"><span id="adminSeekPos">0:00</span><output id="adminSeekLabel">0:00 / 0:00</output><span id="adminSeekDur">0:00</span></div>
+        </div>
       </div>
+      <section class="panel queue-panel admin-host-queue">
+        <h2 class="sec"><span>จัดการคิว</span><span id="adminQueueCount">0 เพลง</span></h2>
+        <div id="adminQueueList" class="admin-queue-list"></div>
+      </section>
+      <section class="panel admin-host-recommendations" aria-labelledby="adminRecommendationsTitle">
+        <div class="recommendations-head">
+          <div><h3 id="adminRecommendationsTitle">เพลงแนะนำ</h3><p>เลือกเล่นทันทีหรือเพิ่มเข้าคิว</p></div>
+          <button type="button" class="recommend-refresh" id="adminRefreshRecommendations">เปลี่ยนชุด</button>
+        </div>
+        <p class="recommendations-status" id="adminRecommendationsStatus" role="status"></p>
+        <div class="recommendations-track" id="adminRecommendationsTrack" aria-label="เพลงแนะนำ"></div>
+      </section>
     </div>
+    <dialog class="ui-dialog-backdrop" id="adminSettingsDialog" aria-labelledby="adminSettingsTitle">
+      <section class="ui-dialog host-settings-dialog">
+        <header class="ui-dialog-head"><div><h2 id="adminSettingsTitle">ตั้งค่าห้อง</h2><p class="host-settings-description">ปรับกติกาของห้องได้ระหว่างใช้งาน</p></div>
+          <button type="button" class="ui-dialog-close" data-close-admin-dialog aria-label="ปิดหน้าต่าง"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+        <form class="host-settings-form" id="adminSettingsForm">
+          <section class="settings-group">
+            <div class="settings-group-head"><h3>กติกาคิว</h3><p>กำหนดการโหวตและจำนวนเพลงที่แต่ละคนส่งได้</p></div>
+            <label class="host-setting-field"><span>เกณฑ์โหวตดันคิว</span><span class="host-setting-input setting-stepper"><button type="button" data-rule-step="adminVotePercent" data-step="-1" aria-label="ลดเกณฑ์โหวต">−</button><input id="adminVotePercent" type="number" min="1" max="100" step="1" inputmode="numeric"><button type="button" data-rule-step="adminVotePercent" data-step="1" aria-label="เพิ่มเกณฑ์โหวต">+</button><span>% ของคนในห้อง</span></span></label>
+            <label class="host-setting-field"><span>เพลงรอสูงสุดต่อคน</span><span class="host-setting-input setting-stepper"><button type="button" data-rule-step="adminSongLimit" data-step="-1" aria-label="ลดจำนวนเพลงรอ">−</button><input id="adminSongLimit" type="number" min="1" max="10" step="1" inputmode="numeric"><button type="button" data-rule-step="adminSongLimit" data-step="1" aria-label="เพิ่มจำนวนเพลงรอ">+</button><span>เพลง</span></span></label>
+          </section>
+          <section class="settings-group">
+            <div class="settings-group-head"><h3>ขนาดเนื้อเพลง</h3><p>ปรับให้เหมาะกับระยะดูบนจอแต่ละโหมด</p></div>
+            <div class="host-setting-field lyrics-size-setting"><span>ขนาดเนื้อเพลงแบบปกติ <output id="adminNormalScaleLabel">100%</output></span><div class="lyrics-size-control"><button type="button" data-admin-scale="Normal" data-step="-5" aria-label="ลดขนาด">−</button><input id="adminNormalScale" type="range" min="70" max="200" step="5" value="100" aria-label="ขนาดเนื้อเพลง"><button type="button" data-admin-scale="Normal" data-step="5" aria-label="เพิ่มขนาด">+</button><button type="button" class="lyrics-size-reset" data-admin-scale="Normal" data-step="reset">รีเซ็ต</button></div></div>
+            <div class="host-setting-field lyrics-size-setting"><span>ขนาดเนื้อเพลงเต็มคลิป <output id="adminFullScaleLabel">100%</output></span><div class="lyrics-size-control"><button type="button" data-admin-scale="Full" data-step="-5" aria-label="ลดขนาด">−</button><input id="adminFullScale" type="range" min="70" max="200" step="5" value="100" aria-label="ขนาดเนื้อเพลง"><button type="button" data-admin-scale="Full" data-step="5" aria-label="เพิ่มขนาด">+</button><button type="button" class="lyrics-size-reset" data-admin-scale="Full" data-step="reset">รีเซ็ต</button></div></div>
+          </section>
+          <section class="settings-group settings-playback">
+            <div class="settings-group-head"><h3>การเล่นต่อเนื่อง</h3><p>เลือกว่าจะเล่นเพลงแนะนำเมื่อไม่มีเพลงในคิวหรือไม่</p></div>
+            <label class="gate-check"><input type="checkbox" id="adminAutoplay"><span>เล่นเพลงแนะนำอัตโนมัติเมื่อคิวหมด</span></label>
+          </section>
+          <div class="ui-dialog-actions"><button type="button" class="ui-dialog-secondary" data-close-admin-dialog>ยกเลิก</button><button type="button" class="ui-dialog-primary" id="adminSaveRules">บันทึกการตั้งค่า</button><button type="button" id="adminResetRules" hidden>คืนค่าปัจจุบัน</button><span id="adminRulesStatus" hidden></span></div>
+        </form>
+      </section>
+    </dialog>
+    <dialog class="ui-dialog-backdrop" id="adminSyncDialog" aria-labelledby="adminSyncTitle">
+      <section class="ui-dialog lyrics-sync-dialog">
+        <header class="ui-dialog-head"><div><h2 id="adminSyncTitle">ปรับซิงก์เนื้อเพลง</h2><p class="host-settings-description">เลือกแหล่งและปรับเวลาเนื้อเพลงของเพลงปัจจุบัน</p></div>
+          <button type="button" class="ui-dialog-close" data-close-admin-dialog aria-label="ปิดหน้าต่าง"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+        <div class="ui-dialog-song" id="adminSyncSong" hidden><img alt=""><div><strong></strong><span></span></div></div>
+        <div class="admin-select-row"><span>แหล่งเนื้อเพลง</span><div id="adminSourceMount"></div></div>
+        <div class="sync-timing"><span class="sync-timing-label">เวลาที่ปรับ</span><output class="lyrics-sync-value" id="adminOffset">—</output>
+        <div class="lyrics-sync-actions">
+          <button type="button" data-admin-offset="-1">−1s</button><button type="button" data-admin-offset="-0.1">−0.1s</button>
+          <button type="button" data-admin-offset="reset">รีเซ็ต</button>
+          <button type="button" data-admin-offset="0.1">+0.1s</button><button type="button" data-admin-offset="1">+1s</button>
+        </div></div>
+        <div class="sync-footer"><button type="button" data-close-admin-dialog>เสร็จสิ้น</button></div>
+      </section>
+    </dialog>
 
     <h2 class="sec"><span>กำลังเล่นบนจอใหญ่</span><span id="guests"></span></h2>
     <div id="now"></div>

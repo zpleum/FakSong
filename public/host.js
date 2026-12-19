@@ -35,6 +35,40 @@
   let playbackSpeed = Number(store.get("fs.speed") || "1");
   if (![0.5, 0.75, 1, 1.25, 1.5, 2].includes(playbackSpeed)) playbackSpeed = 1;
   let speedDropdown = null;
+  let qrHidden = false;
+  let displayRevision = null, applyingDisplay = false, displaySaveTimer = null;
+  function publishDisplay() {
+    if (!started || applyingDisplay) return;
+    clearTimeout(displaySaveTimer);
+    displaySaveTimer = setTimeout(() => {
+      post("/fs/host/settings", { displaySettings: {
+        normalScale: normalLyricsScale, fullscreenScale: fullscreenLyricsScale,
+        lyricsEnabled, speed: playbackSpeed, volume, muted, qrHidden
+      } }, true).catch(() => {});
+    }, 250);
+  }
+  function syncDisplay() {
+    if (!started || !S) return;
+    if (!S.displaySettings) { publishDisplay(); return; }
+    if (displayRevision === S.displayRevision) return;
+    displayRevision = S.displayRevision;
+    const d = S.displaySettings;
+    applyingDisplay = true;
+    try {
+      if (d.normalScale != null) applyNormalLyricsScale(d.normalScale);
+      if (d.fullscreenScale != null) applyFullscreenLyricsScale(d.fullscreenScale);
+      if (d.lyricsEnabled != null && d.lyricsEnabled !== lyricsEnabled) {
+        fullscreenAutoLyrics = false;
+        setLyricsEnabled(d.lyricsEnabled);
+      }
+      if (d.speed != null) setPlaybackSpeed(d.speed);
+      if (d.volume != null) setVolume(d.volume, true);
+      if (d.muted != null && d.muted !== muted) toggleMute();
+      if (d.qrHidden != null && d.qrHidden !== qrHidden) {
+        document.querySelectorAll("#idle, .join-card").forEach((surface) => setQrVisibility(surface, d.qrHidden));
+      }
+    } finally { applyingDisplay = false; }
+  }
   $("#volumeRange").value = String(volume);
   $("#volumeRange").style.setProperty("--volume-level", volume + "%");
   $("#volumeLabel").textContent = volume + "%";
@@ -161,6 +195,8 @@
       : '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   }
   function setQrVisibility(surface, hidden) {
+    qrHidden = hidden;
+    publishDisplay();
     surface.classList.toggle("qr-hidden", hidden);
     surface.querySelectorAll(".qr-link").forEach((item) => {
       if (hidden) item.setAttribute("aria-hidden", "true");
@@ -172,7 +208,8 @@
   document.querySelectorAll(".qr-toggle").forEach((button) => {
     button.addEventListener("click", () => {
       const surface = button.closest("#idle, .join-card");
-      setQrVisibility(surface, !surface.classList.contains("qr-hidden"));
+      const hidden = !surface.classList.contains("qr-hidden");
+      document.querySelectorAll("#idle, .join-card").forEach((item) => setQrVisibility(item, hidden));
     });
   });
 
@@ -360,6 +397,8 @@
         playbackIntent = null;
       }
       render();
+      syncDisplay();
+      window.FakSetSummaryDisplay?.(S.summaryDisplay === true, S.summaryPage);
       handleCmd();
       syncPlayer();
     });
@@ -705,6 +744,7 @@
     if (!videoId || !lyricsEnabled || !lyricsData) return;
     const next = Math.round(Math.max(-120, Math.min(120, lyricsOffset() + delta)) * 10) / 10;
     store.set("fs.lyricsOffset." + videoId, String(next));
+    publishLyricsOptions();
     updateLyricsSyncControls();
     renderLyricsAt(currentPosition());
     clearTimeout(lyricsSyncToastTimer);
@@ -712,6 +752,30 @@
       const sign = next > 0 ? "+" : "";
       toast(window.t("ปรับซิงก์เนื้อเพลงแล้ว") + " " + sign + next.toFixed(1) + "s", "info");
     }, 350);
+  }
+
+  function selectLyricsSource(key) {
+    if (lyricsTrackId !== lyricsAlternativesTrackId) return;
+    const candidate = lyricsAlternatives?.find((item) => lyricsSourceKey(item) === key);
+    if (!candidate) return;
+    lyricsSourceChosenManually = true;
+    clearTimeout(lyricsUpgradeTimer);
+    lyricsUpgradeTimer = null;
+    lyricsData = candidate;
+    lyricsCreditFor = null;
+    resetLyricsPresentation();
+    closeLyricsSourceMenu();
+    renderLyricsAt(currentPosition());
+    publishLyricsOptions();
+    toast(window.t("เปลี่ยนแหล่งเนื้อเพลงแล้ว"));
+  }
+  function publishLyricsOptions() {
+    if (!started || !S?.now || lyricsAlternativesTrackId !== S.now.id || !lyricsAlternatives) return;
+    post("/fs/host/lyrics-options", {
+      trackId: S.now.id,
+      items: lyricsAlternatives.map((item) => ({ key: lyricsSourceKey(item), label: item.source || "Lyrics" })),
+      selected: lyricsSourceKey(lyricsData), offset: lyricsOffset()
+    }, true).catch(() => {});
   }
 
   function clearLyricsRetry() {
@@ -809,6 +873,7 @@
       renderLyricsAt(currentPosition());
       if (lyricsData) {
         clearLyricsRetry();
+        loadLyricsAlternatives(track.id);
         if (silentRetry && lyricsEnabled) toast("พบเนื้อเพลงแล้ว", "ok");
       } else if (lyricsEnabled) {
         const lookup = data.lookup || {};
@@ -880,18 +945,7 @@
       option.setAttribute("role", "option");
       option.setAttribute("aria-selected", String(lyricsSourceKey(candidate) === activeKey));
       option.textContent = candidate.source || "Lyrics";
-      option.addEventListener("click", () => {
-        if (lyricsTrackId !== lyricsAlternativesTrackId) return;
-        lyricsSourceChosenManually = true;
-        clearTimeout(lyricsUpgradeTimer);
-        lyricsUpgradeTimer = null;
-        lyricsData = candidate;
-        lyricsCreditFor = null;
-        resetLyricsPresentation();
-        closeLyricsSourceMenu();
-        renderLyricsAt(currentPosition());
-        toast(window.t("เปลี่ยนแหล่งเนื้อเพลงแล้ว"));
-      });
+      option.addEventListener("click", () => selectLyricsSource(lyricsSourceKey(candidate)));
       menu.append(option);
     });
     if (lyricsAlternatives.length === 1 && !lyricsSourcesPending) {
@@ -948,7 +1002,8 @@
         lyricsAlternativesTrackId = trackId;
         lyricsSourcesPending = Math.max(0, Number(data.lookup?.pending) || 0);
         renderLyricsSourceOptions();
-        if (!lyricsSourcesPending || menu.classList.contains("hidden") || menu.classList.contains("ui-closing") || Date.now() - startedAt >= 20000) break;
+        publishLyricsOptions();
+        if (!lyricsSourcesPending || Date.now() - startedAt >= 20000) break;
         await new Promise((resolve) => setTimeout(resolve, 900));
       }
     } catch (_) {
@@ -1048,6 +1103,7 @@
 
   function setLyricsEnabled(enabled, announce = false) {
     lyricsEnabled = !!enabled;
+    publishDisplay();
     if (!lyricsEnabled) clearLyricsRetry();
     store.set("fs.lyrics." + ROOM, lyricsEnabled ? "1" : "0");
     updateLyricsButton();
@@ -1598,6 +1654,7 @@
 
   function setVolume(v, quiet = false) {
     volume = Math.max(0, Math.min(100, v));
+    publishDisplay();
     store.set("fs.vol", String(volume));
     try { if (playerReady) player.setVolume(volume); } catch (_) {}
     $("#volumeRange").value = String(volume);
@@ -1620,6 +1677,7 @@
 
   function toggleMute() {
     muted = !muted;
+    publishDisplay();
     store.set("fs.muted", muted ? "1" : "0");
     try {
       if (playerReady && !player?.plain) {
@@ -1645,6 +1703,7 @@
     const speed = Number(value);
     if (![0.5, 0.75, 1, 1.25, 1.5, 2].includes(speed)) return;
     playbackSpeed = speed;
+    publishDisplay();
     store.set("fs.speed", String(speed));
     speedDropdown?.setValue(String(speed));
     applyPlaybackSpeed();
@@ -1700,6 +1759,15 @@
     else if (a === "set_volume") setVolume(Number(S.cmd.value), true);
     else if (a === "seek" && currentPlayerReady()) { try { player.seekTo(Number(S.cmd.value), true); } catch (_) {} }
     else if (a === "fullscreen") toggleFullscreen();
+    else if (a === "video_fullscreen") setVideoFullscreen(fullscreenMode() !== "video");
+    else if (a === "lyrics_offset" && S.cmd.value?.videoId === S.now?.videoId) {
+      const videoId = S.now.videoId;
+      store.set("fs.lyricsOffset." + videoId, String(S.cmd.value.offset));
+      publishLyricsOptions();
+      updateLyricsSyncControls();
+      renderLyricsAt(currentPosition());
+    }
+    else if (a === "lyrics_source" && S.cmd.value?.trackId === S.now?.id) selectLyricsSource(S.cmd.value.key);
   }
 
   $("#cPlay").onclick = togglePlay;
@@ -1729,7 +1797,7 @@
   $("#volumeRange").addEventListener("input", (e) => setVolume(Number(e.currentTarget.value), true));
   $("#volumeRange").addEventListener("change", () => toast(window.t("ระดับเสียง") + " " + volume + "%"));
 
-  let lastFsState = null;
+  let lastFsState = null, lastFsMode = null;
   function fsElement() {
     return document.fullscreenElement || document.webkitFullscreenElement || null;
   }
@@ -1793,9 +1861,10 @@
       exitVideo.title = window.t("ออกจากเต็มคลิป");
     }
     const on = !!mode;
-    if (on !== lastFsState) {
+    if (on !== lastFsState || mode !== lastFsMode) {
       lastFsState = on;
-      report({ fullscreen: on });
+      lastFsMode = mode;
+      report({ fullscreen: on, fullscreenMode: mode || "" });
     }
     syncStageToQrFrame();
   }
@@ -1916,6 +1985,7 @@
     resizePlayerToStage();
   });
   document.addEventListener("keydown", (e) => {
+    if ($(".fak-summary-backdrop")) return;
     if (e.key === "Escape" && !$("#lyricsSourceMenu").classList.contains("hidden")) {
       closeLyricsSourceMenu(true);
       return;
@@ -1992,6 +2062,7 @@
   const lyricsNormalSizeValue = $("#lyricsNormalSizeValue");
   function applyFullscreenLyricsScale(value) {
     fullscreenLyricsScale = Math.max(70, Math.min(200, Number(value) || 100));
+    publishDisplay();
     document.documentElement.style.setProperty("--fullscreen-lyrics-scale", String(fullscreenLyricsScale / 100));
     store.set("fs.lyricsScale", String(fullscreenLyricsScale));
     if (lyricsSizeRange) lyricsSizeRange.value = String(fullscreenLyricsScale);
@@ -2001,6 +2072,7 @@
   applyFullscreenLyricsScale(fullscreenLyricsScale);
   function applyNormalLyricsScale(value) {
     normalLyricsScale = Math.max(70, Math.min(200, Number(value) || 100));
+    publishDisplay();
     document.documentElement.style.setProperty("--normal-lyrics-scale", String(normalLyricsScale / 100));
     store.set("fs.lyricsNormalScale", String(normalLyricsScale));
     if (lyricsNormalSizeRange) lyricsNormalSizeRange.value = String(normalLyricsScale);

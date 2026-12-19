@@ -2,7 +2,8 @@
   const host = location.pathname.includes("/host/");
   const room = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
   if (!room || room === "host") return;
-  let summaryOpen = false;
+  let summaryOpen = false, summaryWanted = false, summaryWantedPage = 0;
+  let summaryCloseHandler = null, summaryPageHandler = null;
   const cid = () => localStorage.getItem("fs.clientId") || "";
   const el = (tag, cls, text, parent) => {
     const e = document.createElement(tag); e.className = cls || ""; e.textContent = text || "";
@@ -22,6 +23,25 @@
     return j;
   };
   const args = (extra) => ({ room, clientId: cid(), name: localStorage.getItem("fak.name") || "", ...extra });
+  const requestSummaryDisplay = async (on, page) => {
+    const token = localStorage.getItem((host ? "fs.hostToken." : "fs.admin.") + room) || "";
+    const result = await post("/fs/host/summary-display", { room, token, on, ...(page == null ? {} : { page }) });
+    if (host) setSummaryDisplay(on, result.page);
+    else if (page == null) toast(on ? "เปิดสรุปบนจอใหญ่แล้ว" : "ปิดสรุปบนจอใหญ่แล้ว", "ok");
+  };
+  function setSummaryDisplay(on, page = 0) {
+    if (!host) return;
+    const wasWanted = summaryWanted;
+    summaryWanted = !!on;
+    summaryWantedPage = page === 1 ? 1 : 0;
+    if (summaryWanted) {
+      document.querySelectorAll("dialog[open]").forEach((dialog) => window.FakUI?.closeDialog(dialog));
+      if (!summaryOpen) summary(true).catch((error) => toast(error.message, "err"));
+      else summaryPageHandler?.(summaryWantedPage);
+    } else if (wasWanted) {
+      summaryCloseHandler?.();
+    }
+  }
   const call = async (act, extra) => {
     const d = await post("/fs/fak/" + act, args(extra));
     if (d.queue) render(d);
@@ -40,6 +60,7 @@
     close: "M6 6l12 12M18 6L6 18",
     up: "M12 19V5M6 11l6-6 6 6",
     list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+    monitor: "M3 4h18v13H3zM8 21h8M12 17v4",
     check: "M5 13l4.5 4.5L19 7.5",
     share: "M12 16V4M7 9l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6",
     info: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 11v5M12 7.5v.7",
@@ -164,12 +185,13 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return "saved";
   };
-  const summary = async () => {
+  const summary = async (remote = false) => {
     if (summaryOpen || document.querySelector(".fak-summary-backdrop")) return;
     summaryOpen = true;
     let backdrop = null;
     try {
       const d = await post("/fs/fak/summary", args());
+      if (remote && !summaryWanted) { summaryOpen = false; return; }
       const layer = document.fullscreenElement || document.body;
       backdrop = el("div", "fak-summary-backdrop", "", layer);
       const box = el("section", "fak-panel fak-summary", "", backdrop);
@@ -182,15 +204,29 @@
       el("p", "fak-summary-subtitle", "เรื่องราวและสถิติของห้องนี้", titles);
       const actions = el("div", "fak-summary-actions", "", head);
       let onKey;
-      const closeSummary = () => {
+      const closeSummary = (notify = true) => {
         if (!backdrop || backdrop.classList.contains("ui-closing")) return;
+        if (summaryWanted && notify && host) {
+          requestSummaryDisplay(false).catch((error) => toast(error.message, "err"));
+          return;
+        }
         backdrop.classList.add("ui-closing");
         document.removeEventListener("keydown", onKey);
         setTimeout(() => {
           backdrop?.remove();
           summaryOpen = false;
+          summaryCloseHandler = null;
+          summaryPageHandler = null;
+          if (host && summaryWanted) setSummaryDisplay(true, summaryWantedPage);
         }, 170);
       };
+      if (!host && localStorage.getItem("fs.admin." + room)) {
+        const presentButton = btn("", async () => {
+          await requestSummaryDisplay(true);
+          closeSummary(false);
+        }, actions, "fak-summary-export fak-summary-present");
+        label(presentButton, "monitor", window.t("ขึ้นจอใหญ่"));
+      }
       const exportButton = btn("", async () => {
         exportButton.disabled = true;
         try {
@@ -200,7 +236,7 @@
         } finally { exportButton.disabled = false; }
       }, actions, "fak-summary-export");
       label(exportButton, "share", window.t("บันทึกรูปสรุป"));
-      const close = btn("", closeSummary, actions, "fak-summary-close");
+      const close = btn("", () => closeSummary(), actions, "fak-summary-close");
       label(close, "close", "");
       close.setAttribute("aria-label", "ปิดสรุปอันดับ");
       const pageOverview = el("div", "fak-summary-page", "", box);
@@ -252,10 +288,16 @@
       }
       const pagination = el("nav", "fak-summary-pagination", "", box);
       pagination.setAttribute("aria-label", "เปลี่ยนหน้าสรุปอันดับ");
-      const previous = btn("ก่อนหน้า", () => setPage(0), pagination, "fak-summary-page-button");
+      const navigate = (index) => {
+        setPage(index);
+        if (host && summaryWanted) requestSummaryDisplay(true, index).catch((error) => toast(error.message, "err"));
+      };
+      const previous = btn("ก่อนหน้า", () => navigate(0), pagination, "fak-summary-page-button");
       const pageLabel = el("span", "fak-summary-page-label", "", pagination);
-      const next = btn("ถัดไป", () => setPage(1), pagination, "fak-summary-page-button");
+      const next = btn("ถัดไป", () => navigate(1), pagination, "fak-summary-page-button");
+      let pageIndex = 0;
       const setPage = (index) => {
+        pageIndex = index;
         pageOverview.hidden = index !== 0;
         pageRankings.hidden = index !== 1;
         previous.disabled = index === 0;
@@ -264,7 +306,14 @@
         box.scrollTop = 0;
       };
       setPage(0);
-      onKey = (e) => { if (e.key === "Escape") closeSummary(); };
+      if (host) {
+        summaryCloseHandler = () => closeSummary(false);
+        summaryPageHandler = (index) => { if (pageIndex !== index) setPage(index); };
+        if (summaryWanted) summaryPageHandler(summaryWantedPage);
+      }
+      onKey = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); closeSummary(); }
+      };
       backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeSummary(); });
       document.addEventListener("keydown", onKey);
       if (window.translatePage) window.translatePage();
@@ -275,6 +324,9 @@
       throw error;
     }
   };
+
+  window.FakRoomSummary = () => summary().catch((error) => toast(error.message, "err"));
+  window.FakSetSummaryDisplay = setSummaryDisplay;
 
   // Custom dropdown API with .value and .set(options).
   function dropdown(parent, label, onChange, options = {}) {
@@ -337,7 +389,7 @@
       el: box,
       get value() { return value; },
       set(next) { opts = next; if (!opts.some((o) => o[0] === value)) value = ""; draw(); },
-      setValue(next) { if (opts.some((o) => o[0] === String(next))) { value = String(next); draw(); } },
+      setValue(next) { if (value !== String(next) && opts.some((o) => o[0] === String(next))) { value = String(next); draw(); } },
     };
   }
 
@@ -482,10 +534,26 @@
     el("p", "fak-queue-subtitle", "แตะเพลงที่อยากฟังเพื่อโหวต", queueHeading);
     queueCount = el("span", "fak-queue-count", "", queueHeader);
     list = el("div", "fak-list fak-vote-list", "", qSheet);
-    const queueActions = el("div", "fak-queue-actions", "", qSheet);
-    btn("ดูสรุปอันดับ", summary, queueActions, "fak-queue-summary");
-    const tools = el("div", "fak-tools", "", queueActions);
+    let tools;
+    if (host) {
+      const queueActions = el("div", "fak-queue-actions", "", qSheet);
+      btn("ดูสรุปอันดับ", summary, queueActions, "fak-queue-summary");
+      tools = el("div", "fak-tools", "", queueActions);
+    } else {
+      const adminDetails = el("details", "played-history fak-admin-details", "", document.querySelector("#guest .wrap"));
+      const adminSummary = el("summary", "", "", adminDetails);
+      adminSummary.setAttribute("aria-expanded", "false");
+      el("span", "", "ผู้ดูแล", adminSummary);
+      const content = el("div", "played-history-content", "", adminDetails);
+      tools = el("div", "fak-tools", "", content);
+    }
     ["adminBtn", "hostBtn"].forEach((id) => { const b = document.getElementById(id); if (b) tools.append(b); });
+    if (!host) {
+      const form = document.getElementById("adminForm");
+      if (form) tools.parentElement.append(form);
+      const adminBar = document.getElementById("adminBar");
+      if (adminBar) tools.parentElement.append(adminBar);
+    }
 
     const dock = el("nav", "fak-dock", "", document.body);
     const row = el("div", "fak-reacts", "", dock);
@@ -555,10 +623,7 @@
       const cover = el("img", "", "", art);
       cover.src = s.thumb || `https://i.ytimg.com/vi/${encodeURIComponent(s.videoId || "")}/mqdefault.jpg`;
       cover.alt = ""; cover.loading = "lazy";
-      const fallback = el("span", "fak-vote-art-fallback", "", art);
-      label(fallback, "info", "");
-      fallback.hidden = true;
-      cover.onerror = () => { cover.hidden = true; fallback.hidden = false; };
+      cover.onerror = () => { cover.hidden = true; };
 
       const copy = el("span", "fak-vote-copy", "", card);
       el("strong", "fak-vote-title", s.title, copy);
