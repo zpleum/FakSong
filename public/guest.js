@@ -777,7 +777,7 @@
       if (requeue) {
         requeue.disabled = true;
         await addSong({ videoId: requeue.dataset.requeue, title: requeue.dataset.title, author: requeue.dataset.author,
-          duration: requeue.dataset.duration, thumb: requeue.dataset.thumb });
+          duration: requeue.dataset.duration, thumb: requeue.dataset.thumb, fromHistory: true });
         toast("เพิ่มเพลงกลับเข้าคิวแล้ว", "ok");
       }
       if (mv) await api("/fs/host/move", { room: ROOM, token: adminToken, id: mv.dataset.id, to: mv.dataset.move });

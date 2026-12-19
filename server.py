@@ -2253,7 +2253,12 @@ class Handler(BaseHTTPRequestHandler):
                         if room.get("now"):
                             candidates.append((room["now"], "กำลังเล่น"))
                         candidates.extend((queued, "อยู่ในคิว") for queued in room["queue"])
-                        candidates.extend((played, "เพิ่งเล่นไป") for played in reversed(room.get("played", [])[-30:]))
+                        from_history = body.get("fromHistory") is True
+                        candidates.extend(
+                            (played, "เพิ่งเล่นไป")
+                            for played in reversed(room.get("played", [])[-30:])
+                            if not (from_history and played.get("videoId") == vid)
+                        )
                         incoming_title = _title_key(info.get("title", ""))
                         duplicate = next((
                             (existing, where) for existing, where in candidates

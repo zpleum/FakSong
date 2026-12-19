@@ -179,7 +179,9 @@
       const sessionGone = started && [401, 410].includes(r.status);
       if (sessionGone) handleHostSessionStatus(r.status, j.reason, sessionToken).catch(() => {});
       if (!quiet && !sessionGone && sessionToken === token) toast(j.error || "เกิดข้อผิดพลาด", "err");
-      throw new Error(j.error || "เกิดข้อผิดพลาด");
+      const error = new Error(j.error || "เกิดข้อผิดพลาด");
+      error.data = j;
+      throw error;
     }
     return j;
   }
@@ -2263,8 +2265,19 @@
     if (!button) return;
     button.disabled = true;
     try {
-      await post("/fs/add", { clientId: "", videoId: button.dataset.requeue, title: button.dataset.title,
-        author: button.dataset.author, duration: button.dataset.duration, thumb: button.dataset.thumb });
+      const song = { clientId: "", videoId: button.dataset.requeue, title: button.dataset.title,
+        author: button.dataset.author, duration: button.dataset.duration, thumb: button.dataset.thumb, fromHistory: true };
+      try {
+        await post("/fs/add", song, true);
+      } catch (error) {
+        if (!error.data?.duplicate) throw error;
+        const confirmed = await window.FakUI.confirm(
+          window.t(error.data.match?.where || "อยู่ในคิว") + " · " + window.t("ต้องการเพิ่มซ้ำหรือไม่?"),
+          { title: window.t("พบเพลงซ้ำ"), okText: window.t("เพิ่มซ้ำ"), cancelText: window.t("ยกเลิก"), song },
+        );
+        if (!confirmed) { button.disabled = false; return; }
+        await post("/fs/add", { ...song, allowDuplicate: true }, true);
+      }
       toast("เพิ่มเพลงกลับเข้าคิวแล้ว", "ok");
     } catch (err) { button.disabled = false; toast(err.message, "err"); }
   });
