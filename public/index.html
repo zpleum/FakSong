@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a0a0b">
   <meta name="google-site-verification" content="MQhXyPIDYGf5b7q282BK_bPdT-jEhFRJ1opYH5Xag6g">
-  <title>FakSong — เปิดเพลงร่วมกันผ่าน YouTube</title>
+  <title>FakSong — ห้องเพลงร่วมกัน คิวเพลง YouTube และโหวตจากมือถือ</title>
   <meta name="description" content="FakSong เว็บเปิดเพลงร่วมกันผ่าน YouTube ส่งเพลงเข้าคิว โหวตดันคิว และควบคุมเพลงจากมือถือบนจอใหญ่ เหมาะสำหรับงานเลี้ยงและกิจกรรม">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="__FAKSONG_PUBLIC_URL__/">
@@ -17,6 +17,9 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="FakSong — เปิดเพลงร่วมกันผ่าน YouTube">
   <meta name="twitter:description" content="ส่งเพลงเข้าคิวและโหวตเพลงร่วมกันจากมือถือ พร้อมควบคุมการเล่นบนจอใหญ่">
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebSite","name":"FakSong","url":"__FAKSONG_PUBLIC_URL__/","inLanguage":"th"}
+  </script>
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"WebApplication","name":"FakSong","url":"__FAKSONG_PUBLIC_URL__/","sameAs":["https://github.com/zpleum/FakSong"],"inLanguage":"th","applicationCategory":"MultimediaApplication","operatingSystem":"Web","isAccessibleForFree":true,"description":"เว็บเปิดเพลงร่วมกันผ่าน YouTube ส่งเพลงเข้าคิวและโหวตดันคิวจากมือถือ เหมาะสำหรับงานเลี้ยงและกิจกรรม"}
   </script>
@@ -31,19 +34,52 @@
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
 </defs></svg>
 
-<section id="landing">
-  <div>
+<main>
+<section id="landing" aria-label="เข้าห้อง FakSong">
+  <div class="landing-intro">
     <h1 class="brand">Fak<b>Song</b></h1>
     <p class="seo-copy">เว็บเปิดเพลงร่วมกันผ่าน YouTube ให้ทุกคนเพิ่มเพลงเข้าคิวและโหวตจากมือถือ เหมาะสำหรับงานเลี้ยงและกิจกรรม</p>
     <p class="muted">ใส่ชื่อห้องที่ขึ้นบนจอใหญ่ หรือสแกน QR บนจอ</p>
     <form id="joinForm" autocomplete="off">
       <div class="keyform">
-        <input id="joinKey" placeholder="ชื่อห้อง" autocapitalize="off" autocorrect="off" enterkeyhint="go">
+        <input id="joinKey" aria-label="ชื่อห้อง" placeholder="ชื่อห้อง" autocapitalize="off" autocorrect="off" enterkeyhint="go">
         <button class="btn"><svg class="ic"><use href="#i-enter"></use></svg>เข้าห้อง</button>
       </div>
     </form>
   </div>
 </section>
+
+<div class="landing-guide">
+  <section aria-labelledby="about-heading">
+    <h2 id="about-heading">FakSong คืออะไร</h2>
+    <p>FakSong คือเว็บสำหรับเปิดเพลง YouTube ร่วมกันในห้อง ใช้คอมพิวเตอร์หรือทีวีเป็นจอหลัก ผู้ฟังใช้มือถือเข้าห้อง เพิ่มเพลง และโหวตคิวได้ เหมาะกับงานเลี้ยง ห้องเรียน และการฟังเพลงกับเพื่อน</p>
+  </section>
+  <section aria-labelledby="steps-heading">
+    <h2 id="steps-heading">วิธีเริ่มห้องเพลง</h2>
+    <ol>
+      <li>กดจอใหญ่เพื่อสร้างห้องและตั้งชื่อห้อง</li>
+      <li>ให้ผู้ฟังสแกน QR หรือกรอกชื่อห้องบนมือถือ</li>
+      <li>เพิ่มเพลงจาก YouTube แล้วควบคุมการเล่นบนจอหลัก</li>
+    </ol>
+    <p class="guide-link"><a href="/how-to">อ่านคู่มือสร้างห้องและเพิ่มเพลง</a></p>
+  </section>
+  <section aria-labelledby="features-heading">
+    <h2 id="features-heading">เครื่องมือในห้อง</h2>
+    <ul>
+      <li>จัดคิวเพลงและโหวตดันคิวร่วมกัน</li>
+      <li>ควบคุมการเล่น ปรับเสียง และเลื่อนเพลง</li>
+      <li>แสดงเนื้อเพลงเมื่อพบแหล่งที่ตรงกับเพลง</li>
+      <li>ดูประวัติเพลงและสรุปอันดับเมื่อจบงาน</li>
+    </ul>
+  </section>
+  <section aria-labelledby="faq-heading">
+    <h2 id="faq-heading">คำถามที่พบบ่อย</h2>
+    <details><summary>ผู้ฟังต้องติดตั้งแอปไหม</summary><p>เปิดเว็บผ่านเบราว์เซอร์บนมือถือแล้วเข้าห้องด้วยชื่อห้องหรือ QR ได้</p></details>
+    <details><summary>ใครควบคุมเพลงบนจอใหญ่</summary><p>ผู้ดูแลห้องใช้หน้าจอใหญ่ควบคุมการเล่นและจัดการคิวได้</p></details>
+  </section>
+  <footer><a href="https://github.com/zpleum/FakSong">FakSong บน GitHub</a></footer>
+</div>
+</main>
 
 <button class="corner right" id="hostBtn"><svg class="ic"><use href="#i-monitor"></use></svg> จอใหญ่</button>
 <form class="miniForm right hidden ui-popup-surface" id="hostForm" autocomplete="off">

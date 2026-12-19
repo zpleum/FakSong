@@ -3,4 +3,7 @@
   <url>
     <loc>__FAKSONG_PUBLIC_URL__/</loc>
   </url>
+  <url>
+    <loc>__FAKSONG_PUBLIC_URL__/how-to</loc>
+  </url>
 </urlset>

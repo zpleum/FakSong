@@ -173,6 +173,43 @@ img { border-radius: 12px; }
 #landing h1 { font-size: clamp(46px, 12vw, 92px); margin: 0 0 6px; letter-spacing: -0.02em; }
 #landing p { margin: 0 0 26px; font-size: 17px; }
 #landing p.seo-copy { max-width: 540px; margin: 0 auto 12px; color: #b8bdc6; font-size: 14px; line-height: 1.65; }
+.landing-guide {
+  width: min(100% - 32px, 960px);
+  margin: 0 auto;
+  padding: 32px 0 96px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.landing-guide section {
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  text-align: left;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.landing-guide h2 { margin: 0 0 12px; color: var(--text); font-size: clamp(19px, 2.5vw, 25px); }
+.landing-guide p, .landing-guide ul, .landing-guide ol { margin: 0; }
+.landing-guide ul, .landing-guide ol { padding-inline-start: 1.5em; }
+.landing-guide details + details { margin-top: 10px; }
+.landing-guide summary { cursor: pointer; color: var(--text); }
+.landing-guide details p { margin-top: 6px; }
+.landing-guide footer { grid-column: 1 / -1; text-align: center; }
+.landing-guide a { color: var(--muted); }
+.landing-guide .guide-link { margin-top: 12px; }
+.guide-page { width: min(100% - 32px, 860px); margin: 0 auto; padding: 32px 0 64px; line-height: 1.7; }
+.guide-page nav, .guide-page p, .guide-page li, .guide-images figcaption { color: var(--muted); }
+.guide-page a { color: var(--text); }
+.guide-page section { margin: 28px 0; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; }
+.guide-page h1, .guide-page h2 { line-height: 1.35; }
+.guide-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; }
+.guide-images figure { margin: 0; }
+.guide-images img { display: block; width: 100%; height: auto; }
+@media (max-width: 640px) {
+  .landing-guide { grid-template-columns: minmax(0, 1fr); }
+}
 .keyform {
   display: flex; gap: 8px; max-width: 380px; margin: 0 auto;
 }

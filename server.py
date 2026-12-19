@@ -1875,6 +1875,7 @@ def cleanup_worker():
 STATIC = {
     "/": "index.html",
     "/index.html": "index.html",
+    "/how-to": "how-to.html",
     "/style.css": "style.css",
     "/landing.js": "landing.js",
     "/i18n.js": "i18n.js",
@@ -2577,7 +2578,7 @@ class Handler(BaseHTTPRequestHandler):
         if not file_path.is_file():
             return self._send(404, b"not found", "text/plain")
         body = file_path.read_bytes()
-        if filename in ("index.html", "sitemap.xml", "robots.txt"):
+        if filename in ("index.html", "how-to.html", "sitemap.xml", "robots.txt"):
             origin = self._public_origin().encode("utf-8")
             body = body.replace(b"__FAKSONG_PUBLIC_URL__", origin)
         return self._send(200, body, CONTENT_TYPES.get(file_path.suffix, "application/octet-stream"))
