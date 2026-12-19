@@ -93,7 +93,7 @@
     if (!window.FakDropdown) return;
     adminSpeedDropdown = window.FakDropdown.create($("#adminSpeedMount"), "ความเร็วคลิป", (value) => {
       saveDisplay({ speed: Number(value) }).catch((err) => toast(err.message, "err"));
-    }, { portal: true });
+    }, { portal: true, menuClass: "host-speed-menu" });
     adminSpeedDropdown.set([["0.5", "0.5×"], ["0.75", "0.75×"], ["1", "1×"], ["1.25", "1.25×"], ["1.5", "1.5×"], ["2", "2×"]]);
     adminSourceDropdown = window.FakDropdown.create($("#adminSourceMount"), "แหล่งเนื้อเพลง", (key) => {
       if (S?.now) cmd({ action: "lyrics_source", value: { trackId: S.now.id, key } }).catch((err) => toast(err.message, "err"));
