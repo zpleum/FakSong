@@ -2846,3 +2846,86 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   .lyrics-sync-controls .popup-standard-head ~ .sync-timing { margin:12px 14px 0; }
   .lyrics-sync-controls .popup-standard-head ~ .sync-footer { margin:12px 14px 14px; }
 }
+
+/* Host join card */
+.host-page .join-card {
+  background: radial-gradient(ellipse at 88% 0%, rgba(83, 155, 210, .09), transparent 54%),
+    linear-gradient(155deg, #24282c, #17191b 76%);
+  border-color: rgba(255,255,255,.15);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  gap: clamp(12px, 1.8vmin, 22px);
+}
+.host-page .join-card .joinqr-wrap {
+  border-radius: clamp(16px, 2.2vmin, 26px);
+  outline: 1px solid rgba(255,255,255,.13);
+  outline-offset: 6px;
+}
+.host-page .join-card .joinqr {
+  border-radius: inherit;
+  box-shadow: 0 12px 36px rgba(0,0,0,.32);
+}
+.host-page .join-card .info {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+}
+.host-page .join-card .info h3 {
+  margin: 0; color: #c6cbd1; font-size: clamp(14px, 1.8vmin, 20px);
+  font-weight: 600; line-height: 1.35;
+}
+.host-page .join-card .key {
+  margin: 0; color: #f3f4f5; font-size: clamp(24px, 3.4vmin, 40px);
+  line-height: 1.2; letter-spacing: -.035em; font-weight: 750;
+}
+.host-page .join-card .join-address {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  max-width: 100%; padding: 6px 11px; border: 1px solid rgba(255,255,255,.09);
+  border-radius: 10px; background: rgba(0,0,0,.14);
+  color: #b8c3ce; font-size: clamp(12px, 1.55vmin, 17px); line-height: 1.35;
+}
+.host-page .join-address svg {
+  width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.host-page .join-address span { min-width: 0; overflow-wrap: anywhere; }
+.host-page .join-card.qr-hidden .join-address { color: transparent; }
+.host-page .join-card .join-address.qr-link::after { height: 5px; }
+@media (orientation: portrait) {
+  .host-page .join-card .info { align-items: flex-start; }
+  .host-page .join-card .joinqr-wrap { outline-offset: 3px; }
+}
+
+/* The idle stage shares the join card's quiet glass surfaces. */
+.host-page #idle {
+  isolation: isolate;
+  gap: clamp(8px, 1.5vmin, 18px);
+  background: radial-gradient(ellipse at 50% 42%, rgba(99, 147, 187, .13), transparent 48%),
+    radial-gradient(ellipse at 90% 100%, rgba(92, 110, 132, .12), transparent 52%), #101214;
+}
+.host-page #idle .brand {
+  font-size: clamp(26px, 5vmin, 60px);
+  line-height: 1.15; letter-spacing: -.055em;
+}
+.host-page #idle .idleqr-wrap {
+  border-radius: clamp(14px, 2.2vmin, 26px);
+  outline: 1px solid rgba(186, 214, 238, .22);
+  outline-offset: 6px;
+}
+.host-page #idle .idleqr {
+  border-radius: inherit;
+  box-shadow: 0 14px 42px rgba(0,0,0,.34);
+}
+.idle-scan-hint {
+  color: #c6cbd1; font-size: clamp(13px, 1.8vmin, 20px);
+  font-weight: 600; line-height: 1.3;
+}
+.host-page #idle .joinurl {
+  background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.13);
+  color: #edf0f3; font-size: clamp(14px, 2vmin, 22px);
+  line-height: 1.3; padding: .38em .95em;
+}
+.host-page #idle.qr-hidden .joinurl { color: transparent; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .host-page #idle { gap: 7px; padding: 10px; }
+  .host-page #idle .brand { font-size: clamp(22px, 6vh, 34px); }
+  .host-page #idle .idleqr-wrap { width: min(42%, 40dvh); outline-offset: 3px; }
+  .idle-scan-hint { font-size: 12px; }
+}

@@ -121,6 +121,7 @@
       <div id="idle">
         <div class="brand">Fak<b>Song</b></div>
         <div class="qr-wrap idleqr-wrap"><img class="qr idleqr" id="qrBig" alt="QR สำหรับสแกนเพิ่มเพลง"><button class="qr-toggle" type="button" aria-label="ซ่อน QR และลิงก์" title="ซ่อน QR และลิงก์"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+        <div class="idle-scan-hint">สแกนเพื่อเพิ่มเพลง</div>
         <div class="joinurl qr-link">ชื่อห้อง: <span id="keyBig"></span></div>
       </div>
       <div id="banner" class="hidden">
@@ -211,7 +212,10 @@
       <div class="info">
         <h3>สแกนเพื่อเพิ่มเพลง</h3>
         <div class="key qr-link" id="keySmall"></div>
-        <div class="muted qr-link" id="urlSmall"></div>
+        <div class="join-address qr-link">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7M14 10.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7"/></svg>
+          <span id="urlSmall"></span>
+        </div>
       </div>
     </div>
 
