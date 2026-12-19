@@ -2157,13 +2157,8 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .ui-dialog-actions button { min-height: 40px; border-radius: 11px; font-family: var(--font-ui); }
 
 .lyrics-sync-dialog .lyrics-sync-controls { width: min(420px, 100%); padding: 22px; }
-.sync-heading-icon {
-  display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 14px;
-  border: 1px solid #ffffff20; border-radius: 13px; background: #ffffff0d; color: var(--text);
-}
-.sync-heading-icon .ic { width: 21px; height: 21px; }
-.lyrics-sync-controls h2 { margin: 0 40px 5px 0; font-size: 21px; line-height: 1.35; }
-.lyrics-sync-controls > p { font-size: 14px; line-height: 1.5; }
+.lyrics-sync-controls h2 { margin:0 40px 0 0; color:var(--text); font-size:21px; line-height:1.35; }
+.lyrics-sync-controls > p { margin:6px 0 0; font-size:14px; line-height:1.5; }
 .lyrics-sync-song { margin-top: 16px; }
 .sync-timing {
   display: grid; justify-items: center; gap: 6px; margin-top: 16px; padding: 16px 12px 12px;
@@ -2274,9 +2269,8 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .admin-host-controls .times > :last-child { text-align:right; }
 .admin-host-queue { min-width:0; }
 .admin-host-queue .admin-queue-list { max-height:min(42dvh, 360px); }
-#adminSyncDialog .ui-dialog { width:min(440px, 100%); }
-#adminSyncDialog .sync-timing { margin-top:8px; }
-#adminSyncDialog .lyrics-sync-actions, #adminSyncDialog .sync-footer { justify-content:center; }
+.admin-source-row[hidden] { display:none; }
+#adminSyncDialog .ui-dialog-song[hidden] { display:none; }
 #adminSyncDialog .fak-dd-menu { position:static; margin-top:5px; }
 #adminSettingsDialog [hidden] { display:none !important; }
 .admin-summary-nav { display:flex; align-items:center; justify-content:flex-end; gap:6px; grid-column:1 / -1; }

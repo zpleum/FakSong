@@ -72,6 +72,7 @@
     }
     adminSpeedDropdown?.setValue(String(d.speed ?? 1));
     const options = S.lyricsOptions?.trackId === S.now?.id ? S.lyricsOptions : null;
+    $("#adminSourceRow").hidden = !lyricsOn || !options?.items?.length;
     const signature = JSON.stringify(options?.items || []);
     if (adminSourceDropdown && signature !== adminSourceSignature) {
       adminSourceSignature = signature;
@@ -83,7 +84,9 @@
     if (options?.selected) adminSourceDropdown?.setValue(options.selected);
     const offset = Number(options?.offset || 0);
     $("#adminOffset").textContent = options ? (offset > 0 ? "+" : "") + offset.toFixed(1) + "s" : "—";
-    document.querySelectorAll("[data-admin-offset]").forEach((button) => { button.disabled = !options; });
+    document.querySelectorAll("[data-admin-offset]").forEach((button) => {
+      button.disabled = !options || (button.dataset.adminOffset === "reset" && offset === 0);
+    });
     if (d.volume != null && document.activeElement !== $("#adminVolume")) {
       if (Number(d.volume) > 0) adminLastVolume = Number(d.volume);
       $("#adminVolume").value = String(d.muted ? 0 : d.volume);
@@ -738,11 +741,12 @@
     input.value = String(Math.max(Number(input.min), Math.min(Number(input.max), Number(input.value) + Number(button.dataset.step))));
     input.dispatchEvent(new Event("input", { bubbles: true }));
   }));
-  document.querySelectorAll("[data-admin-offset]").forEach((button) => button.addEventListener("click", () => {
+  document.querySelectorAll("[data-admin-offset]").forEach((button) => button.addEventListener("click", (event) => {
     const options = S?.lyricsOptions;
     if (!S?.now || options?.trackId !== S.now.id) return;
     const step = button.dataset.adminOffset;
-    const offset = step === "reset" ? 0 : Math.max(-120, Math.min(120, Math.round((Number(options.offset || 0) + Number(step)) * 10) / 10));
+    const delta = Number(step) * (event.shiftKey ? 0.1 : 1);
+    const offset = step === "reset" ? 0 : Math.max(-120, Math.min(120, Math.round((Number(options.offset || 0) + delta) * 10) / 10));
     cmd({ action: "lyrics_offset", value: { videoId: S.now.videoId, offset } }).catch((err) => toast(err.message, "err"));
   }));
 

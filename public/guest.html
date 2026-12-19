@@ -107,6 +107,7 @@
             <div class="speed-control"><span>ความเร็ว</span><div id="adminSpeedMount"></div></div>
           </div>
         </div>
+        <div class="admin-select-row admin-source-row" id="adminSourceRow" hidden><span>แหล่งเนื้อเพลง</span><div id="adminSourceMount"></div></div>
         <div class="control-tools" role="group" aria-label="ควบคุมห้อง">
           <div class="room-actions">
             <div class="room-actions-primary">
@@ -172,19 +173,18 @@
         </form>
       </section>
     </dialog>
-    <dialog class="ui-dialog-backdrop" id="adminSyncDialog" aria-labelledby="adminSyncTitle">
-      <section class="ui-dialog lyrics-sync-dialog">
-        <header class="ui-dialog-head"><div><h2 id="adminSyncTitle">ปรับซิงก์เนื้อเพลง</h2><p class="host-settings-description">เลือกแหล่งและปรับเวลาเนื้อเพลงของเพลงปัจจุบัน</p></div>
-          <button type="button" class="ui-dialog-close" data-close-admin-dialog aria-label="ปิดหน้าต่าง"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-        <div class="ui-dialog-song" id="adminSyncSong" hidden><img alt=""><div><strong></strong><span></span></div></div>
-        <div class="admin-select-row"><span>แหล่งเนื้อเพลง</span><div id="adminSourceMount"></div></div>
-        <div class="sync-timing"><span class="sync-timing-label">เวลาที่ปรับ</span><output class="lyrics-sync-value" id="adminOffset">—</output>
+    <dialog class="lyrics-sync-dialog ui-dialog-backdrop" id="adminSyncDialog" aria-labelledby="adminSyncTitle">
+      <section class="ui-dialog lyrics-sync-controls">
+        <button type="button" class="ui-dialog-close" data-close-admin-dialog aria-label="ปิด"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <h2 id="adminSyncTitle">ปรับซิงก์เนื้อเพลง</h2>
+        <p>เลื่อนเวลาเนื้อเพลงให้ตรงกับเสียงในคลิป</p>
+        <div class="ui-dialog-song lyrics-sync-song" id="adminSyncSong" hidden><img alt=""><div><strong></strong><span></span></div></div>
+        <div class="sync-timing"><span class="sync-timing-label">เวลาที่ปรับ</span><output class="lyrics-sync-value" id="adminOffset" aria-live="polite">—</output>
         <div class="lyrics-sync-actions">
-          <button type="button" data-admin-offset="-1">−1s</button><button type="button" data-admin-offset="-0.1">−0.1s</button>
-          <button type="button" data-admin-offset="reset">รีเซ็ต</button>
-          <button type="button" data-admin-offset="0.1">+0.1s</button><button type="button" data-admin-offset="1">+1s</button>
+          <button type="button" data-admin-offset="-1" title="Shift + คลิก เพื่อปรับ 0.1 วินาที"><strong>−1s</strong><span>เร็วขึ้น</span></button>
+          <button type="button" data-admin-offset="1" title="Shift + คลิก เพื่อปรับ 0.1 วินาที"><strong>+1s</strong><span>ช้าลง</span></button>
         </div></div>
-        <div class="sync-footer"><button type="button" data-close-admin-dialog>เสร็จสิ้น</button></div>
+        <div class="sync-footer"><button type="button" data-admin-offset="reset">คืนค่าเดิม</button><button type="button" data-close-admin-dialog>เสร็จสิ้น</button></div>
       </section>
     </dialog>
 
