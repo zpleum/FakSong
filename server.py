@@ -1666,6 +1666,47 @@ def find_next_song(seed: dict, history: list):
     return pick
 
 
+def recommendation_choices(seed: dict | None, excluded: set) -> list:
+    """Collect a browsable set of tracks, keeping the autoplay decision separate."""
+    results, seen = [], set(excluded)
+
+    def collect(items):
+        for item in items:
+            vid = item.get("videoId")
+            if (not vid or vid in seen or not item.get("title")
+                    or not AUTO_MIN_SECS <= (item.get("duration") or 0) <= AUTO_MAX_SECS):
+                continue
+            seen.add(vid)
+            results.append(item)
+            if len(results) >= 12:
+                break
+
+    if seed and VIDEO_ID_RE.fullmatch(seed.get("videoId") or ""):
+        for source in (yt_radio, yt_mix):
+            try:
+                collect(source(seed["videoId"], timeout=6))
+            except Exception as exc:
+                print(f"[recommendations] {source.__name__}: {exc}", flush=True)
+            if len(results) >= 12:
+                return results
+    queries = []
+    if seed:
+        title, artist = _lyrics_metadata(seed)
+        if title:
+            queries.append(" ".join(p for p in ("เพลงคล้าย", title, artist) if p))
+    catalog = autoplay_song_choices()
+    queries.extend(random.sample(catalog, min(4, len(catalog))))
+    for query in queries:
+        if len(results) >= 12:
+            break
+        try:
+            collect(yt_search(query, 6, timeout=6))
+        except Exception as exc:
+            print(f"[recommendations] search: {exc}", flush=True)
+    random.shuffle(results)
+    return results[:12]
+
+
 def take_auto(room: dict):
     """Take the prepared song if it still matches the latest track."""
     ready = room.pop("auto_next", None)
@@ -1992,6 +2033,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._qr(query.get("data", ""))
             if path == "/fs/search":
                 return self._json(200, {"results": yt_search(query.get("q", ""))})
+            if path == "/fs/recommendations":
+                room = get_room(query.get("room", ""))
+                if not room or room["closed"]:
+                    return self._json(404, {"error": "ไม่พบห้อง"})
+                if not self._is_host(room, query.get("token", "")):
+                    return self._json(401, {"error": "ไม่ใช่จอใหญ่ของห้องนี้"})
+                with room["cond"]:
+                    history = room.get("history") or []
+                    seed = dict(room["now"] or (history[-1] if history else {}))
+                    items = list(room.get("queue") or []) + list(room.get("played") or []) + [seed]
+                    excluded = {item.get("videoId") for item in items}
+                return self._json(200, {"results": recommendation_choices(seed, excluded)})
             if path == "/fs/lyrics":
                 room = get_room(query.get("room", ""))
                 if not room:
@@ -2128,6 +2181,33 @@ class Handler(BaseHTTPRequestHandler):
 
             if path.startswith("/fs/fak/"):
                 return fak.handle(self, path, body, get_room, bump, advance, guests_online)
+            if path == "/fs/host/play-recommendation":
+                room = get_or_die(body.get("room", ""))
+                if not self._is_staff(room, body.get("token", "")):
+                    return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
+                vid = body.get("videoId", "")
+                if not isinstance(vid, str) or not VIDEO_ID_RE.fullmatch(vid):
+                    return self._json(400, {"error": "ไม่พบเพลงที่เลือก"})
+                info = {
+                    "videoId": vid,
+                    "title": _clean_str(body.get("title"), 200) or "YouTube video " + vid,
+                    "author": _clean_str(body.get("author"), 100),
+                    "duration": _num_dur(body.get("duration")),
+                    "thumb": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                }
+                with room["cond"]:
+                    if (room.get("now") or {}).get("videoId") == vid:
+                        return self._json(409, {"error": "เพลงนี้กำลังเล่นอยู่"})
+                    queued = next((it for it in room["queue"] if it["videoId"] == vid), None)
+                    if queued:
+                        room["queue"].remove(queued)
+                    item = queued or make_item(info, "")
+                    room["queue"].insert(0, item)
+                    advance(room)
+                    room["auto_next"] = None
+                    room["auto_status"] = "idle"
+                    bump(room)
+                return self._json(200, {"ok": True})
             if path == "/fs/add":
                 room = get_or_die(body.get("room", ""))
                 client_id = str(body.get("clientId") or "")[:64]
@@ -2194,7 +2274,7 @@ class Handler(BaseHTTPRequestHandler):
                             return self._json(409, {
                                 "error": f"เพลงนี้{where}แล้ว",
                                 "duplicate": True,
-                                "match": {"title": existing.get("title", ""), "where": where},
+                                "match": {key: existing.get(key, "") for key in ("title", "author", "videoId", "thumb")} | {"where": where},
                             })
                     limit = max(1, min(10, int(room.get("song_limit", 3))))
                     mine_count = sum(1 for queued in room["queue"] if client_id and queued.get("by") == client_id)

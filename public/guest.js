@@ -108,8 +108,8 @@
       if (!error.data?.duplicate || allowDuplicate) throw error;
       const match = error.data.match || {};
       const confirmed = await window.FakUI.confirm(
-        `${window.t("พบเพลงซ้ำ")}: ${match.title || window.t("เพลงนี้")} · ${window.t(match.where || "อยู่ในคิว")} · ${window.t("ต้องการเพิ่มซ้ำหรือไม่?")}`,
-        { title: window.t("พบเพลงซ้ำ"), okText: window.t("เพิ่มซ้ำ"), cancelText: window.t("ยกเลิก") },
+        `${window.t(match.where || "อยู่ในคิว")} · ${window.t("ต้องการเพิ่มซ้ำหรือไม่?")}`,
+        { title: window.t("พบเพลงซ้ำ"), okText: window.t("เพิ่มซ้ำ"), cancelText: window.t("ยกเลิก"), song: { ...payload, ...match } },
       );
       if (!confirmed) { const cancelled = new Error("ยกเลิกการเพิ่มเพลงซ้ำ"); cancelled.name = "AbortError"; throw cancelled; }
       return addSong(payload, true);

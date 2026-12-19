@@ -489,6 +489,65 @@
     note.innerHTML = detail ? detail : `<span class="autoplay-label">${window.t(label)}</span>`;
   }
 
+  let recommendationSeed = null, recommendationRequest = 0;
+  let recommendationItems = [];
+  function drawRecommendations() {
+    const track = $("#recommendationsTrack");
+    track.innerHTML = recommendationItems.map((it, i) => `
+      <article class="recommend-card">
+        <div class="recommend-art"><img src="${esc(it.thumb || "")}" alt="" loading="lazy">
+          <div class="recommend-actions">
+            <button type="button" data-recommend="${i}" data-action="play" aria-label="${esc(window.t("เล่นทันที"))}" title="${esc(window.t("เล่นทันที"))}"><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg></button>
+            <button type="button" data-recommend="${i}" data-action="queue" aria-label="${esc(window.t("เพิ่มเข้าคิว"))}" title="${esc(window.t("เพิ่มเข้าคิว"))}" ${S?.accepting === false ? "disabled" : ""}><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+          </div>
+        </div>
+        <div class="recommend-title" title="${esc(it.title)}">${esc(it.title)}</div>
+        <div class="recommend-author">${esc(it.author || "")}${it.duration ? " · " + fmt(it.duration) : ""}</div>
+      </article>`).join("");
+  }
+
+  async function loadRecommendations() {
+    const request = ++recommendationRequest;
+    const status = $("#recommendationsStatus");
+    const refresh = $("#refreshRecommendations");
+    status.textContent = window.t("กำลังหาเพลงแนะนำ…");
+    refresh.disabled = true;
+    try {
+      const params = new URLSearchParams({ room: ROOM, token });
+      const response = await fetch("/fs/recommendations?" + params);
+      if (!response.ok) throw new Error("recommendations");
+      const data = await response.json();
+      if (request !== recommendationRequest || closed) return;
+      recommendationItems = Array.isArray(data.results) ? data.results : [];
+      drawRecommendations();
+      $("#recommendationsTrack").scrollLeft = 0;
+      status.textContent = recommendationItems.length ? "" : window.t("ยังไม่พบเพลงแนะนำ ลองเปลี่ยนชุดอีกครั้ง");
+    } catch (_) {
+      if (request === recommendationRequest) status.textContent = window.t("โหลดเพลงแนะนำไม่สำเร็จ ลองเปลี่ยนชุดอีกครั้ง");
+    } finally {
+      if (request === recommendationRequest) refresh.disabled = false;
+    }
+  }
+  $("#refreshRecommendations").onclick = loadRecommendations;
+  $("#recommendationsTrack").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-recommend]");
+    if (!button) return;
+    const item = recommendationItems[Number(button.dataset.recommend)];
+    if (!item) return;
+    const play = button.dataset.action === "play";
+    const buttons = button.closest(".recommend-actions").querySelectorAll("button");
+    buttons.forEach((b) => b.disabled = true);
+    try {
+      await post(play ? "/fs/host/play-recommendation" : "/fs/add", item, true);
+      recommendationItems = recommendationItems.filter((entry) => entry.videoId !== item.videoId);
+      drawRecommendations();
+      toast(play ? "เริ่มเล่นเพลงแล้ว" : "เพิ่มเพลงเข้าคิวแล้ว", "ok");
+    } catch (err) {
+      buttons.forEach((b) => b.disabled = false);
+      toast(err.message, "err");
+    }
+  });
+
   function renderPlayedHistory() {
     const list = $("#playedHistory");
     if (!list) return;
@@ -535,7 +594,8 @@
     $("#cAccept").setAttribute("aria-pressed", String(acceptingPaused));
     $("#cAccept").title = window.t(acceptingPaused ? "เปิดรับเพลง" : "หยุดรับเพลง");
 
-    $("#guestCount").textContent = (S.guests || 0) + " " + window.t("ออนไลน์");
+    $("#guestCount").textContent = String(S.guests || 0);
+    $("#guestCount").parentElement.setAttribute("aria-label", (S.guests || 0) + " " + window.t("ออนไลน์"));
     $("#qcount").textContent = S.queue.length ? S.queue.length + " " + window.t("เพลง") : "";
     $("#queue").innerHTML = S.queue.length
       ? S.queue.map((it, i) =>
@@ -550,6 +610,13 @@
           )).join("")
       : '<div class="empty muted">ยังไม่มีเพลง  ให้ทุกคนเพิ่มเพลงเข้ามา</div>';
     renderAutoplayNote();
+    const seed = S.now?.videoId || S.played?.[0]?.videoId || "";
+    if (recommendationSeed !== seed) {
+      recommendationSeed = seed;
+      recommendationItems = [];
+      drawRecommendations();
+      loadRecommendations();
+    }
     renderPlayedHistory();
 
     if (now && now.id !== lastNowId) {
@@ -571,6 +638,7 @@
   }
 
   function updateLyricsButton() {
+    updateLyricsSyncControls();
     const syncHint = lyricsEnabled ? " · " + window.t("ปรับซิงก์เนื้อเพลงด้วย") + " Shift+←/→ (1s)" : "";
     const button = $("#lyricsToggle");
     if (button) {
@@ -593,11 +661,51 @@
     return Number.isFinite(value) ? Math.max(-120, Math.min(120, value)) : 0;
   }
 
+  function updateLyricsSyncControls() {
+    const offset = lyricsOffset();
+    document.querySelectorAll("[data-open-lyrics-sync]").forEach((button) => {
+      button.hidden = !lyricsEnabled || !S?.now;
+    });
+    document.querySelectorAll(".lyrics-sync-controls").forEach((controls) => {
+      controls.querySelector("output").textContent = (offset > 0 ? "+" : "") + offset.toFixed(1) + "s";
+      controls.querySelectorAll("[data-lyrics-sync], [data-lyrics-reset]").forEach((button) => {
+        button.disabled = !lyricsData || (button.hasAttribute("data-lyrics-reset") && offset === 0);
+      });
+    });
+  }
+  const lyricsSyncDialog = $(".lyrics-sync-dialog");
+  document.querySelectorAll("[data-open-lyrics-sync]").forEach((button) => {
+    button.addEventListener("click", () => {
+      updateLyricsSyncControls();
+      const song = $(".lyrics-sync-song");
+      song.hidden = !S?.now;
+      if (S?.now) {
+        song.querySelector("img").src = S.now.thumb || "";
+        song.querySelector("strong").textContent = S.now.title || "";
+        song.querySelector("span").textContent = S.now.author || "";
+      }
+      if (!lyricsSyncDialog.open) lyricsSyncDialog.showModal();
+    });
+  });
+  const closeLyricsSync = () => window.FakUI.closeDialog(lyricsSyncDialog);
+  document.querySelectorAll("[data-close-lyrics-sync]").forEach((button) => button.addEventListener("click", closeLyricsSync));
+  lyricsSyncDialog.addEventListener("cancel", (event) => { event.preventDefault(); closeLyricsSync(); });
+  lyricsSyncDialog.addEventListener("click", (event) => {
+    if (event.target === lyricsSyncDialog) closeLyricsSync();
+  });
+  document.querySelectorAll(".lyrics-sync-controls").forEach((controls) => controls.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.hasAttribute("data-lyrics-reset")) adjustLyricsOffset(-lyricsOffset());
+    else if (button.dataset.lyricsSync) adjustLyricsOffset(Number(button.dataset.lyricsSync));
+  }));
+
   function adjustLyricsOffset(delta) {
     const videoId = S?.now?.videoId;
     if (!videoId || !lyricsEnabled || !lyricsData) return;
     const next = Math.round(Math.max(-120, Math.min(120, lyricsOffset() + delta)) * 10) / 10;
     store.set("fs.lyricsOffset." + videoId, String(next));
+    updateLyricsSyncControls();
     renderLyricsAt(currentPosition());
     clearTimeout(lyricsSyncToastTimer);
     lyricsSyncToastTimer = setTimeout(() => {
@@ -630,11 +738,13 @@
   }
 
   function updateLyricsTrack(now) {
+    updateLyricsSyncControls();
     const id = now?.id || null;
     if (id === lyricsTrackId) return;
     clearLyricsRetry();
     lyricsTrackId = id;
     lyricsData = null;
+    updateLyricsSyncControls();
     lyricsCreditFor = null;
     lyricsRequestForId = null;
     lyricsAlternatives = null;
@@ -693,6 +803,7 @@
       if (lyricsTrackId !== track.id) return;
       const candidate = Array.isArray(data.lines) && data.lines.length ? data : null;
       if (!upgradeOnly || lyricsCandidateIsBetter(candidate, lyricsData, track)) lyricsData = candidate;
+      updateLyricsSyncControls();
       lyricsRequestForId = null;
       if (!lyricsData) resetLyricsPresentation();
       renderLyricsAt(currentPosition());
@@ -1814,7 +1925,7 @@
       toggleFullscreen();
       return;
     }
-    if (!started || closed || hostSettingsDialog.open || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!started || closed || hostSettingsDialog.open || lyricsSyncDialog.open || e.ctrlKey || e.altKey || e.metaKey) return;
     const seekFocused = e.target.id === "seekRange";
     if (e.target.closest?.("input, textarea, select, [contenteditable='true']") && !seekFocused) return;
     if (e.code === "Space" && e.target.closest?.("button")) return;
@@ -1922,7 +2033,7 @@
     $("#hostSongLimit").value = String(S.songLimit || 3);
     $("#hostAutoplayEnabled").checked = S.autoplayEnabled !== false;
     hostSettingsDialog.showModal();
-    $("#hostVotePercent").focus();
+    $("#closeHostSettings").focus();
   });
   const closeHostSettings = () => window.FakUI.closeDialog(hostSettingsDialog);
   hostSettingsDialog.addEventListener("cancel", (e) => { e.preventDefault(); closeHostSettings(); });

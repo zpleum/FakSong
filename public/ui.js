@@ -1,6 +1,45 @@
 (() => {
   const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const motionMs = 170;
+  const headingPaths = {
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+    warning: '<path d="M12 3 2.5 20h19zM12 9v4m0 3h.01"/>',
+    settings: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    music: '<path d="M9 17V6l11-2v11M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/>',
+    list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+    message: '<path d="M4 5h16v12H9l-5 4z"/>',
+    award: '<path d="M8 3h8v6a4 4 0 0 1-8 0zM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4M12 13v5m-5 3h10m-8-3h6"/>'
+  };
+  const popupHeadings = ".ui-dialog h2, .fak-summary-head h2, .fak-sheet h3";
+  function decorateHeading(heading, danger = false) {
+    if (!heading || heading.dataset.popupIcon) return;
+    const title = heading.textContent;
+    const type = danger ? "warning"
+      : /ซิงก์|sync/i.test(title) ? "clock"
+      : /ตั้งค่า|settings/i.test(title) ? "settings"
+      : /สรุป|อันดับ|summary|ranking/i.test(title) ? "award"
+      : /ข้อความ|message/i.test(title) ? "message"
+      : /คิว|queue/i.test(title) ? "list"
+      : /เพลง|song|music/i.test(title) ? "music" : "info";
+    heading.dataset.popupIcon = type;
+    const badge = document.createElement("span");
+    badge.className = "popup-heading-icon" + (type === "warning" ? " is-danger" : "");
+    badge.setAttribute("aria-hidden", "true");
+    badge.innerHTML = '<svg viewBox="0 0 24 24">' + headingPaths[type] + '</svg>';
+    heading.prepend(badge);
+  }
+  function scanPopupHeadings(root) {
+    if (!(root instanceof Element)) return;
+    if (root.matches(popupHeadings)) decorateHeading(root);
+    root.querySelectorAll(popupHeadings).forEach((heading) => decorateHeading(heading));
+  }
+  const headingObserver = new MutationObserver((records) => {
+    records.forEach((record) => record.addedNodes.forEach(scanPopupHeadings));
+  });
+  headingObserver.observe(document.documentElement, { childList: true, subtree: true });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => scanPopupHeadings(document.documentElement), { once: true });
+  else scanPopupHeadings(document.documentElement);
   function setOpen(element, open) {
     if (!element) return;
     clearTimeout(element._uiMotionTimer);
@@ -94,6 +133,8 @@
       const layer = document.createElement("dialog"); layer.className = "ui-dialog-backdrop";
       const box = document.createElement("section"); box.className = "ui-dialog"; box.setAttribute("role", "alertdialog"); box.setAttribute("aria-modal", "true");
       const heading = document.createElement("h2"); heading.textContent = options.title || (options.confirm ? "ยืนยันรายการ" : "แจ้งเตือน"); heading.id = "uiDialogTitle"; box.setAttribute("aria-labelledby", heading.id);
+      box.classList.add("ui-dialog-message");
+      decorateHeading(heading, options.danger);
       const close = document.createElement("button"); close.type = "button"; close.className = "ui-dialog-close"; close.innerHTML = icon; close.setAttribute("aria-label", "ปิดหน้าต่าง");
       const text = document.createElement("p"); text.textContent = String(message ?? "");
       const actions = document.createElement("div"); actions.className = "ui-dialog-actions";
@@ -111,7 +152,32 @@
         cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "ui-dialog-secondary"; cancel.textContent = options.cancelText || "ยกเลิก"; cancel.onclick = () => finish(false); actions.append(cancel);
       }
       const ok = document.createElement("button"); ok.type = "button"; ok.className = "ui-dialog-primary" + (options.danger ? " danger" : ""); ok.textContent = options.okText || "ตกลง"; ok.onclick = () => finish(options.confirm ? true : undefined); actions.append(ok);
-      box.append(close, heading, text, actions);
+      box.append(close, heading, text);
+      if (options.song?.title) {
+        const song = document.createElement("div"); song.className = "ui-dialog-song";
+        const image = document.createElement("img");
+        let id = String(options.song.videoId || "");
+        if (!/^[\w-]{11}$/.test(id) && options.song.url) {
+          try {
+            const url = new URL(options.song.url);
+            id = url.searchParams.get("v") || url.pathname.split("/").filter(Boolean).pop() || "";
+          } catch (_) {}
+        }
+        const thumb = /^[\w-]{11}$/.test(id) ? "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" : options.song.thumb;
+        if (thumb && /^https:\/\/i\.ytimg\.com\//.test(thumb)) {
+          image.src = thumb; image.alt = ""; image.loading = "lazy";
+          image.addEventListener("error", () => image.remove(), { once: true });
+          song.append(image);
+        }
+        const copy = document.createElement("div");
+        const title = document.createElement("strong"); title.textContent = options.song.title;
+        copy.append(title);
+        if (options.song.author) {
+          const author = document.createElement("span"); author.textContent = options.song.author; copy.append(author);
+        }
+        song.append(copy); box.append(song);
+      }
+      box.append(actions);
       layer.append(box);
       document.body.append(layer);
       layer.addEventListener("click", (e) => { if (e.target === layer) finish(false); });

@@ -13,8 +13,8 @@
     const j = await r.json();
     if (r.status === 409 && url === "/fs/add" && j.duplicate && !body?.allowDuplicate) {
       const match = j.match || {};
-      const confirmed = await window.FakUI.confirm(window.t("พบเพลงซ้ำ") + ": " + (match.title || window.t("เพลงนี้")) + " · " + window.t(match.where || "อยู่ในคิว") + " · " + window.t("ต้องการเพิ่มซ้ำหรือไม่?"),
-        { title: window.t("พบเพลงซ้ำ"), okText: window.t("เพิ่มซ้ำ"), cancelText: window.t("ยกเลิก") });
+      const confirmed = await window.FakUI.confirm(window.t(match.where || "อยู่ในคิว") + " · " + window.t("ต้องการเพิ่มซ้ำหรือไม่?"),
+        { title: window.t("พบเพลงซ้ำ"), okText: window.t("เพิ่มซ้ำ"), cancelText: window.t("ยกเลิก"), song: { ...body, ...match } });
       if (!confirmed) { const cancelled = new Error("ยกเลิกการเพิ่มเพลงซ้ำ"); cancelled.name = "AbortError"; throw cancelled; }
       return post(url, { ...body, allowDuplicate: true });
     }
