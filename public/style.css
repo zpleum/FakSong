@@ -2780,14 +2780,14 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   background:var(--popup-bg); border:1px solid var(--popup-border);
 }
 .gate .gate-header {
-  align-items:flex-start; gap:14px; padding:20px 22px;
+  align-items:center; gap:14px; padding:18px 22px;
   border-bottom:1px solid #ffffff16;
   background:radial-gradient(ellipse at 8% 0%, rgba(67,165,255,.13), transparent 68%);
 }
 .gate-brand-logo { width:48px; height:48px; flex:none; border-radius:14px; }
-.gate-header-copy { min-width:0; }
-.gate .gate-header h1 { margin:2px 0 0; font-size:26px; line-height:1.25; }
-.gate .gate-header .gate-intro { margin:4px 0 0; font-size:13px; line-height:1.45; }
+.gate-header-copy { min-width:0; display:grid; gap:2px; }
+.gate .gate-header h1 { margin:0; font-size:26px; line-height:1.25; }
+.gate .gate-header .gate-intro { margin:2px 0 0; font-size:13px; line-height:1.45; }
 .gate .gate-room-fields {
   grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px;
   margin:18px 22px;
@@ -2810,6 +2810,28 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   .gate .gate-room-fields { grid-template-columns:minmax(0, 1fr); margin:14px; gap:10px; }
   .gate .gate-settings { margin:0 14px 14px; }
   .gate .gate-actions { padding:12px 14px; }
+}
+
+.gate .gate-header { gap:20px; }
+.gate-brand-lockup {
+  display:flex; align-items:center; gap:10px; flex:none;
+}
+.gate .gate-brand-logo { width:48px; height:48px; border-radius:14px; }
+.gate-wordmark {
+  color:var(--text); font-family:"Prompt","Noto Sans Thai",system-ui,sans-serif;
+  font-size:32px; font-weight:800; line-height:1; letter-spacing:-.06em;
+}
+.gate-wordmark b { color:var(--accent-2); font-weight:inherit; }
+.gate .gate-header-copy {
+  padding-left:20px; border-left:1px solid #ffffff20;
+}
+.gate .gate-header h1 { margin:0; font-size:21px; line-height:1.3; font-weight:700; }
+@media (max-width:580px) {
+  .gate .gate-header { flex-direction:column; align-items:flex-start; gap:12px; }
+  .gate .gate-brand-logo { width:40px; height:40px; border-radius:12px; }
+  .gate-wordmark { font-size:28px; }
+  .gate .gate-header-copy { padding:0; border:0; }
+  .gate .gate-header h1 { font-size:19px; }
 }
 @media (max-width:480px) {
   .ui-dialog.takeover-dialog { padding:26px 18px 22px; border-radius:20px; }

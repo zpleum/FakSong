@@ -42,9 +42,11 @@
 <div id="startOv" class="ui-popup-overlay">
   <form class="gate" id="gateForm" autocomplete="off">
     <header class="gate-header">
-      <img class="gate-brand-logo" src="/favicon.svg" alt="" width="48" height="48">
+      <div class="gate-brand-lockup" role="img" aria-label="FakSong">
+        <img class="gate-brand-logo" src="/favicon.svg" alt="" width="48" height="48">
+        <span class="gate-wordmark" aria-hidden="true">Fak<b>Song</b></span>
+      </div>
       <div class="gate-header-copy">
-        <span class="create-room-brand">Fak<b>Song</b></span>
         <h1>เปิดห้อง</h1>
         <p class="gate-intro">อุปกรณ์นี้จะเป็น "จอใหญ่" ทุกคนจะเพิ่มเพลงมาขึ้นที่นี่</p>
       </div>
@@ -57,7 +59,6 @@
       <div class="gate-field">
         <label for="pw">รหัสห้อง</label>
         <input id="pw" type="password" placeholder="กรอกรหัสห้อง" autocomplete="current-password">
-        <small>ห้องใหม่ตั้งรหัสได้เอง</small>
       </div>
       <div class="gate-link-preview hidden" id="gateLinkPreview">
         <span>ลิงก์เข้าห้อง</span><span id="gateUrl"></span>
