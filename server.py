@@ -212,106 +212,83 @@ def _lyrics_result(lines, source: str, source_url: str, *, synced=True, quality=
             "submitter": submitter or "", "submitterUrl": submitter_url or ""}
 
 
+def _lyrics_artist_parts(value: str) -> list[str]:
+    """Return primary and alternate catalog spellings from a video credit."""
+    value = re.sub(r"(?i)\b(?:feat(?:uring)?|ft)\.?\s*", " feat ", value)
+    parts = re.split(r"(?i)\s+(?:feat|ft|featuring|x|×|&|with)\s+|\s*×\s*", value)
+    names = []
+    for part in parts:
+        aliases = re.findall(r"[\[(（]([^\])）]+)[\])）]", part)
+        primary = re.sub(r"[\[(（][^\])）]*[\])）]", " ", part)
+        for name in [primary, *aliases]:
+            name = re.sub(r"\s+", " ", name).strip(" -|｜,")
+            if name and name not in names:
+                names.append(name)
+    return names
+
+
 def _lyrics_metadata(track: dict) -> tuple[str, str]:
-    """Trim common YouTube packaging text before querying metadata-based sources."""
+    """Extract the song and primary artist from common video credits."""
     title = str(track.get("title") or "").strip()
-    artist = str(track.get("author") or "").strip()
-    title = re.sub(r"(?i)^\s*(?:\[?autoplay\]?\s*[:|\-]?\s*)?mix\s*:\s*", "", title)
-    title = re.sub(r"(?i)^\s*\[?autoplay\]?\s*[:|\-]\s*", "", title)
-    title = re.sub(
-        r"(?i)\s*[\[(（【](?:official\s+(?:music\s+)?(?:video|audio|mv)|lyrics?(?:\s+video)?|audio|visuali[sz]er|lyric\s+video|live\s+session|live|hd|4k|[^\])）】]*(?:music|records|official|channel))[^\])）】]*[\])）】]",
-        " ", title,
-    )
-    title = re.sub(
-        r"(?i)\s*[-|｜]?\s*(?:official\s+(?:music\s+)?(?:video|audio|mv)|lyrics?(?:\s+video)?|visuali[sz]er)\s*[|｜]?\s*$",
-        "", title,
-    )
-    # Thai lyric uploads often append a parenthetical lyric label.
-    # Remove those before splitting “song - artist”, otherwise the label can
-    # make both sides look like Thai and prevent the artist from being parsed.
-    title = re.sub(
-        r"(?i)\s*[\[(（【][^\])）】]*(?:lyrics?|lyric|เนื้อเพลง|เนื้อร้อง|karaoke)[^\])）】]*[\])）】]",
-        " ", title,
-    )
-    title = re.sub(
-        r"(?i)\s*[-|｜–—:]*\s*(?:เนื้อเพลง|เนื้อร้อง|lyrics?(?:\s+video)?|lyric\s+video|song\s+lyrics?|karaoke)\s*$",
-        "", title,
-    )
+    channel = str(track.get("author") or "").strip()
+    title = re.sub(r"(?i)^\s*(?:\[?autoplay\]?\s*[:|\-]?\s*)?mix\s*:\s*|^\s*\[?autoplay\]?\s*[:|\-]\s*", "", title)
+    # Video packaging can use Japanese corner quotes as well as Latin brackets.
+    packaging = r"(?i)official\s*(?:music\s*)?(?:video|audio|mv)|lyrics?|เนื้อเพลง|เนื้อร้อง|karaoke|visuali[sz]er|live\s+session|^(?:hd|4k|joox\b.*(?:season|100\s*[x×]\s*100).*)$"
+    def strip_packaging(match):
+        content = match.group(1).strip()
+        return " " if re.search(packaging, content) else match.group(0)
+    title = re.sub(r"[\[(（【「『]([^\])）】」』]*)[\])）】」』]", strip_packaging, title)
+    title = re.sub(r"(?i)\s*[-|｜–—:]*\s*(?:official\s*(?:music\s*)?(?:video|audio|mv)|lyrics?(?:\s+video)?|เนื้อเพลง|เนื้อร้อง|karaoke)\s*[|｜]?\s*$", "", title)
     title = re.sub(r"\s+", " ", title).strip(" \t-–—|｜")
-    artist = re.sub(r"(?i)\s*(?:-\s*)?(?:official\s+(?:channel|artist)|topic)\s*$", "", artist).strip()
-
-    # Some Thai uploads put the artist directly before the song title without
-    # a dash; some Thai uploads put the artist before the song title.
-    leading_artist = re.match(r"(?i)^\s*(เอเชียเซเว่น|asia\s*0?7)\s+(.+?)\s*$", title)
-    if leading_artist:
-        artist = leading_artist.group(1)
-        title = leading_artist.group(2).strip()
-
-    # Music-video titles often contain the real artist while YouTube's
-    # `author` field contains only the label/channel (e.g. “song - artist |Official MV|”).
-    parts = re.split(r"\s+[-–—]\s+", title, maxsplit=1)
+    channel = re.sub(r"(?i)\s*(?:-\s*)?(?:official\s+(?:channel|artist)|topic)\s*$", "", channel).strip()
+    credit = channel
+    parts = re.split(r"\s+[-–—|｜]\s+", title, maxsplit=1)
     if len(parts) == 2:
         left, right = (part.strip(" \t|｜") for part in parts)
-        left_thai = bool(re.search(r"[\u0e00-\u0e7f]", left))
-        right_thai = bool(re.search(r"[\u0e00-\u0e7f]", right))
-        # A featured Thai artist makes both sides contain Thai characters.
-        # Treat an explicit feat./ft. on the right as an artist credit so the
-        # channel name does not get used as the song's artist.
-        right_has_feature = bool(re.search(r"(?i)\s+(?:feat\.?|ft\.?|featuring)\s+", right))
-        if left and right and (right_has_feature or left_thai != right_thai):
-            title, artist = (left, right) if left_thai else (right, left)
-            if right_has_feature:
-                title, artist = left, right
+        channel_key = _lyrics_match_key(channel)
+        left_key, right_key = _lyrics_match_key(left), _lyrics_match_key(right)
+        # Reverse only when the channel clearly identifies the left-hand artist.
+        if channel_key and left_key and (channel_key in left_key or left_key in channel_key) and not (
+            right_key and (channel_key in right_key or right_key in channel_key)
+        ):
+            credit, title = left, right
         else:
-            author_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", artist.lower())
-            left_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", left.lower())
-            right_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", right.lower())
-            if author_key and author_key in left_key:
-                title, artist = right, left
-            elif author_key and author_key in right_key:
-                title, artist = left, right
-    # YouTube sometimes exposes the Thai channel name instead of the catalog
-    # artist. Keep the catalog spelling for exact/search-based lyric sources.
-    artist_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", artist.lower())
-    if artist_key in {"เอเชียเซเว่น", "asia7", "asia07"}:
+            title, credit = left, right
+    else:
+        leading = re.match(r"(?i)^\s*(เอเชียเซเว่น|asia\s*0?7)\s+(.+?)\s*$", title)
+        if leading:
+            credit, title = leading.group(1), leading.group(2)
+        else:
+            # A feature credit may be attached to an otherwise unseparated title.
+            feature = re.split(r"(?i)\s+(?:feat(?:uring)?|ft)\.?\s*", title, maxsplit=1)
+            if len(feature) == 2:
+                title = feature[0]
+    artists = _lyrics_artist_parts(credit)
+    artist = artists[0] if artists else ""
+    if _lyrics_match_key(artist) in {"เอเชียเซเว่น", "asia7", "asia07"}:
         artist = "ASIA7"
-    return title, artist
+    return title.strip(), artist
 
 
 def _lyrics_query_variants(track: dict) -> list[str]:
     title, artist = _lyrics_metadata(track)
+    raw = str(track.get("title") or "")
+    # Extract alternative spellings and collaborators from the original credit.
+    split = re.split(r"\s+[-–—|｜]\s+", raw, maxsplit=1)
+    credit = split[1] if len(split) == 2 else str(track.get("author") or "")
+    credit = re.sub(r"[\[(（【「『](?:[^)\]）】」』]*(?:official|joox|lyrics|เนื้อเพลง)[^)\]）】」』]*)[\])）】」』]", " ", credit, flags=re.I)
+    aliases = _lyrics_artist_parts(credit)
+    channel = str(track.get("author") or "").strip()
+    if channel:
+        aliases.extend(_lyrics_artist_parts(channel))
+    values = [f"{title} {artist}" if artist else title, title]
+    values.extend(f"{title} {alias}" for alias in aliases if _lyrics_match_key(alias) != _lyrics_match_key(artist))
+    values.append(f"{artist} {title}" if artist else title)
     variants = []
-    raw_title = str(track.get("title") or "").strip()
-    raw_artist = str(track.get("author") or "").strip()
-    artist_aliases = [artist]
-    title_artist = re.match(r"(?i)^\s*(เอเชียเซเว่น|asia\s*0?7)\s+", raw_title)
-    if title_artist and title_artist.group(1) not in artist_aliases:
-        artist_aliases.append(title_artist.group(1))
-    raw_key = re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", raw_artist.lower())
-    if raw_artist and raw_key in {"เอเชียเซเว่น", "asia7", "asia07"} and raw_artist not in artist_aliases:
-        artist_aliases.append(raw_artist)
-    # When a video title credits a featured singer, try the primary artist
-    # without that feature credit too; lyric catalogs often index the song
-    # under the band alone.
-    primary_artist = re.split(r"(?i)\s+(?:feat\.?|ft\.?|featuring)\s+", artist, maxsplit=1)[0].strip()
-    # Prioritize catalog spelling, both word orders, and title-only. Include a
-    # YouTube channel alias after those so providers with limited query budgets
-    # still get the canonical artist name first.
-    values = [f"{title} {artist}".strip(), f"{artist} {title}".strip(), title]
-    values.extend(f"{title} {alias}".strip() for alias in artist_aliases[1:])
-    values.extend(f"{alias} {title}".strip() for alias in artist_aliases[1:])
-    values.append(f"{title} {primary_artist}".strip())
     for value in values:
         value = re.sub(r"\s+", " ", value).strip()
         if value and value not in variants:
             variants.append(value)
-    # YouTube titles commonly use either “song - artist” or “artist - song”.
-    parts = re.split(r"\s+[-–—|｜]\s+", title, maxsplit=1)
-    if len(parts) == 2:
-        for value in (f"{parts[0]} {parts[1]} {artist}".strip(), f"{parts[1]} {parts[0]} {artist}".strip()):
-            value = re.sub(r"\s+", " ", value).strip()
-            if value and value not in variants:
-                variants.append(value)
     return variants
 
 
