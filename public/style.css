@@ -2773,6 +2773,44 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   .create-room-actions { padding:12px 15px; }
   .create-room-actions button { flex:1; }
 }
+
+/* Host room setup shares the create-room dialog's branding. */
+#startOv .gate {
+  width:min(660px, 100%); padding:0; overflow:hidden;
+  background:var(--popup-bg); border:1px solid var(--popup-border);
+}
+.gate .gate-header {
+  align-items:flex-start; gap:14px; padding:20px 22px;
+  border-bottom:1px solid #ffffff16;
+  background:radial-gradient(ellipse at 8% 0%, rgba(67,165,255,.13), transparent 68%);
+}
+.gate-brand-logo { width:48px; height:48px; flex:none; border-radius:14px; }
+.gate-header-copy { min-width:0; }
+.gate .gate-header h1 { margin:2px 0 0; font-size:26px; line-height:1.25; }
+.gate .gate-header .gate-intro { margin:4px 0 0; font-size:13px; line-height:1.45; }
+.gate .gate-room-fields {
+  grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px;
+  margin:18px 22px;
+}
+.gate .gate-link-preview { grid-column:1 / -1; }
+.gate .gate-link-preview #gateUrl { color:#a8d6ff; }
+.gate .gate-settings { margin:0 22px 18px; }
+.gate .gate-settings h2 { background:rgba(67,165,255,.06); }
+.gate .gate-actions { margin-top:0; }
+.gate .gate-actions #startBtn {
+  background:#a8d6ff; color:#102436; border-color:#bce0ff; box-shadow:none;
+}
+.gate .gate-actions #startBtn:hover { background:#c3e3ff; }
+.gate .gate-actions .ghostlink {
+  color:var(--text); background:#ffffff0b; border:1px solid #ffffff20;
+}
+@media (max-width:580px) {
+  .gate .gate-header { padding:15px; gap:10px; }
+  .gate-brand-logo { width:40px; height:40px; border-radius:12px; }
+  .gate .gate-room-fields { grid-template-columns:minmax(0, 1fr); margin:14px; gap:10px; }
+  .gate .gate-settings { margin:0 14px 14px; }
+  .gate .gate-actions { padding:12px 14px; }
+}
 @media (max-width:480px) {
   .ui-dialog.takeover-dialog { padding:26px 18px 22px; border-radius:20px; }
   .takeover-screen-icon { width:66px; height:66px; padding:14px; }
