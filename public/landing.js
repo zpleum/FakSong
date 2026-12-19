@@ -50,16 +50,19 @@
     location.href = "/r/" + encodeURIComponent(key);
   };
 
-  // The host-screen button navigates to /host/<key>.
+  const createDialog = $("#hostCreateDialog");
+  const closeCreateDialog = () => window.FakUI.closeDialog(createDialog);
   $("#hostBtn").onclick = () => {
-    const form = $("#hostForm");
-    const open = form.classList.contains("hidden");
-    window.FakUI.setOpen(form, open);
-    if (open) {
-      $("#hostKey").value = $("#joinKey").value || store.get("fs.lastRoom") || "";
-      $("#hostKey").focus();
-    }
+    if (createDialog.open) return;
+    $("#hostKey").value = $("#joinKey").value || store.get("fs.lastRoom") || "";
+    createDialog.showModal();
+    $("#hostKey").focus();
   };
+  createDialog.querySelectorAll("[data-close-create-room]").forEach((button) => {
+    button.addEventListener("click", closeCreateDialog);
+  });
+  createDialog.addEventListener("cancel", (event) => { event.preventDefault(); closeCreateDialog(); });
+  createDialog.addEventListener("click", (event) => { if (event.target === createDialog) closeCreateDialog(); });
   $("#hostForm").onsubmit = (e) => {
     e.preventDefault();
     const key = cleanName($("#hostKey").value);

@@ -2730,6 +2730,49 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .takeover-dialog .ui-dialog-primary:focus-visible {
   outline:2px solid #fff; outline-offset:4px;
 }
+
+/* Create-room entry dialog */
+.ui-dialog.create-room-dialog {
+  width:min(460px, 100%); padding:0; overflow:hidden;
+  background:var(--popup-bg); border:1px solid var(--popup-border);
+}
+.create-room-head {
+  display:flex; align-items:center; gap:13px; padding:20px 22px;
+  border-bottom:1px solid #ffffff16;
+  background:radial-gradient(ellipse at 8% 0%, rgba(67,165,255,.13), transparent 68%);
+}
+.create-room-logo { width:48px; height:48px; flex:none; border-radius:14px; }
+.create-room-heading { flex:1; min-width:0; }
+.create-room-brand { color:var(--muted); font-size:12px; font-weight:700; line-height:1.25; }
+.create-room-brand b { color:var(--accent-2); }
+.create-room-head h2 { margin:2px 0 0; font-size:25px; line-height:1.25; }
+.create-room-head .ui-dialog-close { position:static; flex:none; width:36px; height:36px; }
+.create-room-body { display:grid; gap:8px; padding:19px 22px 22px; }
+.create-room-body p { margin:0 0 7px; color:var(--muted); font-size:14px; line-height:1.5; }
+.create-room-body label { font-size:14px; font-weight:650; color:var(--text); }
+.create-room-body input {
+  width:100%; min-height:46px; padding:0 13px; color:var(--text); font:inherit;
+  background:#141519; border:1px solid #ffffff24; border-radius:12px; outline:none;
+}
+.create-room-body input:focus { border-color:rgba(117,196,255,.65); box-shadow:0 0 0 3px rgba(67,165,255,.10); }
+.create-room-actions {
+  display:flex; justify-content:flex-end; align-items:center; gap:9px;
+  padding:14px 22px; border-top:1px solid #ffffff16;
+}
+.create-room-actions button {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-height:42px; padding:0 17px; border-radius:12px; font:inherit; font-size:14px; font-weight:700; cursor:pointer;
+}
+.create-room-submit { color:#102436; background:#a8d6ff; border:1px solid #bce0ff; }
+.create-room-submit:hover { background:#c3e3ff; }
+.create-room-submit .ic { width:18px; height:18px; }
+.create-room-actions button:focus-visible { outline:2px solid var(--accent-2); outline-offset:3px; }
+@media (max-width:480px) {
+  .create-room-head { padding:15px; gap:10px; }
+  .create-room-body { padding:15px; }
+  .create-room-actions { padding:12px 15px; }
+  .create-room-actions button { flex:1; }
+}
 @media (max-width:480px) {
   .ui-dialog.takeover-dialog { padding:26px 18px 22px; border-radius:20px; }
   .takeover-screen-icon { width:66px; height:66px; padding:14px; }

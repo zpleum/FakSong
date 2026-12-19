@@ -18,6 +18,7 @@
       "เข้า": "Enter",
       "สร้าง": "Create",
       "สร้างห้อง": "Create room",
+      "ตั้งชื่อห้องเพื่อเปิดจอใหญ่และจัดการคิวเพลง": "Name your room to open the big screen and manage the song queue.",
       "จอใหญ่": "Big screen",
       "ออกห้อง": "Leave room",
       "ผู้ดูแล": "Admin",

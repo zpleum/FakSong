@@ -81,14 +81,30 @@
 </div>
 </main>
 
-<button class="corner right" id="hostBtn"><svg class="ic"><use href="#i-monitor"></use></svg> จอใหญ่</button>
-<form class="miniForm right hidden ui-popup-surface" id="hostForm" autocomplete="off">
-  <header class="popup-mini-head"><h3>สร้างห้อง</h3></header>
-  <div class="popup-mini-fields">
-    <input id="hostKey" placeholder="ชื่อห้อง" aria-label="ชื่อห้อง" autocapitalize="off" autocorrect="off">
-    <button class="btn small" title="สร้างห้อง" aria-label="สร้างห้อง"><svg class="ic"><use href="#i-plus"></use></svg>สร้าง</button>
-  </div>
-</form>
+<button class="corner right" id="hostBtn" aria-haspopup="dialog" aria-controls="hostCreateDialog"><svg class="ic"><use href="#i-monitor"></use></svg> จอใหญ่</button>
+<dialog id="hostCreateDialog" class="ui-dialog-backdrop" aria-labelledby="createRoomTitle">
+  <form class="ui-dialog create-room-dialog" id="hostForm" autocomplete="off">
+    <header class="create-room-head">
+      <img class="create-room-logo" src="/favicon.svg" alt="" width="48" height="48">
+      <div class="create-room-heading">
+        <span class="create-room-brand">Fak<b>Song</b></span>
+        <h2 id="createRoomTitle" data-popup-icon="brand">สร้างห้อง</h2>
+      </div>
+      <button class="ui-dialog-close" type="button" data-close-create-room aria-label="ปิดหน้าต่าง">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="create-room-body">
+      <p>ตั้งชื่อห้องเพื่อเปิดจอใหญ่และจัดการคิวเพลง</p>
+      <label for="hostKey">ชื่อห้อง</label>
+      <input id="hostKey" placeholder="ชื่อห้อง" maxlength="40" autocapitalize="off" autocorrect="off">
+    </div>
+    <footer class="create-room-actions">
+      <button class="ui-dialog-secondary" type="button" data-close-create-room>ยกเลิก</button>
+      <button class="create-room-submit" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>สร้างห้อง</button>
+    </footer>
+  </form>
+</dialog>
 
 <script src="/ui.js"></script>
 <script src="/i18n.js"></script>
