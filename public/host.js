@@ -1380,9 +1380,9 @@
     try {
       const p = req.call(el);
       if (p && p.then) {
-        p.then(() => { document.body.classList.remove("immersive"); }).catch(() => {});
+        p.then(() => { document.body.classList.remove("immersive", "page-fullscreen"); }).catch(() => {});
       } else {
-        document.body.classList.remove("immersive");
+        document.body.classList.remove("immersive", "page-fullscreen");
       }
     } catch (_) {}
   }
@@ -1802,8 +1802,8 @@
     else if (a === "voldown") setVolume(volume - 10);
     else if (a === "set_volume") setVolume(Number(command.value), true);
     else if (a === "seek" && currentPlayerReady()) { try { player.seekTo(Number(command.value), true); } catch (_) {} }
-    else if (a === "fullscreen") toggleFullscreen();
-    else if (a === "video_fullscreen") setVideoFullscreen(fullscreenMode() !== "video");
+    else if (a === "fullscreen") setFullscreen(fullscreenMode() !== "page", true);
+    else if (a === "video_fullscreen") setVideoFullscreen(fullscreenMode() !== "video", true);
     else if (a === "lyrics_offset" && command.value?.videoId === S.now?.videoId) {
       const videoId = S.now.videoId;
       store.set("fs.lyricsOffset." + videoId, String(command.value.offset));
@@ -1848,7 +1848,8 @@
   function fullscreenMode() {
     const element = fsElement();
     if (element === $("#stage") || document.body.classList.contains("video-fullscreen")) return "video";
-    if (element || document.body.classList.contains("immersive")) return "page";
+    if (element || document.body.classList.contains("immersive") ||
+        document.body.classList.contains("page-fullscreen")) return "page";
     return "";
   }
   function fsActive() {
@@ -1917,7 +1918,7 @@
   lastFsState = fsActive();
   syncFsUI();
 
-  async function setFullscreen(on) {
+  async function setFullscreen(on, remote = false) {
     try {
       if (on) {
         if (fullscreenMode() === "page") return;
@@ -1930,6 +1931,13 @@
           }
           restoreFullscreenLyrics();
         }
+        // A command from another device has no browser user activation.
+        // Use the same page layout in the available viewport.
+        if (remote) {
+          document.body.classList.add("page-fullscreen");
+          syncFsUI();
+          return;
+        }
         const el = document.documentElement;
         const req = el.requestFullscreen || el.webkitRequestFullscreen;
         if (!fsElement() && req) {
@@ -1938,14 +1946,14 @@
             if (p && p.then) await p;
             document.body.classList.remove("immersive");
           } catch (_) {
-            document.body.classList.add("immersive");
+            document.body.classList.add("page-fullscreen");
           }
         } else if (!req) {
-          document.body.classList.add("immersive");
+          document.body.classList.add("page-fullscreen");
         }
       } else {
         if (fullscreenMode() !== "page") return;
-        document.body.classList.remove("immersive");
+        document.body.classList.remove("immersive", "page-fullscreen");
         const current = fsElement();
         if (current) {
           const exit = document.exitFullscreen || document.webkitExitFullscreen;
@@ -1960,12 +1968,12 @@
     } catch (_) {}
     syncFsUI();
   }
-  async function setVideoFullscreen(on) {
+  async function setVideoFullscreen(on, remote = false) {
     try {
       if (on) {
         if (fullscreenMode() === "video") return;
         if (fullscreenMode() === "page") {
-          document.body.classList.remove("immersive");
+          document.body.classList.remove("immersive", "page-fullscreen");
           const current = fsElement();
           const exit = document.exitFullscreen || document.webkitExitFullscreen;
           if (current && exit) {
@@ -1978,7 +1986,9 @@
         }
         const el = $("#stage");
         const req = el.requestFullscreen || el.webkitRequestFullscreen;
-        if (!fsElement() && req) {
+        if (remote && !fsElement()) {
+          document.body.classList.add("video-fullscreen");
+        } else if (!fsElement() && req) {
           try {
             const p = req.call(el);
             if (p && p.then) await p;
@@ -2016,7 +2026,7 @@
   function handleFsChange() {
     if (!fsElement()) {
       const wasVideo = document.body.classList.contains("video-fullscreen") || fullscreenAutoLyrics;
-      document.body.classList.remove("immersive", "video-fullscreen");
+      document.body.classList.remove("immersive", "page-fullscreen", "video-fullscreen");
       if (wasVideo) restoreFullscreenLyrics();
     }
     syncFsUI();
