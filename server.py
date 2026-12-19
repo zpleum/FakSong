@@ -227,6 +227,16 @@ def _lyrics_artist_parts(value: str) -> list[str]:
     return names
 
 
+def _lyrics_credit_first(left: str, right: str, channel: str) -> bool:
+    """Recognize artist-first credits even when the channel is a label."""
+    if re.search(r"(?i)\s+(?:feat(?:uring)?|ft)\.?\s*\S|\s+[x×&]\s+", left):
+        return True
+    channel_key = _lyrics_match_key(channel)
+    left_key, right_key = _lyrics_match_key(left), _lyrics_match_key(right)
+    return bool(channel_key and left_key and (channel_key in left_key or left_key in channel_key)
+                and not (right_key and (channel_key in right_key or right_key in channel_key)))
+
+
 def _lyrics_metadata(track: dict) -> tuple[str, str]:
     """Extract the song and primary artist from common video credits."""
     title = str(track.get("title") or "").strip()
@@ -245,12 +255,7 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
     parts = re.split(r"\s+[-–—|｜]\s+", title, maxsplit=1)
     if len(parts) == 2:
         left, right = (part.strip(" \t|｜") for part in parts)
-        channel_key = _lyrics_match_key(channel)
-        left_key, right_key = _lyrics_match_key(left), _lyrics_match_key(right)
-        # Reverse only when the channel clearly identifies the left-hand artist.
-        if channel_key and left_key and (channel_key in left_key or left_key in channel_key) and not (
-            right_key and (channel_key in right_key or right_key in channel_key)
-        ):
+        if _lyrics_credit_first(left, right, channel):
             credit, title = left, right
         else:
             title, credit = left, right
@@ -275,14 +280,27 @@ def _lyrics_query_variants(track: dict) -> list[str]:
     raw = str(track.get("title") or "")
     # Extract alternative spellings and collaborators from the original credit.
     split = re.split(r"\s+[-–—|｜]\s+", raw, maxsplit=1)
-    credit = split[1] if len(split) == 2 else str(track.get("author") or "")
+    channel = str(track.get("author") or "").strip()
+    credit = (split[0] if _lyrics_credit_first(split[0], split[1], channel) else split[1]) if len(split) == 2 else channel
     credit = re.sub(r"[\[(（【「『](?:[^)\]）】」』]*(?:official|joox|lyrics|เนื้อเพลง)[^)\]）】」』]*)[\])）】」』]", " ", credit, flags=re.I)
     aliases = _lyrics_artist_parts(credit)
-    channel = str(track.get("author") or "").strip()
     if channel:
         aliases.extend(_lyrics_artist_parts(channel))
-    values = [f"{title} {artist}" if artist else title, title]
-    values.extend(f"{title} {alias}" for alias in aliases if _lyrics_match_key(alias) != _lyrics_match_key(artist))
+    # A parenthesized English title is often a catalog alias for a Thai title.
+    title_alias = re.fullmatch(r"(.+?)\s*[（(]([A-Za-z0-9][A-Za-z0-9 '\-]*)[)）]", title)
+    base_title = title_alias.group(1).strip() if title_alias else title
+    values = [f"{title} {artist}" if artist else title]
+    if base_title != title:
+        values.append(f"{base_title} {artist}" if artist else base_title)
+    values.append(base_title)
+    if title_alias:
+        values.extend([f"{title_alias.group(2)} {artist}".strip(), title])
+    values.append(title)
+    for alias in aliases:
+        if _lyrics_match_key(alias) != _lyrics_match_key(artist):
+            values.append(f"{base_title} {alias}")
+            if base_title != title:
+                values.append(f"{title} {alias}")
     values.append(f"{artist} {title}" if artist else title)
     variants = []
     for value in values:

@@ -4,6 +4,17 @@ from server import _lyrics_metadata, _lyrics_query_variants
 
 
 class LyricsMetadataTests(unittest.TestCase):
+    def test_artist_first_feature_and_bilingual_title(self):
+        track = {
+            "title": "BOWKYLION Ft. NONT TANONT - ที่คั่นหนังสือ (Sometimes) [Official MV]",
+            "author": "What The Duck",
+        }
+        self.assertEqual(_lyrics_metadata(track), ("ที่คั่นหนังสือ (Sometimes)", "BOWKYLION"))
+        queries = _lyrics_query_variants(track)
+        self.assertIn("ที่คั่นหนังสือ BOWKYLION", queries)
+        self.assertIn("Sometimes BOWKYLION", queries)
+        self.assertIn("ที่คั่นหนังสือ NONT TANONT", queries)
+
     def test_feature_credit_with_latin_alias(self):
         track = {
             "title": "สลักจิต - ป๊อบ ปองกูล (POP PONGKOOL) FEAT.DA ENDORPHINE [Official MV]",
