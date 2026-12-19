@@ -1022,6 +1022,7 @@ def new_room(key: str, password: str) -> dict:
         "seen": {},          # clientId -> last seen
         "seq": 0,
         "cmd_seq": 0,
+        "cmd_history": [],
         "cmd": None,
         "cmd_value": None,
         "play_guard_until": 0.0,
@@ -1150,7 +1151,11 @@ def public_state(room: dict, viewer: str = "") -> dict:
         "autoNext": decorated(auto_next["item"], viewer) if auto_next.get("item") else None,
         "songLimit": int(room.get("song_limit", 3)),
         "votePercent": int(room.get("vote_percent", 50)),
-        "displaySettings": room.get("display_settings"),
+        "displaySettings": {
+            "normalScale": 100, "fullscreenScale": 100, "lyricsEnabled": True,
+            "speed": 1, "volume": 100, "muted": False, "qrHidden": False,
+            **(room.get("display_settings") or {}),
+        },
         "displayRevision": room.get("display_revision", 0),
         "lyricsOptions": room.get("lyrics_options"),
         "mine": sum(1 for i in room["queue"] if i.get("by") == viewer),
@@ -1163,6 +1168,7 @@ def public_state(room: dict, viewer: str = "") -> dict:
             "dur": room["dur"] or (room["now"] or {}).get("duration") or 0,
         },
         "cmd": {"action": room["cmd"], "value": room.get("cmd_value"), "seq": room["cmd_seq"]},
+        "cmdHistory": list(room.get("cmd_history") or []),
         "lastSkip": room.get("last_skip"),
         "accepting": room.get("accepting", True),
         "fullscreen": bool(room.get("fullscreen", False)),
@@ -2141,6 +2147,7 @@ class Handler(BaseHTTPRequestHandler):
                 room["host_seen"] = time.time()
                 return self._json(200, {"ok": True, "cmdSeq": room["cmd_seq"]})
 
+
             m = re.match(r"^/fs/events$", path)
             if m:
                 room = get_room(query.get("room", ""))
@@ -2651,10 +2658,14 @@ class Handler(BaseHTTPRequestHandler):
                     ):
                         return self._json(400, {"error": "แหล่งเนื้อเพลงเปลี่ยนแล้ว"})
                     value = {"trackId": incoming["trackId"], "key": incoming["key"]}
-                room["cmd"] = action
-                room["cmd_value"] = value
-                room["cmd_seq"] += 1
-                bump(room)
+                with room["cond"]:
+                    room["cmd"] = action
+                    room["cmd_value"] = value
+                    room["cmd_seq"] += 1
+                    history = room.setdefault("cmd_history", [])
+                    history.append({"action": action, "value": value, "seq": room["cmd_seq"]})
+                    del history[:-64]
+                    bump(room)
                 return self._json(200, "ok")
 
             if path == "/fs/admin/login":

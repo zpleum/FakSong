@@ -36,20 +36,20 @@
   if (![0.5, 0.75, 1, 1.25, 1.5, 2].includes(playbackSpeed)) playbackSpeed = 1;
   let speedDropdown = null;
   let qrHidden = false;
-  let displayRevision = null, applyingDisplay = false, displaySaveTimer = null;
-  function publishDisplay() {
+  let displayRevision = null, applyingDisplay = false, displaySaveTimer = null, pendingDisplay = {};
+  function publishDisplay(changes) {
     if (!started || applyingDisplay) return;
+    Object.assign(pendingDisplay, changes);
     clearTimeout(displaySaveTimer);
     displaySaveTimer = setTimeout(() => {
-      post("/fs/host/settings", { displaySettings: {
-        normalScale: normalLyricsScale, fullscreenScale: fullscreenLyricsScale,
-        lyricsEnabled, speed: playbackSpeed, volume, muted, qrHidden
-      } }, true).catch(() => {});
+      const displaySettings = pendingDisplay;
+      pendingDisplay = {};
+      post("/fs/host/settings", { displaySettings }, true).catch(() => {});
     }, 250);
   }
   function syncDisplay() {
     if (!started || !S) return;
-    if (!S.displaySettings) { publishDisplay(); return; }
+    if (!S.displaySettings) return;
     if (displayRevision === S.displayRevision) return;
     displayRevision = S.displayRevision;
     const d = S.displaySettings;
@@ -196,7 +196,7 @@
   }
   function setQrVisibility(surface, hidden) {
     qrHidden = hidden;
-    publishDisplay();
+    publishDisplay({ qrHidden });
     surface.classList.toggle("qr-hidden", hidden);
     surface.querySelectorAll(".qr-link").forEach((item) => {
       if (hidden) item.setAttribute("aria-hidden", "true");
@@ -383,6 +383,53 @@
     }
   }
 
+  let lastAppliedSeq = -1, hostPollBusy = false;
+  function applyHostState(state) {
+    if (closed || !started || !state) return;
+    if (state.closed) return showClosed(state.closed);
+    if (state.seq < lastAppliedSeq) return;
+    if (state.seq === lastAppliedSeq) return;
+    lastAppliedSeq = state.seq;
+    S = state;
+    if (playbackIntent && (playbackIntent.id !== S.now?.id ||
+        playbackIntent.revision <= S.playback.revision)) {
+      playbackIntent = null;
+    }
+    syncDisplay();
+    window.FakSetSummaryDisplay?.(S.summaryDisplay === true, S.summaryPage);
+    handleCmd();
+    render();
+    syncPlayer();
+  }
+  async function pollHostState() {
+    if (!started || closed || !token || hostPollBusy) return;
+    hostPollBusy = true;
+    const sessionToken = token;
+    try {
+      const params = new URLSearchParams({ room: ROOM, token: sessionToken });
+      // Use the existing endpoints so a newer page also works with older servers.
+      const check = await fetch("/fs/host/check?" + params, { cache: "no-store" });
+      if (closed || token !== sessionToken) return;
+      if (!check.ok) {
+        const detail = await check.json().catch(() => null);
+        if ([401, 404, 410].includes(check.status)) {
+          handleHostSessionStatus(check.status, detail?.reason, sessionToken);
+        }
+        return;
+      }
+      const response = await fetch("/fs/room?" + new URLSearchParams({ room: ROOM }), { cache: "no-store" });
+      const state = await response.json().catch(() => null);
+      if (closed || token !== sessionToken) return;
+      if (response.ok) applyHostState(state);
+      else if ([404, 410].includes(response.status)) {
+        handleHostSessionStatus(response.status, state?.reason, sessionToken);
+      }
+    } catch (_) {
+      // EventSource can still deliver updates while polling is unavailable.
+    } finally { hostPollBusy = false; }
+  }
+  setInterval(pollHostState, 4000);
+
   function connect() {
     const url = "/fs/events?role=host&room=" + encodeURIComponent(ROOM) +
       (esFallback && token ? "&token=" + encodeURIComponent(token) : "");
@@ -390,17 +437,7 @@
     es = source;
     source.addEventListener("state", (e) => {
       if (closed || es !== source) return;
-      S = JSON.parse(e.data);
-      if (S.closed) return showClosed(S.closed);
-      if (playbackIntent && (playbackIntent.id !== S.now?.id ||
-          playbackIntent.revision <= S.playback.revision)) {
-        playbackIntent = null;
-      }
-      render();
-      syncDisplay();
-      window.FakSetSummaryDisplay?.(S.summaryDisplay === true, S.summaryPage);
-      handleCmd();
-      syncPlayer();
+      applyHostState(JSON.parse(e.data));
     });
     source.addEventListener("closed", (e) => {
       if (closed || es !== source) return;
@@ -1103,7 +1140,7 @@
 
   function setLyricsEnabled(enabled, announce = false) {
     lyricsEnabled = !!enabled;
-    publishDisplay();
+    publishDisplay({ lyricsEnabled });
     if (!lyricsEnabled) clearLyricsRetry();
     store.set("fs.lyrics." + ROOM, lyricsEnabled ? "1" : "0");
     updateLyricsButton();
@@ -1654,7 +1691,7 @@
 
   function setVolume(v, quiet = false) {
     volume = Math.max(0, Math.min(100, v));
-    publishDisplay();
+    publishDisplay({ volume });
     store.set("fs.vol", String(volume));
     try { if (playerReady) player.setVolume(volume); } catch (_) {}
     $("#volumeRange").value = String(volume);
@@ -1677,7 +1714,7 @@
 
   function toggleMute() {
     muted = !muted;
-    publishDisplay();
+    publishDisplay({ muted });
     store.set("fs.muted", muted ? "1" : "0");
     try {
       if (playerReady && !player?.plain) {
@@ -1703,7 +1740,7 @@
     const speed = Number(value);
     if (![0.5, 0.75, 1, 1.25, 1.5, 2].includes(speed)) return;
     playbackSpeed = speed;
-    publishDisplay();
+    publishDisplay({ speed: playbackSpeed });
     store.set("fs.speed", String(speed));
     speedDropdown?.setValue(String(speed));
     applyPlaybackSpeed();
@@ -1750,24 +1787,31 @@
       return;
     }
     if (S.cmd.seq <= lastCmdSeq) return;
-    lastCmdSeq = S.cmd.seq;
-    const a = S.cmd.action;
+    const commands = (S.cmdHistory || []).filter((item) => item.seq > lastCmdSeq);
+    if (!commands.length) commands.push(S.cmd);
+    for (const command of commands) {
+      lastCmdSeq = command.seq;
+      applyCommand(command);
+    }
+  }
+  function applyCommand(command) {
+    const a = command.action;
     if (a === "toggle") togglePlay();
     else if (a === "restart") restart();
     else if (a === "volup") setVolume(volume + 10);
     else if (a === "voldown") setVolume(volume - 10);
-    else if (a === "set_volume") setVolume(Number(S.cmd.value), true);
-    else if (a === "seek" && currentPlayerReady()) { try { player.seekTo(Number(S.cmd.value), true); } catch (_) {} }
+    else if (a === "set_volume") setVolume(Number(command.value), true);
+    else if (a === "seek" && currentPlayerReady()) { try { player.seekTo(Number(command.value), true); } catch (_) {} }
     else if (a === "fullscreen") toggleFullscreen();
     else if (a === "video_fullscreen") setVideoFullscreen(fullscreenMode() !== "video");
-    else if (a === "lyrics_offset" && S.cmd.value?.videoId === S.now?.videoId) {
+    else if (a === "lyrics_offset" && command.value?.videoId === S.now?.videoId) {
       const videoId = S.now.videoId;
-      store.set("fs.lyricsOffset." + videoId, String(S.cmd.value.offset));
+      store.set("fs.lyricsOffset." + videoId, String(command.value.offset));
       publishLyricsOptions();
       updateLyricsSyncControls();
       renderLyricsAt(currentPosition());
     }
-    else if (a === "lyrics_source" && S.cmd.value?.trackId === S.now?.id) selectLyricsSource(S.cmd.value.key);
+    else if (a === "lyrics_source" && command.value?.trackId === S.now?.id) selectLyricsSource(command.value.key);
   }
 
   $("#cPlay").onclick = togglePlay;
@@ -2062,7 +2106,7 @@
   const lyricsNormalSizeValue = $("#lyricsNormalSizeValue");
   function applyFullscreenLyricsScale(value) {
     fullscreenLyricsScale = Math.max(70, Math.min(200, Number(value) || 100));
-    publishDisplay();
+    publishDisplay({ fullscreenScale: fullscreenLyricsScale });
     document.documentElement.style.setProperty("--fullscreen-lyrics-scale", String(fullscreenLyricsScale / 100));
     store.set("fs.lyricsScale", String(fullscreenLyricsScale));
     if (lyricsSizeRange) lyricsSizeRange.value = String(fullscreenLyricsScale);
@@ -2072,7 +2116,7 @@
   applyFullscreenLyricsScale(fullscreenLyricsScale);
   function applyNormalLyricsScale(value) {
     normalLyricsScale = Math.max(70, Math.min(200, Number(value) || 100));
-    publishDisplay();
+    publishDisplay({ normalScale: normalLyricsScale });
     document.documentElement.style.setProperty("--normal-lyrics-scale", String(normalLyricsScale / 100));
     store.set("fs.lyricsNormalScale", String(normalLyricsScale));
     if (lyricsNormalSizeRange) lyricsNormalSizeRange.value = String(normalLyricsScale);
@@ -2191,6 +2235,7 @@
 
   function start() {
     started = true;
+    lastAppliedSeq = -1;
     closed = false;
     loadYTApi();
     const url = joinUrl();

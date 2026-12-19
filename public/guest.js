@@ -85,6 +85,7 @@
     $("#adminOffset").textContent = options ? (offset > 0 ? "+" : "") + offset.toFixed(1) + "s" : "—";
     document.querySelectorAll("[data-admin-offset]").forEach((button) => { button.disabled = !options; });
     if (d.volume != null && document.activeElement !== $("#adminVolume")) {
+      if (Number(d.volume) > 0) adminLastVolume = Number(d.volume);
       $("#adminVolume").value = String(d.muted ? 0 : d.volume);
       $("#adminVolume").dispatchEvent(new Event("input"));
     }
@@ -391,7 +392,7 @@
     if (accL) accL.textContent = window.t(S.accepting === false ? "เปิดรับเพลง" : "หยุดรับเพลง");
     const remoteSeek = $("#adminSeek"), remoteVolume = $("#adminVolume");
     if (remoteSeek) remoteSeek.disabled = !S.now || !(S.playback.dur || S.now.duration);
-    if (remoteVolume) remoteVolume.disabled = !S.now;
+    if (remoteVolume) remoteVolume.disabled = false;
     const nowCard = $("#adminNow");
     if (nowCard) {
       $("#adminIdleTitle").hidden = !!S.now;
@@ -967,6 +968,26 @@
   // ---------------------------------------------------------------- //
   let es = null;
   let reconnectTimer = null;
+  let guestPollBusy = false;
+  function applyGuestState(state) {
+    if (closed || !state || (S && state.seq <= S.seq)) return;
+    S = state;
+    if (S.closed) return showClosed(S.closed);
+    render();
+  }
+  async function pollGuestState() {
+    if (closed || guestPollBusy || !ROOM) return;
+    guestPollBusy = true;
+    try {
+      const params = new URLSearchParams({ room: ROOM, clientId });
+      const response = await fetch("/fs/room?" + params, { cache: "no-store" });
+      if (await showRoomEnd(response)) return;
+      if (response.ok) applyGuestState(await response.json());
+    } catch (_) {
+      // Keep the live connection when the fallback request fails.
+    } finally { guestPollBusy = false; }
+  }
+  setInterval(pollGuestState, 6000);
 
   async function showRoomEnd(r, entering = false) {
     if (r.status !== 404 && r.status !== 410) return false;
@@ -982,9 +1003,7 @@
     es = source;
     source.addEventListener("state", (e) => {
       if (closed || es !== source) return;
-      S = JSON.parse(e.data);
-      if (S.closed) return showClosed(S.closed);
-      render();
+      applyGuestState(JSON.parse(e.data));
     });
     source.addEventListener("closed", (e) => {
       if (closed || es !== source) return;
@@ -1009,9 +1028,11 @@
     if (!ROOM) return location.replace("/");
     $("#roomNameLbl").textContent = ROOM;
     $("#roomFullName").textContent = ROOM;
+    let initialState = null;
     try {
       const r = await fetch("/fs/room?room=" + encodeURIComponent(ROOM));
       if (await showRoomEnd(r, true)) return;
+      if (r.ok) initialState = await r.json();
     } catch (_) {}
     store.set("fs.lastRoom", ROOM);
     document.title = "FakSong";
@@ -1031,7 +1052,10 @@
         }
       } catch (_) {}
     }
-    if (!closed) connect();
+    if (!closed) {
+      if (initialState) applyGuestState(initialState);
+      connect();
+    }
   }
 
   enterRoom();
