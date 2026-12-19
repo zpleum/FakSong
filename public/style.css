@@ -1425,6 +1425,12 @@ dialog.ui-dialog-backdrop.ui-closing::backdrop { animation:popup-overlay-out var
   text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 12px rgba(0,0,0,.6);
 }
 .lyrics-current:empty { display:none; }
+.lyrics-current { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
+.lyrics-current > span {
+  display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.lyrics-secondary { color:#b8bbc2; font-size:.65em; font-weight:500; line-height:1.2; }
+.stage .lyrics-overlay:has(.lyrics-secondary) { height:clamp(90px,19%,160px); max-height:44%; }
 .lyrics-source-control {
   position:absolute; z-index:8; right:clamp(16px,4vw,54px); bottom:6px; display:flex; align-items:center; gap:3px;
   max-width:calc(100% - 32px); color:rgba(255,255,255,.64); font-size:10px; line-height:1.3; pointer-events:auto;

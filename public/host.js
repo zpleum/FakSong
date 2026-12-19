@@ -1084,6 +1084,16 @@
     if (!event.target.closest?.("#lyricsSourceControl")) closeLyricsSourceMenu();
   });
 
+  function splitLyricParts(text) {
+    const secondary = [];
+    const main = String(text || "").replace(/\(([^()]*)\)|（([^（）]*)）/g, (_, latin, fullwidth) => {
+      const part = (latin ?? fullwidth).trim();
+      if (part) secondary.push(part);
+      return " ";
+    }).replace(/\s+/g, " ").trim();
+    return { main, secondary: secondary.join(" ") };
+  }
+
   function renderLyricsAt(position) {
     const overlay = $("#lyricsOverlay");
     if (!overlay) return;
@@ -1120,7 +1130,23 @@
     const current = $("#lyricsCurrent");
     const lineKey = line ? `${lyricsTrackId}:${index}:${line.text}` : `${lyricsTrackId}:waiting`;
     if (lineKey !== lyricsRenderedLineKey) {
-      current.textContent = line?.text || "";
+      const parts = splitLyricParts(line?.text);
+      // Some sources time a parenthetical response as its own line.
+      // Keep the preceding main lyric visible while that response is active.
+      if (!parts.main && parts.secondary) {
+        for (let previous = index - 1; previous >= 0; previous--) {
+          const prior = splitLyricParts(lines[previous].text);
+          if (prior.main) { parts.main = prior.main; break; }
+        }
+      }
+      current.replaceChildren();
+      for (const [className, text] of [["lyrics-main", parts.main], ["lyrics-secondary", parts.secondary]]) {
+        if (!text) continue;
+        const span = document.createElement("span");
+        span.className = className;
+        span.textContent = text;
+        current.append(span);
+      }
       lyricsRenderedLineKey = lineKey;
       if (line?.text && typeof current.animate === "function") {
         current.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
