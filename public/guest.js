@@ -13,6 +13,60 @@
       return id;
     })();
 
+  // Song ownership stays tied to the device. Room capacity is per open tab,
+  // with the same tab retaining its place across a reload.
+  function newRoomSessionId() {
+    return globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+  let roomSessionId;
+  try { roomSessionId = sessionStorage.getItem("fs.roomSessionId"); } catch (_) {}
+  roomSessionId ||= newRoomSessionId();
+  let roomSessionChannel;
+  async function prepareRoomSession() {
+    // Browsers can copy sessionStorage into a newly opened or duplicated tab.
+    // Ask other live tabs whether this session ID is already in use.
+    if ("BroadcastChannel" in window) {
+      try {
+        roomSessionChannel = new BroadcastChannel("faksong.room-sessions");
+        const probe = newRoomSessionId();
+        let occupied = false;
+        roomSessionChannel.onmessage = ({ data }) => {
+          if (!data || data.sessionId !== roomSessionId) return;
+          if (data.type === "probe") {
+            roomSessionChannel.postMessage({ type: "occupied", sessionId: roomSessionId, target: data.target });
+          } else if (data.type === "occupied" && data.target === probe) {
+            occupied = true;
+          }
+        };
+        roomSessionChannel.postMessage({ type: "probe", sessionId: roomSessionId, target: probe });
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        if (occupied) roomSessionId = newRoomSessionId();
+      } catch (_) {}
+    }
+    try { sessionStorage.setItem("fs.roomSessionId", roomSessionId); } catch (_) {}
+  }
+  const roomPageId = newRoomSessionId();
+  const roomIdentity = () => ({ room: ROOM, clientId, sessionId: roomSessionId, pageId: roomPageId });
+
+  window.addEventListener("pagehide", () => {
+    if (!ROOM) return;
+    closed = true;
+    clearTimeout(reconnectTimer);
+    if (es) { es.close(); es = null; }
+    const body = JSON.stringify({ room: ROOM, sessionId: roomSessionId, pageId: roomPageId });
+    const blob = new Blob([body], { type: "application/json" });
+    let sent = false;
+    try { sent = navigator.sendBeacon?.("/fs/guest/leave", blob); } catch (_) {}
+    if (!sent) {
+      fetch("/fs/guest/leave", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true
+      }).catch(() => {});
+    }
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) location.reload();
+  });
+
   const segs = location.pathname.split("/").filter(Boolean);
   const roomIdx = segs.indexOf("r");
   const ROOM = decodeURIComponent(roomIdx >= 0 && segs[roomIdx + 1] ? segs[roomIdx + 1] : "");
@@ -55,7 +109,11 @@
     buttonLabel($("#adminVideoFull"), window.t(S.fullscreenMode === "video" ? "ออกจากเต็มคลิป" : "เต็มคลิป"));
     $("#adminPageFull").setAttribute("aria-pressed", String(S.fullscreenMode === "page"));
     $("#adminVideoFull").setAttribute("aria-pressed", String(S.fullscreenMode === "video"));
-    $("#adminSyncOpen").disabled = !lyricsOn || !S.now;
+    $("#adminSyncOpen").disabled = !S.now;
+    $("#adminSyncEnable").hidden = lyricsOn || !S.now;
+    adminSyncDialog.querySelectorAll("[data-admin-offset]").forEach((button) => {
+      button.disabled = !lyricsOn || !S.now;
+    });
     const present = $("#adminPresentSummary");
     present.setAttribute("aria-pressed", String(!!S.summaryDisplay));
     present.querySelector("span").textContent = window.t(S.summaryDisplay ? "ปิดสรุปบนจอใหญ่" : "เปิดสรุปบนจอใหญ่");
@@ -187,6 +245,10 @@
       : {};
     const r = await fetch(path, opts);
     const j = await r.json().catch(() => ({}));
+    if (r.status === 409 && j.code === "room_full") {
+      showClosed("room_full");
+      throw new Error(j.error);
+    }
     if (r.status === 410) {
       showClosed(j.reason);
       throw new Error(j.error || "ห้องถูกปิดแล้ว");
@@ -207,7 +269,7 @@
 
   async function addSong(payload, allowDuplicate = false) {
     try {
-      return await api("/fs/add", { room: ROOM, clientId, token: adminToken, ...payload, allowDuplicate });
+      return await api("/fs/add", { ...roomIdentity(), token: adminToken, ...payload, allowDuplicate });
     } catch (error) {
       if (!error.data?.duplicate || allowDuplicate) throw error;
       const match = error.data.match || {};
@@ -423,6 +485,7 @@
     if (!adminRulesDirty) {
       $("#adminVotePercent").value = String(S.votePercent || 50);
       $("#adminSongLimit").value = String(S.songLimit || 3);
+      $("#adminGuestLimit").value = String(S.guestLimit ?? 0);
       $("#adminAutoplay").checked = S.autoplayEnabled !== false;
     }
     if (adminToken) { renderAdminQueue(); renderAdminDisplay(); maybeLoadAdminRecommendations(); }
@@ -620,7 +683,7 @@
     $("#adminSaveRules").disabled = false;
     $("#adminResetRules").disabled = !adminRulesDirty;
   }
-  ["adminVotePercent", "adminSongLimit", "adminAutoplay"].forEach((id) => {
+  ["adminVotePercent", "adminSongLimit", "adminGuestLimit", "adminAutoplay"].forEach((id) => {
     $("#" + id).addEventListener("input", () => { adminRulesDirty = true; updateRulesStatus(); });
   });
   $("#adminResetRules").onclick = () => {
@@ -628,6 +691,7 @@
     if (S) {
       $("#adminVotePercent").value = String(S.votePercent || 50);
       $("#adminSongLimit").value = String(S.songLimit || 3);
+      $("#adminGuestLimit").value = String(S.guestLimit ?? 0);
       $("#adminAutoplay").checked = S.autoplayEnabled !== false;
     }
     updateRulesStatus();
@@ -636,14 +700,19 @@
   $("#adminSaveRules").onclick = async () => {
     const votePercent = Number($("#adminVotePercent").value);
     const songLimit = Number($("#adminSongLimit").value);
+    const guestLimit = Number($("#adminGuestLimit").value);
     if (!Number.isInteger(votePercent) || votePercent < 1 || votePercent > 100 ||
         !Number.isInteger(songLimit) || songLimit < 1 || songLimit > 10) {
       return toast("กรอกเกณฑ์โหวต 1–100 และจำนวนเพลง 1–10", "err");
     }
+    if (!$("#adminGuestLimit").value || !Number.isInteger(guestLimit) || guestLimit < 0 || guestLimit > 1000) {
+      $("#adminGuestLimit").focus();
+      return toast("จำนวนผู้เข้าร่วมต้องเป็นจำนวนเต็ม 0-1000", "err");
+    }
     const button = $("#adminSaveRules");
     button.disabled = true;
     try {
-      await api("/fs/host/settings", { room: ROOM, token: adminToken, votePercent, songLimit, autoplay: $("#adminAutoplay").checked });
+      await api("/fs/host/settings", { room: ROOM, token: adminToken, votePercent, songLimit, guestLimit, autoplay: $("#adminAutoplay").checked });
       adminRulesDirty = false;
       updateRulesStatus();
       closeAdminDialog(adminSettingsDialog);
@@ -705,6 +774,9 @@
       song.querySelector("span").textContent = S.now.author || "";
     }
     openAdminDialog(adminSyncDialog);
+  };
+  $("#adminSyncEnable").onclick = () => {
+    saveDisplay({ lyricsEnabled: true }).catch((err) => toast(err.message, "err"));
   };
   [adminSettingsDialog, adminSyncDialog].forEach((dialog) => {
     dialog.querySelectorAll("[data-close-admin-dialog]").forEach((button) => {
@@ -944,7 +1016,7 @@
     }
     S = null;
     for (const old of activeToasts) dismissToast(old);
-    setAdmin("");
+    if (reason !== "room_full" && reason !== "connection") setAdmin("");
     $("#guest").classList.add("hidden");
     $("#adminBtn").classList.add("hidden");
     window.FakUI.setOpen($("#adminForm"), false);
@@ -954,7 +1026,11 @@
     let msg = entering ? "ถูกปิดแล้ว สร้างห้องใหม่ด้วยชื่อห้องเดิมได้เลย" : "ถูกปิดแล้ว";
     if (reason === "admin") msg = "ถูกผู้ดูแลปิดแล้ว";
     else if (reason === "timeout") msg = "ปิดแล้ว (จอใหญ่ไม่อยู่นานเกิน 5 นาที)";
-    $("#landingMsg").textContent = reason === "missing"
+    $("#landingMsg").textContent = reason === "room_full"
+      ? `${window.t("ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง")} · ${ROOM}`
+      : reason === "connection"
+      ? window.t("เชื่อมต่อห้องไม่ได้ กรุณาลองใหม่")
+      : reason === "missing"
       ? `${window.t("ไม่มีห้อง")} "${ROOM}" ${window.t("ลองเช็กชื่อห้องอีกที")}`
       : `${window.t("ห้อง")} ${roomName} ${window.t(msg)}`;
     $("#joinKey").value = entering ? ROOM : "";
@@ -973,6 +1049,18 @@
   let es = null;
   let reconnectTimer = null;
   let guestPollBusy = false;
+  async function fetchRoomState(join = false) {
+    const params = new URLSearchParams({ ...roomIdentity(), ...(join ? { join: "1" } : {}) });
+    const response = await fetch("/fs/room?" + params, { cache: "no-store" });
+    if (!join && response.status === 409) {
+      const { code } = await response.clone().json().catch(() => ({}));
+      if (code === "session_expired" && !closed) return fetchRoomState(true);
+      if (code === "session_replaced") {
+        showClosed("connection");
+      }
+    }
+    return response;
+  }
   function applyGuestState(state) {
     if (closed || !state || (S && state.seq <= S.seq)) return;
     S = state;
@@ -983,8 +1071,8 @@
     if (closed || guestPollBusy || !ROOM) return;
     guestPollBusy = true;
     try {
-      const params = new URLSearchParams({ room: ROOM, clientId });
-      const response = await fetch("/fs/room?" + params, { cache: "no-store" });
+      const response = await fetchRoomState();
+      if (closed) return;
       if (await showRoomEnd(response)) return;
       if (response.ok) applyGuestState(await response.json());
     } catch (_) {
@@ -994,6 +1082,10 @@
   setInterval(pollGuestState, 6000);
 
   async function showRoomEnd(r, entering = false) {
+    if (r.status === 409 && (await r.json().catch(() => ({}))).code === "room_full") {
+      showClosed("room_full", entering);
+      return true;
+    }
     if (r.status !== 404 && r.status !== 410) return false;
     const reason = r.status === 404 ? "missing" : (await r.json().catch(() => ({}))).reason;
     showClosed(reason, entering);
@@ -1002,7 +1094,7 @@
 
   function connect() {
     const source = new EventSource(
-      "/fs/events?role=guest&room=" + encodeURIComponent(ROOM) + "&clientId=" + encodeURIComponent(clientId)
+      "/fs/events?" + new URLSearchParams({ role: "guest", ...roomIdentity() })
     );
     es = source;
     source.addEventListener("state", (e) => {
@@ -1019,7 +1111,8 @@
       es = null;
       if (closed) return;
       try {
-        const r = await fetch("/fs/room?room=" + encodeURIComponent(ROOM));
+        const r = await fetchRoomState();
+        if (closed) return;
         if (await showRoomEnd(r)) return;
       } catch (_) {}
       if (closed) return;
@@ -1030,14 +1123,16 @@
 
   async function enterRoom() {
     if (!ROOM) return location.replace("/");
+    await prepareRoomSession();
     $("#roomNameLbl").textContent = ROOM;
     $("#roomFullName").textContent = ROOM;
     let initialState = null;
     try {
-      const r = await fetch("/fs/room?room=" + encodeURIComponent(ROOM));
+      const r = await fetchRoomState(true);
       if (await showRoomEnd(r, true)) return;
-      if (r.ok) initialState = await r.json();
-    } catch (_) {}
+      if (!r.ok) return showClosed("connection", true);
+      initialState = await r.json();
+    } catch (_) { return showClosed("connection", true); }
     store.set("fs.lastRoom", ROOM);
     document.title = "FakSong";
     $("#guest").classList.remove("hidden");

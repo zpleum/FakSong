@@ -83,8 +83,11 @@
 
 <button class="corner right" id="hostBtn"><svg class="ic"><use href="#i-monitor"></use></svg> จอใหญ่</button>
 <form class="miniForm right hidden ui-popup-surface" id="hostForm" autocomplete="off">
-  <input id="hostKey" placeholder="ชื่อห้อง" autocapitalize="off" autocorrect="off">
-  <button class="btn small" title="สร้างห้อง" aria-label="สร้างห้อง"><svg class="ic"><use href="#i-plus"></use></svg>สร้าง</button>
+  <header class="popup-mini-head"><h3>สร้างห้อง</h3></header>
+  <div class="popup-mini-fields">
+    <input id="hostKey" placeholder="ชื่อห้อง" aria-label="ชื่อห้อง" autocapitalize="off" autocorrect="off">
+    <button class="btn small" title="สร้างห้อง" aria-label="สร้างห้อง"><svg class="ic"><use href="#i-plus"></use></svg>สร้าง</button>
+  </div>
 </form>
 
 <script src="/ui.js"></script>

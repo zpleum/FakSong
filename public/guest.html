@@ -99,7 +99,7 @@
             <button type="button" class="btn small ghost" id="adminSkip" data-admin="skip"><svg class="ic solid" aria-hidden="true"><use href="#i-skip"></use></svg>ข้ามเพลง</button>
             <button type="button" class="btn small ghost" data-cmd="restart"><svg class="ic" aria-hidden="true"><use href="#i-restart"></use></svg>เริ่มใหม่</button>
             <button type="button" class="btn small ghost lyrics-toggle" id="adminLyricsToggle" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-lyrics"></use></svg>เนื้อเพลง</button>
-            <button type="button" class="btn small ghost admin-sync-button" id="adminSyncOpen" aria-label="ปรับซิงก์เนื้อเพลง" title="ปรับซิงก์เนื้อเพลง"><svg class="ic" aria-hidden="true"><use href="#i-clock"></use></svg><span>ซิงก์เนื้อเพลง</span></button>
+            <button type="button" class="btn small ghost icononly lyrics-sync-trigger" id="adminSyncOpen" aria-label="ปรับซิงก์เนื้อเพลง" title="ปรับซิงก์เนื้อเพลง" disabled><svg class="ic" aria-hidden="true"><use href="#i-clock"></use></svg></button>
           </div>
           <div class="audio-controls">
             <label class="volume-control" for="adminVolume"><svg class="ic" aria-hidden="true"><use href="#i-vol"></use></svg><input id="adminVolume" type="range" min="0" max="100" value="100" step="1" aria-label="ระดับเสียง"><output id="adminVolumeLabel">100%</output></label>
@@ -155,20 +155,23 @@
         <header class="ui-dialog-head"><div><h2 id="adminSettingsTitle">ตั้งค่าห้อง</h2><p class="host-settings-description">ปรับกติกาของห้องได้ระหว่างใช้งาน</p></div>
           <button type="button" class="ui-dialog-close" data-close-admin-dialog aria-label="ปิดหน้าต่าง"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
         <form class="host-settings-form" id="adminSettingsForm">
+          <div class="settings-content">
           <section class="settings-group">
-            <div class="settings-group-head"><h3>กติกาคิว</h3><p>กำหนดการโหวตและจำนวนเพลงที่แต่ละคนส่งได้</p></div>
+            <div class="settings-group-head"><h3><svg aria-hidden="true"><use href="#i-list"/></svg>กติกาคิว</h3><p>กำหนดการโหวตและจำนวนเพลงที่แต่ละคนส่งได้</p></div>
             <label class="host-setting-field"><span>เกณฑ์โหวตดันคิว</span><span class="host-setting-input setting-stepper"><button type="button" data-rule-step="adminVotePercent" data-step="-1" aria-label="ลดเกณฑ์โหวต">−</button><input id="adminVotePercent" type="number" min="1" max="100" step="1" inputmode="numeric"><button type="button" data-rule-step="adminVotePercent" data-step="1" aria-label="เพิ่มเกณฑ์โหวต">+</button><span>% ของคนในห้อง</span></span></label>
             <label class="host-setting-field"><span>เพลงรอสูงสุดต่อคน</span><span class="host-setting-input setting-stepper"><button type="button" data-rule-step="adminSongLimit" data-step="-1" aria-label="ลดจำนวนเพลงรอ">−</button><input id="adminSongLimit" type="number" min="1" max="10" step="1" inputmode="numeric"><button type="button" data-rule-step="adminSongLimit" data-step="1" aria-label="เพิ่มจำนวนเพลงรอ">+</button><span>เพลง</span></span></label>
+            <label class="host-setting-field guest-limit-field"><span>จำนวนผู้เข้าร่วมสูงสุด <small>0 = ไม่จำกัด · ไม่รวมจอใหญ่</small></span><span class="host-setting-input setting-stepper"><button type="button" data-rule-step="adminGuestLimit" data-step="-1" aria-label="ลดจำนวนผู้เข้าร่วม">−</button><input id="adminGuestLimit" type="number" min="0" max="1000" step="1" inputmode="numeric"><button type="button" data-rule-step="adminGuestLimit" data-step="1" aria-label="เพิ่มจำนวนผู้เข้าร่วม">+</button><span>คน</span></span></label>
           </section>
           <section class="settings-group">
-            <div class="settings-group-head"><h3>ขนาดเนื้อเพลง</h3><p>ปรับให้เหมาะกับระยะดูบนจอแต่ละโหมด</p></div>
+            <div class="settings-group-head"><h3><svg aria-hidden="true"><use href="#i-lyrics"/></svg>ขนาดเนื้อเพลง</h3><p>ปรับให้เหมาะกับระยะดูบนจอแต่ละโหมด</p></div>
             <div class="host-setting-field lyrics-size-setting"><span>ขนาดเนื้อเพลงแบบปกติ <output id="adminNormalScaleLabel">100%</output></span><div class="lyrics-size-control"><button type="button" data-admin-scale="Normal" data-step="-5" aria-label="ลดขนาด">−</button><input id="adminNormalScale" type="range" min="70" max="200" step="5" value="100" aria-label="ขนาดเนื้อเพลง"><button type="button" data-admin-scale="Normal" data-step="5" aria-label="เพิ่มขนาด">+</button><button type="button" class="lyrics-size-reset" data-admin-scale="Normal" data-step="reset">รีเซ็ต</button></div></div>
             <div class="host-setting-field lyrics-size-setting"><span>ขนาดเนื้อเพลงเต็มคลิป <output id="adminFullScaleLabel">100%</output></span><div class="lyrics-size-control"><button type="button" data-admin-scale="Full" data-step="-5" aria-label="ลดขนาด">−</button><input id="adminFullScale" type="range" min="70" max="200" step="5" value="100" aria-label="ขนาดเนื้อเพลง"><button type="button" data-admin-scale="Full" data-step="5" aria-label="เพิ่มขนาด">+</button><button type="button" class="lyrics-size-reset" data-admin-scale="Full" data-step="reset">รีเซ็ต</button></div></div>
           </section>
           <section class="settings-group settings-playback">
-            <div class="settings-group-head"><h3>การเล่นต่อเนื่อง</h3><p>เลือกว่าจะเล่นเพลงแนะนำเมื่อไม่มีเพลงในคิวหรือไม่</p></div>
+            <div class="settings-group-head"><h3><svg aria-hidden="true"><use href="#i-play"/></svg>การเล่นต่อเนื่อง</h3><p>เลือกว่าจะเล่นเพลงแนะนำเมื่อไม่มีเพลงในคิวหรือไม่</p></div>
             <label class="gate-check"><input type="checkbox" id="adminAutoplay"><span>เล่นเพลงแนะนำอัตโนมัติเมื่อคิวหมด</span></label>
           </section>
+          </div>
           <div class="ui-dialog-actions"><button type="button" class="ui-dialog-secondary" data-close-admin-dialog>ยกเลิก</button><button type="button" class="ui-dialog-primary" id="adminSaveRules">บันทึกการตั้งค่า</button><button type="button" id="adminResetRules" hidden>คืนค่าปัจจุบัน</button><span id="adminRulesStatus" hidden></span></div>
         </form>
       </section>
@@ -179,6 +182,7 @@
         <h2 id="adminSyncTitle">ปรับซิงก์เนื้อเพลง</h2>
         <p>เลื่อนเวลาเนื้อเพลงให้ตรงกับเสียงในคลิป</p>
         <div class="ui-dialog-song lyrics-sync-song" id="adminSyncSong" hidden><img alt=""><div><strong></strong><span></span></div></div>
+        <button class="sync-enable-lyrics" id="adminSyncEnable" type="button" hidden>เปิดเนื้อเพลงเพื่อปรับซิงก์</button>
         <div class="sync-timing"><span class="sync-timing-label">เวลาที่ปรับ</span><output class="lyrics-sync-value" id="adminOffset" aria-live="polite">—</output>
         <div class="lyrics-sync-actions">
           <button type="button" data-admin-offset="-1" title="Shift + คลิก เพื่อปรับ 0.1 วินาที"><strong>−1s</strong><span>เร็วขึ้น</span></button>
@@ -213,8 +217,11 @@
 
 <button class="corner left hidden" id="adminBtn"><svg class="ic"><use href="#i-user"></use></svg>ผู้ดูแล</button>
 <form class="miniForm left hidden ui-popup-surface" id="adminForm" autocomplete="off">
-  <input id="adminPw" type="password" placeholder="รหัสห้อง">
-  <button class="btn small"><svg class="ic"><use href="#i-enter"></use></svg>เข้า</button>
+  <header class="popup-mini-head"><h3>ผู้ดูแล</h3></header>
+  <div class="popup-mini-fields">
+    <input id="adminPw" type="password" placeholder="รหัสห้อง" aria-label="รหัสห้อง">
+    <button class="btn small"><svg class="ic"><use href="#i-enter"></use></svg>เข้า</button>
+  </div>
 </form>
 
 <button class="corner right hidden" id="hostBtn"><svg class="ic"><use href="#i-monitor"></use></svg> จอใหญ่</button>

@@ -55,7 +55,8 @@ VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 NAME_BAD_RE = re.compile(r'[/\\?#%&=+:;@$^*"<>|{}\[\]`]')
 MAX_QUEUE = 300
 QUEUE_CLEAR_UNDO_SECONDS = 15
-GUEST_STALE = 75          # seconds until a guest is no longer counted online
+GUEST_STALE = 75          # allow throttled background tabs; fallback if leave is lost
+GUEST_LEAVE_GRACE = 3     # allow a reload to reclaim its slot
 
 LYRICS_CACHE = {}
 LYRICS_CANDIDATES_CACHE = {}
@@ -1036,6 +1037,7 @@ def new_room(key: str, password: str) -> dict:
         "auto_status": "idle",
         "auto_next": None,
         "song_limit": 3,
+        "guest_limit": 0,       # Zero means unlimited; the host screen is excluded.
         "played": [],
         "clear_undo": None,
     }
@@ -1088,14 +1090,85 @@ def bump(room: dict) -> None:
     maybe_autoplay(room)
 
 
-def touch_guest(room: dict, client_id: str) -> None:
-    if client_id:
-        room["seen"][client_id] = time.time()
+def expire_guests(room: dict) -> None:
+    with room["cond"]:
+        now = time.time()
+        expired = [key for key, timestamp in room["seen"].items() if now - timestamp >= GUEST_STALE]
+        for key in expired:
+            room["seen"].pop(key, None)
+            room.get("guest_pages", {}).pop(key, None)
+            room.get("guest_departing", {}).pop(key, None)
+        if expired:
+            room["seq"] += 1
+            room["cond"].notify_all()
+
+
+def touch_guest(room: dict, client_id: str, page_id: str = "", refresh_only: bool = False,
+                update_seen: bool = True) -> bool:
+    """Admit or refresh a browser session atomically. Existing guests keep their slots."""
+    if not client_id or len(client_id) > 64 or len(page_id) > 64:
+        return False
+    with room["cond"]:
+        now = time.time()
+        seen = room["seen"]
+        pages = room.setdefault("guest_pages", {})
+        departing = room.setdefault("guest_departing", {})
+        expire_guests(room)
+        if refresh_only and (client_id not in seen or pages.get(client_id, "") != page_id
+                             or client_id in departing):
+            return False
+        if page_id and departing.get(client_id) == page_id:
+            return False
+        limit = int(room.get("guest_limit", 0))
+        if client_id not in seen and limit and len(seen) >= limit:
+            return False
+        is_new = client_id not in seen
+        if update_seen:
+            seen[client_id] = now
+        if page_id and pages.get(client_id) != page_id:
+            pages[client_id] = page_id
+            departing.pop(client_id, None)
+        if is_new and update_seen:
+            room["seq"] += 1
+            room["cond"].notify_all()
+        return True
+
+
+def leave_guest(room: dict, session_id: str, page_id: str, delay: float = GUEST_LEAVE_GRACE) -> None:
+    """Release a departing page after a short grace period, unless a reload replaces it."""
+    if not session_id or not page_id or len(session_id) > 64 or len(page_id) > 64:
+        return
+    with room["cond"]:
+        if room.get("guest_pages", {}).get(session_id) != page_id:
+            return
+        departing = room.setdefault("guest_departing", {})
+        if departing.get(session_id) == page_id:
+            return
+        departing[session_id] = page_id
+
+    def release():
+        with room["cond"]:
+            if (room.get("guest_pages", {}).get(session_id) != page_id
+                    or room.get("guest_departing", {}).get(session_id) != page_id):
+                return
+            room["seen"].pop(session_id, None)
+            room["guest_pages"].pop(session_id, None)
+            room["guest_departing"].pop(session_id, None)
+        bump(room)
+
+    timer = threading.Timer(delay, release)
+    timer.daemon = True
+    timer.start()
 
 
 def guests_online(room: dict) -> int:
-    now = time.time()
-    return sum(1 for ts in room["seen"].values() if now - ts < GUEST_STALE)
+    with room["cond"]:
+        expire_guests(room)
+        return len(room["seen"])
+
+
+def valid_guest_limit(value) -> bool:
+    return type(value) is int and 0 <= value <= 1000
 
 
 def host_active(room: dict) -> bool:
@@ -1145,6 +1218,7 @@ def public_state(room: dict, viewer: str = "") -> dict:
         "autoStatus": room.get("auto_status", "idle"),
         "autoNext": decorated(auto_next["item"], viewer) if auto_next.get("item") else None,
         "songLimit": int(room.get("song_limit", 3)),
+        "guestLimit": int(room.get("guest_limit", 0)),
         "votePercent": int(room.get("vote_percent", 50)),
         "displaySettings": {
             "normalScale": 100, "fullscreenScale": 100, "lyricsEnabled": True,
@@ -1179,7 +1253,7 @@ def public_state(room: dict, viewer: str = "") -> dict:
 def _dumpable():
     out = {}
     for key, room in ROOMS.items():
-        snap = {k: v for k, v in room.items() if k != "cond"}
+        snap = {k: v for k, v in room.items() if k not in ("cond", "guest_pages", "guest_departing")}
         snap["seen"] = {}
         out[key] = snap
     return out
@@ -1205,6 +1279,8 @@ def load_rooms():
         room.update({k: v for k, v in snap.items() if k not in ("cond",)})
         room["cond"] = threading.Condition()
         room["seen"] = {}
+        room.pop("guest_pages", None)
+        room.pop("guest_departing", None)
         # Migrate legacy data from raw tokens to hashes.
         if snap.get("host_token") and not room.get("host_token_hash"):
             room["host_token_hash"] = _hash_token(snap["host_token"])
@@ -2119,7 +2195,16 @@ class Handler(BaseHTTPRequestHandler):
                 if room["closed"]:
                     return self._room_closed(room["closed"])
                 viewer = query.get("clientId", "")
-                touch_guest(room, viewer)
+                session_id = query.get("sessionId") or viewer
+                page_id = query.get("pageId", "")
+                joining = query.get("join") == "1"
+                if session_id and not touch_guest(room, session_id, page_id, bool(page_id and not joining)):
+                    if page_id and not joining:
+                        with room["cond"]:
+                            owner = room.get("guest_pages", {}).get(session_id)
+                        code = "session_replaced" if owner else "session_expired"
+                        return self._json(409, {"code": code})
+                    return self._json(409, {"code": "room_full", "error": "ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง"})
                 return self._json(200, public_state(room, viewer))
 
             if path == "/fs/admin/check":
@@ -2150,17 +2235,24 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(404, {"error": "ไม่พบห้องชื่อนี้"})
                 token = query.get("token", "")
                 role = query.get("role", "guest")
+                if role not in ("guest", "host", "admin"):
+                    return self._json(400, {"error": "บทบาทไม่ถูกต้อง"})
                 if role == "host" and not self._is_host(room, token):
                     return self._json(401, {"error": "ไม่ใช่จอใหญ่ของห้องนี้"})
                 if role == "admin" and not self._is_admin(room, token):
                     return self._json(401, {"error": "โทเคนผู้ดูแลไม่ถูกต้อง"})
                 viewer = query.get("clientId", "")
+                session_id = query.get("sessionId") or viewer
+                page_id = query.get("pageId", "")
                 if role == "guest":
-                    touch_guest(room, viewer)
+                    if not viewer or len(viewer) > 64 or not session_id or len(session_id) > 64:
+                        return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์"})
+                    if not touch_guest(room, session_id, page_id, bool(page_id)):
+                        return self._json(409, {"code": "room_full", "error": "ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง"})
                     bump(room)
-                else:
+                elif role == "host":
                     room["host_seen"] = time.time()
-                return self._sse(room, viewer, role == "host")
+                return self._sse(room, viewer, role == "host", role == "guest", session_id, page_id)
 
             if path.startswith("/r/"):
                 return self._static("guest.html")
@@ -2218,13 +2310,26 @@ class Handler(BaseHTTPRequestHandler):
                     room["auto_status"] = "idle"
                     bump(room)
                 return self._json(200, {"ok": True})
+            if path == "/fs/guest/leave":
+                room = get_room(body.get("room", ""))
+                session_id, page_id = body.get("sessionId"), body.get("pageId")
+                if room and isinstance(session_id, str) and isinstance(page_id, str):
+                    leave_guest(room, session_id, page_id)
+                return self._json(200, {"ok": True})
             if path == "/fs/add":
                 room = get_or_die(body.get("room", ""))
                 client_id = str(body.get("clientId") or "")[:64]
-                touch_guest(room, client_id)
+                session_id = body.get("sessionId") or client_id
                 is_staff = self._is_staff(room, body.get("token", ""))
                 if not client_id and not is_staff:
                     return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง"})
+                if not isinstance(session_id, str) or len(session_id) > 64:
+                    return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์"})
+                page_id = body.get("pageId") or ""
+                if not isinstance(page_id, str):
+                    return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์"})
+                if client_id and not touch_guest(room, session_id, page_id, bool(page_id)) and not is_staff:
+                    return self._json(409, {"code": "room_full", "error": "ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง"})
                 if not room.get("accepting", True):
                     return self._json(403, {"error": "ห้องปิดรับเพลงชั่วคราว"})
                 info = None
@@ -2388,6 +2493,9 @@ class Handler(BaseHTTPRequestHandler):
                 if rate_limited(rl_tag):
                     return self._json(429, {"error": "ลองอีกครั้งในอีกสักครู่"})
                 room = get_room(key)
+                guest_limit = body.get("guestLimit", (room or {}).get("guest_limit", 0) if room and not room["closed"] else 0)
+                if not valid_guest_limit(guest_limit):
+                    return self._json(400, {"error": "จำนวนผู้เข้าร่วมต้องเป็นจำนวนเต็ม 0-1000"})
                 created = False
                 if room is not None and room["closed"]:
                     # a closed (collapsed) room must never block its key —
@@ -2421,6 +2529,8 @@ class Handler(BaseHTTPRequestHandler):
                 room["vote_percent"] = vote_percent
                 room["autoplay_enabled"] = bool(body.get("autoplay", room.get("autoplay_enabled", True)))
                 room["song_limit"] = song_limit
+                with room["cond"]:
+                    room["guest_limit"] = guest_limit
                 if not room["autoplay_enabled"]:
                     room["auto_next"] = None
                     room["auto_status"] = "off"
@@ -2443,6 +2553,7 @@ class Handler(BaseHTTPRequestHandler):
                         "votePercent": room["vote_percent"],
                         "autoplay": room["autoplay_enabled"],
                         "songLimit": room["song_limit"],
+                        "guestLimit": room["guest_limit"],
                         "cmdSeq": room["cmd_seq"],
                         "joinUrl": f"{self._public_origin()}{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}",
                     },
@@ -2564,6 +2675,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
                 vote_percent = room.get("vote_percent", 50)
                 song_limit = room.get("song_limit", 3)
+                guest_limit = body.get("guestLimit", room.get("guest_limit", 0))
+                if not valid_guest_limit(guest_limit):
+                    return self._json(400, {"error": "จำนวนผู้เข้าร่วมต้องเป็นจำนวนเต็ม 0-1000"})
                 if "votePercent" in body:
                     try:
                         vote_percent = int(body["votePercent"])
@@ -2615,6 +2729,8 @@ class Handler(BaseHTTPRequestHandler):
                         display["qrHidden"] = incoming["qrHidden"]
                 room["vote_percent"] = vote_percent
                 room["song_limit"] = song_limit
+                with room["cond"]:
+                    room["guest_limit"] = guest_limit
                 if display is not None and display != room.get("display_settings"):
                     room["display_settings"] = display
                     room["display_revision"] = room.get("display_revision", 0) + 1
@@ -2793,7 +2909,8 @@ class Handler(BaseHTTPRequestHandler):
         img = qr.make_image(image_factory=qrcode.image.svg.SvgPathImage)
         return self._send(200, img.to_string(), "image/svg+xml")
 
-    def _sse(self, room: dict, viewer: str, is_host: bool = False):
+    def _sse(self, room: dict, viewer: str, is_host: bool = False, is_guest: bool = False,
+             session_id: str = "", page_id: str = ""):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -2807,8 +2924,15 @@ class Handler(BaseHTTPRequestHandler):
         last_seq = -1
         try:
             while True:
-                if viewer:
-                    room["seen"][viewer] = time.time()
+                # An open server-to-client stream does not prove the browser is
+                # still present. Browser polls renew the lease for modern clients.
+                if is_guest and not touch_guest(room, session_id, page_id, bool(page_id),
+                                                update_seen=not bool(page_id)):
+                    if page_id:
+                        return  # The page left or was replaced by a reload.
+                    self.wfile.write(b'event: closed\ndata: {"reason":"room_full"}\n\n')
+                    self.wfile.flush()
+                    return
                 if is_host:
                     room["host_seen"] = time.time()
                 payload = None

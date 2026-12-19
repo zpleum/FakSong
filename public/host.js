@@ -188,7 +188,13 @@
   const report = (body) => post("/fs/host/pos", body, true).catch(() => {});
 
   $("#pwKey").value = ROOM;
-  $("#gateUrl").textContent = joinUrl();
+  function updateGateLink() {
+    const key = cleanName($("#pwKey").value);
+    $("#gateLinkPreview").classList.toggle("hidden", !key);
+    $("#gateUrl").textContent = key ? location.origin + "/r/" + encodeURIComponent(key) : "";
+  }
+  $("#pwKey").addEventListener("input", updateGateLink);
+  updateGateLink();
   function paintQrToggle(button, hidden) {
     button.setAttribute("aria-label", hidden ? "แสดง QR และลิงก์ (Shift+H)" : "ซ่อน QR และลิงก์ (Shift+H)");
     button.title = hidden ? "แสดง QR และลิงก์ (Shift+H)" : "ซ่อน QR และลิงก์ (Shift+H)";
@@ -215,7 +221,7 @@
     });
   });
 
-  const roomSettingInputs = [$("#votePercent"), $("#songLimit"), $("#autoplayEnabled")];
+  const roomSettingInputs = [$("#votePercent"), $("#songLimit"), $("#guestLimit"), $("#autoplayEnabled")];
   async function loadRoomSettings(key) {
     if (!key) return;
     try {
@@ -229,6 +235,9 @@
       if ($("#songLimit").dataset.edited !== "true") {
         $("#songLimit").value = String(roomState.songLimit || 3);
       }
+      if ($("#guestLimit").dataset.edited !== "true") {
+        $("#guestLimit").value = String(roomState.guestLimit ?? 0);
+      }
       if ($("#autoplayEnabled").dataset.edited !== "true") {
         $("#autoplayEnabled").checked = roomState.autoplayEnabled !== false;
       }
@@ -238,11 +247,13 @@
     roomSettingInputs.forEach((input) => { input.dataset.edited = "false"; });
     $("#votePercent").value = "50";
     $("#songLimit").value = "3";
+    $("#guestLimit").value = "0";
     $("#autoplayEnabled").checked = true;
     loadRoomSettings(cleanName($("#pwKey").value));
   });
   $("#votePercent").addEventListener("input", (e) => { e.currentTarget.dataset.edited = "true"; });
   $("#songLimit").addEventListener("input", (e) => { e.currentTarget.dataset.edited = "true"; });
+  $("#guestLimit").addEventListener("input", (e) => { e.currentTarget.dataset.edited = "true"; });
   $("#autoplayEnabled").addEventListener("change", (e) => { e.currentTarget.dataset.edited = "true"; });
   document.querySelectorAll(".gate-step").forEach((button) => {
     button.addEventListener("click", () => {
@@ -268,6 +279,7 @@
     const password = $("#pw").value;
     const votePercent = Number($("#votePercent").value);
     const songLimit = Number($("#songLimit").value);
+    const guestLimit = Number($("#guestLimit").value);
     const autoplay = $("#autoplayEnabled").checked;
     if (!key) return gateError("ใส่ชื่อห้องก่อน");
     if (!password) return gateError("ใส่รหัสห้องก่อน (ถ้าเป็นห้องใหม่ ตั้งเองได้เลย)");
@@ -279,10 +291,14 @@
       $("#songLimit").focus();
       return gateError("จำกัดเพลงต่อคนได้ตั้งแต่ 1-10 เพลง");
     }
+    if (!$("#guestLimit").value || !Number.isInteger(guestLimit) || guestLimit < 0 || guestLimit > 1000) {
+      $("#guestLimit").focus();
+      return gateError("จำนวนผู้เข้าร่วมต้องเป็นจำนวนเต็ม 0-1000");
+    }
     try {
       const r = await fetch("/fs/host/claim", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ room: key, password, force, votePercent, songLimit, autoplay }),
+        body: JSON.stringify({ room: key, password, force, votePercent, songLimit, guestLimit, autoplay }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -295,6 +311,7 @@
       token = j.token;
       if (j.votePercent) $("#votePercent").value = String(j.votePercent);
       if (j.songLimit) $("#songLimit").value = String(j.songLimit);
+      $("#guestLimit").value = String(j.guestLimit ?? 0);
       $("#autoplayEnabled").checked = j.autoplay !== false;
       roomSettingInputs.forEach((input) => { input.dataset.edited = "false"; });
       store.set("fs.hostToken." + j.room, token);
@@ -511,6 +528,7 @@
     });
     window.FakUI.setOpen($("#startOv"), true);
     $("#pwKey").value = ROOM || cleanName($("#pwKey").value);
+    updateGateLink();
     $("#pw").value = "";
     gateError(msg);
     $("#startLabel").textContent = window.t(roomClosed ? "เปิดห้องใหม่" : "เปิดห้อง");
@@ -531,13 +549,18 @@
   }
   function showTakeover() {
     returnToGate("", false);
-    window.FakUI.setOpen($("#takeoverOv"), true);
-    const ok = $("#takeoverOk");
-    if (ok) ok.focus();
+    const dialog = $("#takeoverOv");
+    if (!dialog.open) dialog.showModal();
+    $("#takeoverOk").focus();
   }
-  $("#takeoverOk").addEventListener("click", () => {
-    window.FakUI.setOpen($("#takeoverOv"), false);
+  const takeoverDialog = $("#takeoverOv");
+  const closeTakeover = () => window.FakUI.closeDialog(takeoverDialog);
+  $("#takeoverOk").addEventListener("click", closeTakeover);
+  takeoverDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeTakeover();
   });
+  takeoverDialog.addEventListener("click", (event) => { if (event.target === takeoverDialog) closeTakeover(); });
 
   function songRow(it, extra, num) {
     return `<div class="song queue-song-layout">
@@ -742,16 +765,22 @@
   function updateLyricsSyncControls() {
     const offset = lyricsOffset();
     document.querySelectorAll("[data-open-lyrics-sync]").forEach((button) => {
-      button.hidden = !lyricsEnabled || !S?.now;
+      button.hidden = false;
+      button.disabled = !S?.now;
     });
     document.querySelectorAll(".lyrics-sync-controls").forEach((controls) => {
+      controls.querySelector("[data-enable-lyrics-sync]").hidden = lyricsEnabled || !S?.now;
       controls.querySelector("output").textContent = (offset > 0 ? "+" : "") + offset.toFixed(1) + "s";
       controls.querySelectorAll("[data-lyrics-sync], [data-lyrics-reset]").forEach((button) => {
-        button.disabled = !lyricsData || (button.hasAttribute("data-lyrics-reset") && offset === 0);
+        button.disabled = !lyricsEnabled || !lyricsData || (button.hasAttribute("data-lyrics-reset") && offset === 0);
       });
     });
   }
   const lyricsSyncDialog = $(".lyrics-sync-dialog");
+  lyricsSyncDialog.querySelector("[data-enable-lyrics-sync]").onclick = () => {
+    fullscreenAutoLyrics = false;
+    setLyricsEnabled(true);
+  };
   document.querySelectorAll("[data-open-lyrics-sync]").forEach((button) => {
     button.addEventListener("click", () => {
       updateLyricsSyncControls();
@@ -2185,6 +2214,7 @@
     if (!S) return;
     $("#hostVotePercent").value = String(S.votePercent || 50);
     $("#hostSongLimit").value = String(S.songLimit || 3);
+    $("#hostGuestLimit").value = String(S.guestLimit ?? 0);
     $("#hostAutoplayEnabled").checked = S.autoplayEnabled !== false;
     hostSettingsDialog.showModal();
     $("#closeHostSettings").focus();
@@ -2200,6 +2230,7 @@
     e.preventDefault();
     const votePercent = Number($("#hostVotePercent").value);
     const songLimit = Number($("#hostSongLimit").value);
+    const guestLimit = Number($("#hostGuestLimit").value);
     if (!Number.isInteger(votePercent) || votePercent < 1 || votePercent > 100) {
       $("#hostVotePercent").focus();
       return toast("ตั้งเปอร์เซ็นต์โหวตเป็นจำนวนเต็ม 1-100", "err");
@@ -2208,10 +2239,14 @@
       $("#hostSongLimit").focus();
       return toast("จำกัดเพลงต่อคนได้ตั้งแต่ 1-10 เพลง", "err");
     }
+    if (!$("#hostGuestLimit").value || !Number.isInteger(guestLimit) || guestLimit < 0 || guestLimit > 1000) {
+      $("#hostGuestLimit").focus();
+      return toast("จำนวนผู้เข้าร่วมต้องเป็นจำนวนเต็ม 0-1000", "err");
+    }
     const button = $("#saveHostSettings");
     button.disabled = true;
     try {
-      await post("/fs/host/settings", { votePercent, songLimit, autoplay: $("#hostAutoplayEnabled").checked });
+      await post("/fs/host/settings", { votePercent, songLimit, guestLimit, autoplay: $("#hostAutoplayEnabled").checked });
       closeHostSettings();
       toast("บันทึกการตั้งค่าห้องแล้ว", "ok");
     } catch (_) {

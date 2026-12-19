@@ -11,7 +11,9 @@
     message: '<path d="M4 5h16v12H9l-5 4z"/>',
     award: '<path d="M8 3h8v6a4 4 0 0 1-8 0zM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4M12 13v5m-5 3h10m-8-3h6"/>'
   };
-  const popupHeadings = ".ui-dialog h2, .fak-summary-head h2, .fak-sheet h3";
+  headingPaths.user = '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>';
+  headingPaths.door = '<path d="M4 21h16M7 21V4l10-2v19M13 12h.01"/>';
+  const popupHeadings = ".ui-dialog h2, .fak-summary-head h2, .fak-sheet .fak-queue-heading > h3, .popup-mini-head h3";
   function decorateHeading(heading, danger = false) {
     if (!heading || heading.dataset.popupIcon) return;
     const title = heading.textContent;
@@ -19,6 +21,8 @@
       : /ซิงก์|sync/i.test(title) ? "clock"
       : /ตั้งค่า|settings/i.test(title) ? "settings"
       : /สรุป|อันดับ|summary|ranking/i.test(title) ? "award"
+      : /ผู้ดูแล|admin/i.test(title) ? "user"
+      : /สร้างห้อง|create room/i.test(title) ? "door"
       : /ข้อความ|message/i.test(title) ? "message"
       : /คิว|queue/i.test(title) ? "list"
       : /เพลง|song|music/i.test(title) ? "music" : "info";
@@ -33,6 +37,24 @@
     if (!(root instanceof Element)) return;
     if (root.matches(popupHeadings)) decorateHeading(root);
     root.querySelectorAll(popupHeadings).forEach((heading) => decorateHeading(heading));
+    const standardize = (box) => {
+      const heading = box.querySelector(":scope > h2");
+      if (!heading) return;
+      const close = box.querySelector(":scope > .ui-dialog-close");
+      const description = box.matches(".lyrics-sync-controls")
+        ? box.querySelector(":scope > p") : null;
+      const header = document.createElement("header");
+      header.className = "popup-standard-head";
+      const copy = document.createElement("div");
+      copy.className = "popup-standard-copy";
+      box.prepend(header);
+      header.append(copy);
+      copy.append(heading);
+      if (description) copy.append(description);
+      if (close) header.append(close);
+    };
+    if (root.matches(".ui-dialog")) standardize(root);
+    root.querySelectorAll(".ui-dialog").forEach(standardize);
   }
   const headingObserver = new MutationObserver((records) => {
     records.forEach((record) => record.addedNodes.forEach(scanPopupHeadings));
