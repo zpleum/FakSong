@@ -243,6 +243,12 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
     title = str(track.get("title") or "").strip()
     channel = str(track.get("author") or "").strip()
     title = re.sub(r"(?i)^\s*(?:\[?autoplay\]?\s*[:|\-]?\s*)?mix\s*:\s*|^\s*\[?autoplay\]?\s*[:|\-]\s*", "", title)
+    # Collaboration notes are sometimes embedded in Thai video titles rather
+    # than written as a separate artist credit. Keep them out of the song name.
+    title = re.sub(
+        r"\s*[\[(（【]\s*(?:ร่วมกับ|feat(?:uring)?\.?|ft\.?)\s*[^\])）】]+[\])）】]",
+        "", title, flags=re.I,
+    )
     # Video packaging can use Japanese corner quotes as well as Latin brackets.
     packaging = r"(?i)official\s*(?:music\s*)?(?:video|audio|mv)|lyrics?|เนื้อเพลง|เนื้อร้อง|karaoke|visuali[sz]er|live\s+session|^(?:hd|4k|joox\b.*(?:season|100\s*[x×]\s*100).*)$"
     def strip_packaging(match):
@@ -287,16 +293,48 @@ def _lyrics_query_variants(track: dict) -> list[str]:
     aliases = _lyrics_artist_parts(credit)
     if channel:
         aliases.extend(_lyrics_artist_parts(channel))
+    collaborators = []
+    for name in re.findall(
+        r"[\[(（【]\s*(?:ร่วมกับ|feat(?:uring)?\.?|ft\.?)\s*([^\])）】]+)[\])）】]",
+        raw, flags=re.I,
+    ):
+        collaborators.extend(_lyrics_artist_parts(name))
+
+    # Thai spellings in YouTube titles often differ from the Latin artist names
+    # used by lyric catalogs. Include a few established spellings as fallbacks.
+    known_search_aliases = {
+        "ลิปตา": ("Lipta",),
+        "เมอร์": ("Mirrr",),
+        "มิรร": ("Mirrr",),
+    }
+    artist_search_aliases = list(aliases)
+    if artist:
+        artist_search_aliases.extend(known_search_aliases.get(_lyrics_match_key(artist), ()))
+    collaborator_search_aliases = list(collaborators)
+    for collaborator in collaborators:
+        collaborator_search_aliases.extend(
+            known_search_aliases.get(_lyrics_match_key(collaborator), ())
+        )
     # A parenthesized English title is often a catalog alias for a Thai title.
     title_alias = re.fullmatch(r"(.+?)\s*[（(]([A-Za-z0-9][A-Za-z0-9 '\-]*)[)）]", title)
     base_title = title_alias.group(1).strip() if title_alias else title
     values = [f"{title} {artist}" if artist else title]
+    # Search the clean song title with its embedded collaborators before
+    # falling back to title-only queries; otherwise the first few provider
+    # searches can all be near-duplicates of the same incorrect title.
+    for collaborator in collaborator_search_aliases:
+        values.append(f"{base_title} {artist} {collaborator}".strip())
+    for alias in artist_search_aliases:
+        if _lyrics_match_key(alias) != _lyrics_match_key(artist):
+            values.append(f"{base_title} {alias}")
     if base_title != title:
         values.append(f"{base_title} {artist}" if artist else base_title)
-    values.append(base_title)
+    if base_title != title:
+        values.append(base_title)
     if title_alias:
         values.extend([f"{title_alias.group(2)} {artist}".strip(), title])
-    values.append(title)
+    else:
+        values.append(base_title)
     for alias in aliases:
         if _lyrics_match_key(alias) != _lyrics_match_key(artist):
             values.append(f"{base_title} {alias}")
@@ -314,6 +352,23 @@ def _lyrics_query_variants(track: dict) -> list[str]:
 def _lyrics_match_key(value) -> str:
     """Normalize metadata for language-neutral, punctuation-tolerant matching."""
     return re.sub(r"[^a-z0-9\u0e00-\u0e7f]", "", str(value or "").lower())
+
+
+def _lyrics_artist_matches(expected: str, actual: str) -> bool:
+    """Compare artist names across common Thai and Latin catalog spellings."""
+    expected_key = _lyrics_match_key(expected)
+    actual_key = _lyrics_match_key(actual)
+    if not expected_key or not actual_key:
+        return False
+    equivalents = (
+        {"ลิปตา", "lipta"},
+        {"เมอร์", "มิรร", "mirrr"},
+    )
+    expected_keys = {expected_key}
+    for group in equivalents:
+        if expected_key in group:
+            expected_keys.update(group)
+    return any(key in actual_key or actual_key in key for key in expected_keys)
 
 
 def _lyrics_unison(track: dict):
@@ -417,7 +472,7 @@ def _lyrics_lrc_red(track: dict):
         hit_artist = str(hit.get("artist") or hit.get("artists") or "")
         title_key, artist_key = _lyrics_match_key(hit_title), _lyrics_match_key(hit_artist)
         title_match = bool(title_key and wanted_title and (title_key in wanted_title or wanted_title in title_key))
-        artist_match = bool(artist_key and wanted_artist and (artist_key in wanted_artist or wanted_artist in artist_key))
+        artist_match = _lyrics_artist_matches(wanted_artist, artist_key)
         actual = _lyrics_match_key(hit_title + hit_artist)
         score = (2 if title_match else 0) + (1 if artist_match else 0)
         if wanted and actual and (actual in wanted or wanted in actual):
@@ -479,7 +534,7 @@ def _lyrics_binimum(track: dict):
         item_artist = str(item.get("artist_name") or "")
         item_title_key, item_artist_key = _lyrics_match_key(item_title), _lyrics_match_key(item_artist)
         title_match = bool(item_title_key and target_title_key and (item_title_key in target_title_key or target_title_key in item_title_key))
-        artist_match = bool(item_artist_key and target_artist_key and (item_artist_key in target_artist_key or target_artist_key in item_artist_key))
+        artist_match = _lyrics_artist_matches(target_artist_key, item_artist_key)
         actual = _lyrics_match_key(item_title + item_artist)
         score = (2 if title_match else 0) + (1 if artist_match else 0)
         if target and actual and (actual in target or target in actual):
@@ -570,7 +625,7 @@ def _lyrics_lrclib(track: dict):
         item_title = _lyrics_match_key(item.get("trackName") or item.get("track_name") or item.get("name"))
         item_artist = _lyrics_match_key(item.get("artistName") or item.get("artist_name") or item.get("artist"))
         title_match = bool(item_title and expected_title and (item_title in expected_title or expected_title in item_title))
-        artist_match = bool(item_artist and expected_artist and (item_artist in expected_artist or expected_artist in item_artist))
+        artist_match = _lyrics_artist_matches(expected_artist, item_artist)
         if not duration_fit and not (title_match and artist_match):
             continue
         score = 0
