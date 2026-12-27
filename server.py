@@ -306,6 +306,8 @@ def _lyrics_query_variants(track: dict) -> list[str]:
         "ลิปตา": ("Lipta",),
         "เมอร์": ("Mirrr",),
         "มิรร": ("Mirrr",),
+        "ป๊อบปองกูล": ("Pop Pongkool",),
+        "ดาเอ็นโดรฟิน": ("Da Endorphine",),
     }
     artist_search_aliases = list(aliases)
     if artist:
@@ -322,11 +324,21 @@ def _lyrics_query_variants(track: dict) -> list[str]:
     # Search the clean song title with its embedded collaborators before
     # falling back to title-only queries; otherwise the first few provider
     # searches can all be near-duplicates of the same incorrect title.
-    for collaborator in collaborator_search_aliases:
-        values.append(f"{base_title} {artist} {collaborator}".strip())
-    for alias in artist_search_aliases:
-        if _lyrics_match_key(alias) != _lyrics_match_key(artist):
-            values.append(f"{base_title} {alias}")
+    primary_aliases = [
+        alias for alias in artist_search_aliases
+        if _lyrics_artist_matches(artist, alias)
+        and _lyrics_match_key(alias) != _lyrics_match_key(artist)
+    ]
+    featured_aliases = [
+        alias for alias in [*collaborator_search_aliases, *aliases]
+        if alias and not _lyrics_artist_matches(artist, alias)
+    ]
+    for alias in primary_aliases:
+        values.append(f"{base_title} {alias}")
+    for alias in featured_aliases:
+        values.append(f"{base_title} {artist} {alias}".strip())
+    for alias in featured_aliases:
+        values.append(f"{base_title} {alias}")
     if base_title != title:
         values.append(f"{base_title} {artist}" if artist else base_title)
     if base_title != title:
@@ -363,6 +375,8 @@ def _lyrics_artist_matches(expected: str, actual: str) -> bool:
     equivalents = (
         {"ลิปตา", "lipta"},
         {"เมอร์", "มิรร", "mirrr"},
+        {"ป๊อบปองกูล", "poppongkool"},
+        {"ดาเอ็นโดรฟิน", "daendorphine"},
     )
     expected_keys = {expected_key}
     for group in equivalents:
