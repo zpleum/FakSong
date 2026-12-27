@@ -722,7 +722,7 @@
             </div>`,
             i + 1
           )).join("")
-      : '<div class="empty muted">ยังไม่มีเพลง  ให้ทุกคนเพิ่มเพลงเข้ามา</div>';
+      : '<div class="empty muted">คิวว่าง</div>';
     renderAutoplayNote();
     const seed = S.now?.videoId || S.played?.[0]?.videoId || "";
     if (recommendationSeed !== seed) {

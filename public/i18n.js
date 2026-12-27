@@ -269,7 +269,7 @@
       "สแกนเพื่อเพิ่มเพลง": "Scan to add songs",
       "ชื่อห้อง:": "Room:",
       "ยังไม่มีเพลง": "Nothing playing",
-      "ยังไม่มีเพลง  ให้ทุกคนเพิ่มเพลงเข้ามา": "No songs yet — let everyone add some",
+      "คิวว่าง": "No songs yet — let everyone add some",
       "แตะเพื่อเล่น": "Tap to play",
       "กำลังลองเล่นอีกครั้ง": "Trying to play again",
   

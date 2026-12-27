@@ -1848,24 +1848,45 @@ body.video-fullscreen .controls { display:none !important; }
 .queue-panel { container-type:inline-size; container-name:queuepanel; }
 @container queuepanel (min-width:300px) {
   .queue-panel .queue-song-layout {
-    grid-template-columns:22px clamp(62px,12vw,100px) minmax(0,1fr);
-    grid-template-rows:minmax(48px,auto);
-    gap:6px 10px;
-    padding:8px 10px;
+    grid-template-columns:20px clamp(76px,16cqi,120px) minmax(0,1fr);
+    grid-template-rows:minmax(58px,auto);
+    gap:8px 7px;
+    padding:10px 12px;
+    border-radius:16px;
+    background:rgba(255,255,255,.07);
+    border-color:rgba(255,255,255,.12);
   }
-  .queue-panel .queue-song-layout > .num { grid-column:1; grid-row:1; }
-  .queue-panel .queue-song-layout > img { grid-column:2; grid-row:1; }
+  .queue-panel .queue-song-layout:first-child { background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.12); }
+  .queue-panel .queue-song-layout > .num {
+    grid-column:1; grid-row:1; display:block; place-self:center;
+    width:auto; height:auto; border:0; border-radius:0; background:transparent;
+    font-size:14px; font-weight:650;
+  }
+  .queue-panel .queue-song-layout > img { grid-column:2; grid-row:1; border-radius:12px; }
   .queue-panel .queue-song-layout > .meta { grid-column:3; grid-row:1; }
-  .queue-panel .queue-song-layout > .meta .title { font-size:14px; }
-  .queue-panel .queue-song-details { display:flex; align-items:center; gap:8px; min-width:0; margin-top:3px; }
-  .queue-panel .queue-song-details > .sub { flex:1 1 auto; min-width:0; margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:12px; }
-  .queue-panel .queue-song-details .tools { flex:none; width:auto; margin:0; flex-wrap:nowrap; gap:4px;
+  .queue-panel .queue-song-layout > .meta .title { font-size:14.5px; line-height:1.4; }
+  .queue-panel .queue-song-details { display:flex; align-items:center; gap:10px; min-width:0; margin-top:5px; }
+  .queue-panel .queue-song-details > .sub { flex:1 1 auto; min-width:0; margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:12px; line-height:1.35; }
+  .queue-panel .queue-song-details .tools { flex:none; width:auto; margin:0; flex-wrap:nowrap; gap:6px;
   }
-  .queue-panel .queue-song-details .tools button { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:28px; padding:3px 7px; font-size:11px; white-space:nowrap; }
+  .queue-panel .queue-song-details .tools button {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    min-height:30px; padding:4px 8px; border:1px solid rgba(255,255,255,.16);
+    border-radius:10px; background:rgba(255,255,255,.075); color:#e9ebef;
+    font-size:11px; font-weight:650; white-space:nowrap;
+    transition:background .14s ease,border-color .14s ease,color .14s ease;
+  }
+  .queue-panel .queue-song-details .tools button .ic { width:14px; height:14px; }
+  .queue-panel .queue-song-details .tools button:not(:disabled):hover { background:rgba(255,255,255,.13); border-color:rgba(255,255,255,.28); }
+  .queue-panel .queue-song-details .tools button:focus-visible { outline:2px solid rgba(255,255,255,.82); outline-offset:2px; }
+  .queue-panel .queue-song-details .tools button.rm { color:#ff9ca4; border-color:rgba(235,91,105,.32); background:rgba(157,38,52,.13); }
+  .queue-panel .queue-song-details .tools button.rm:not(:disabled):hover { background:rgba(157,38,52,.22); border-color:rgba(235,91,105,.48); }
+  .queue-panel .queue-song-details .tools button:disabled { opacity:.46; }
 }
 @container queuepanel (max-width:560px) {
-  .queue-panel .queue-song-details { gap:5px; }
-  .queue-panel .queue-song-details .tools button { width:28px; min-width:28px; min-height:28px; justify-content:center; padding:0; }
+  .queue-panel .queue-song-details { gap:6px; }
+  .queue-panel .queue-song-details .tools { gap:4px; }
+  .queue-panel .queue-song-details .tools button { width:32px; min-width:32px; min-height:32px; justify-content:center; padding:0; }
   .queue-panel .queue-song-details .tools button span { display:none; }
 }
 
