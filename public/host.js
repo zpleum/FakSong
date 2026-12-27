@@ -284,6 +284,7 @@
 
   async function claim(force) {
     gateError("");
+    $("#gateTakeover").classList.add("hidden");
     const key = cleanName($("#pwKey").value);
     await loadRoomSettings(key);
     const password = $("#pw").value;
@@ -313,8 +314,9 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         if (r.status === 409) {
-          $("#takeBtn").classList.remove("hidden");
-          return gateError("ห้องนี้มีจอใหญ่อยู่แล้ว จะให้เครื่องนี้ยึดจอแทนไหม?");
+          $("#gateTakeover").classList.remove("hidden");
+          $("#gateTakeover").scrollIntoView({ block:"nearest", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+          return;
         }
         return gateError(j.error || "ยึดห้องไม่สำเร็จ");
       }
@@ -330,6 +332,7 @@
       closed = false;
       hostSessionEstablished = true;
       $("#startLabel").textContent = window.t("เปิดห้อง");
+      $("#gateTakeover").classList.add("hidden");
       $("#gateErr").textContent = "";
       if (j.created) toast("เปิดห้องแล้ว อย่าลืมรหัสห้องที่ตั้งไว้นะ", "ok");
       window.FakUI.setOpen($("#startOv"), false);
@@ -542,7 +545,7 @@
     $("#pw").value = "";
     gateError(msg);
     $("#startLabel").textContent = window.t(roomClosed ? "เปิดห้องใหม่" : "เปิดห้อง");
-    $("#takeBtn").classList.add("hidden");
+    $("#gateTakeover").classList.add("hidden");
     document.title = "FakSong";
     $("#pw").focus();
   }

@@ -106,10 +106,16 @@
       <label class="gate-check"><input id="autoplayEnabled" type="checkbox" checked><span>เล่นเพลงแนะนำอัตโนมัติเมื่อคิวหมด</span></label>
     </section>
     <div class="err" id="gateErr" role="alert"></div>
+    <section class="gate-takeover hidden" id="gateTakeover" aria-live="polite">
+      <div class="gate-takeover-info">
+        <span class="gate-takeover-icon"><svg width="82" height="82" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-monitor"></use></svg></span>
+        <div><h2>มีจอใหญ่กำลังใช้งาน</h2><p>ยึดจอเพื่อย้ายการควบคุมมาที่อุปกรณ์นี้</p></div>
+      </div>
+      <button class="btn" id="takeBtn" type="button"><svg class="ic"><use href="#i-monitor"></use></svg>ยึดจอใหญ่นี้</button>
+    </section>
     <footer class="gate-actions">
       <a class="btn small ghost ghostlink" href="/"><svg class="ic"><use href="#i-home"></use></svg>กลับหน้าแรก</a>
       <button class="btn" id="startBtn" type="submit"><svg class="ic"><use href="#i-door"></use></svg><span id="startLabel">เปิดห้อง</span></button>
-      <button class="btn danger hidden" id="takeBtn" type="button">ยึดจอใหญ่ของห้องนี้แทน</button>
     </footer>
   </form>
 </div>
@@ -277,10 +283,13 @@
 <dialog id="takeoverOv" class="ui-dialog-backdrop" aria-labelledby="takeoverMsg">
   <section class="ui-dialog takeover-dialog">
     <header class="ui-dialog-head">
-      <div><h2 class="takeover-msg" id="takeoverMsg">มีคนแย่งจอไป</h2><p>จอใหญ่กำลังถูกใช้งานบนอุปกรณ์อื่น</p></div>
+      <div><h2 class="takeover-msg" id="takeoverMsg">มีคนแย่งจอไป</h2><p>จอใหญ่กำลังเชื่อมต่อจากอุปกรณ์อื่น</p></div>
     </header>
-    <svg class="takeover-screen-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-monitor"/></svg>
-    <button class="ui-dialog-primary" id="takeoverOk" type="button">ตกลง</button>
+    <div class="takeover-content">
+      <span class="takeover-icon-wrap"><svg class="takeover-screen-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-monitor"/></svg></span>
+      <p>กลับไปหน้าเปิดห้องเพื่อเชื่อมต่อจอใหญ่อีกครั้ง</p>
+    </div>
+    <button class="ui-dialog-primary" id="takeoverOk" type="button">กลับไปหน้าเปิดห้อง</button>
   </section>
 </dialog>
 <script src="/ui.js"></script>
