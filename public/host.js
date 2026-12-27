@@ -30,6 +30,7 @@
   let lyricsSourcesPending = 0;
   let lyricsUpgradeTimer = null, lyricsUpgradeAttempts = 0, lyricsSourceChosenManually = false;
   let lyricsRenderedLineKey = null;
+  let lyricsMarquees = [], lyricsMarqueeObserver = null, lyricsMarqueeFrame = 0, lyricsMarqueeTiming = null;
   let lyricsSyncToastTimer = null;
   let fullscreenAutoLyrics = false;
   let playbackSpeed = Number(store.get("fs.speed") || "1");
@@ -125,6 +126,14 @@
     return copied;
   }
 
+  $("#copyJoinLink").title = window.t("คัดลอกลิงก์");
+  $("#copyJoinLink").addEventListener("click", async () => {
+    const url = $("#urlSmall").textContent.trim();
+    if (!url || qrHidden) return;
+    const copied = await copyText(url);
+    toast(window.t(copied ? "คัดลอกลิงก์แล้ว" : "คัดลอกลิงก์ไม่สำเร็จ"), copied ? "ok" : "err");
+  });
+
   function toast(msg, kind, duration = 2800, action = null) {
     for (const old of activeToasts) dismissToast(old);
     const k = kind === "ok" ? "ok" : kind === "err" ? "err" : "info";
@@ -209,6 +218,7 @@
     surface.querySelectorAll(".qr-link").forEach((item) => {
       if (hidden) item.setAttribute("aria-hidden", "true");
       else item.removeAttribute("aria-hidden");
+      if (item instanceof HTMLButtonElement) item.disabled = hidden;
     });
     const button = surface.querySelector(".qr-toggle");
     if (button) paintQrToggle(button, hidden);
@@ -1125,6 +1135,71 @@
     return { main, secondary: secondary.join(" ") };
   }
 
+  function clearLyricsMarquees() {
+    lyricsMarqueeObserver?.disconnect();
+    if (lyricsMarqueeFrame) cancelAnimationFrame(lyricsMarqueeFrame);
+    lyricsMarqueeFrame = 0;
+    lyricsMarquees.forEach(({ animation }) => animation?.cancel());
+    lyricsMarquees = [];
+    lyricsMarqueeTiming = null;
+  }
+
+  function syncLyricsMarquees() {
+    const playing = S?.playback?.playing !== false;
+    for (const item of lyricsMarquees) {
+      const animation = item.animation;
+      if (!animation) continue;
+      if (lyricsMarqueeTiming?.timed) {
+        if (animation.playbackRate !== playbackSpeed) animation.playbackRate = playbackSpeed;
+        const elapsed = Math.max(0, (lyricsMarqueeTiming.position - lyricsMarqueeTiming.start) * 1000);
+        const time = Math.min(item.duration, elapsed);
+        if (Math.abs(Number(animation.currentTime || 0) - time) > 250) animation.currentTime = time;
+      }
+      if (!playing && animation.playState !== "paused") animation.pause();
+      else if (playing && animation.playState === "paused") animation.play();
+    }
+  }
+
+  function measureLyricsMarquees() {
+    lyricsMarqueeFrame = 0;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const item of lyricsMarquees) {
+      const distance = Math.max(0, item.text.scrollWidth - item.viewport.clientWidth);
+      if (distance === item.distance && item.reduced === reduced) continue;
+      item.animation?.cancel();
+      item.animation = null; item.distance = distance; item.reduced = reduced;
+      item.viewport.classList.toggle("lyrics-overflow", distance > 1);
+      if (distance <= 1 || reduced || !item.text.animate) continue;
+      const timing = lyricsMarqueeTiming;
+      const duration = timing?.duration || Math.max(4000, distance / 42 * 1000 + 1400);
+      const hold = Math.min(.2, 700 / duration);
+      item.duration = duration;
+      item.animation = item.text.animate([
+        { transform:"translateX(0)", offset:0 },
+        { transform:"translateX(0)", offset:hold },
+        { transform:`translateX(-${distance}px)`, offset:1 - hold },
+        { transform:`translateX(-${distance}px)`, offset:1 }
+      ], { duration, easing:"linear", fill:"both" });
+    }
+    syncLyricsMarquees();
+  }
+
+  function scheduleLyricsMarquees() {
+    if (!lyricsMarqueeFrame) lyricsMarqueeFrame = requestAnimationFrame(measureLyricsMarquees);
+  }
+
+  function setupLyricsMarquees(current) {
+    lyricsMarquees = Array.from(current.children, (viewport) => ({
+      viewport, text:viewport.firstElementChild, animation:null, distance:-1, duration:0
+    })).filter((item) => item.text);
+    if (typeof ResizeObserver !== "undefined") {
+      lyricsMarqueeObserver ||= new ResizeObserver(scheduleLyricsMarquees);
+      lyricsMarqueeObserver.observe(current);
+      lyricsMarquees.forEach((item) => lyricsMarqueeObserver.observe(item.text));
+    }
+    scheduleLyricsMarquees();
+  }
+
   function renderLyricsAt(position) {
     const overlay = $("#lyricsOverlay");
     if (!overlay) return;
@@ -1133,6 +1208,8 @@
     overlay.classList.toggle("hidden", !active);
     overlay.setAttribute("aria-hidden", String(!active));
     if (!active) {
+      clearLyricsMarquees();
+      lyricsRenderedLineKey = null;
       sourceControl.classList.add("hidden");
       closeLyricsSourceMenu();
       return;
@@ -1140,6 +1217,8 @@
 
     const credit = $("#lyricsCredit");
     if (!lyricsData) {
+      clearLyricsMarquees();
+      lyricsRenderedLineKey = null;
       $("#lyricsCurrent").textContent = lyricsRequestForId ? window.t("กำลังหาเนื้อเพลง…") : "";
       if (lyricsCreditFor) credit.replaceChildren();
       lyricsCreditFor = null;
@@ -1160,7 +1239,17 @@
     const line = index >= 0 ? lines[index] : null;
     const current = $("#lyricsCurrent");
     const lineKey = line ? `${lyricsTrackId}:${index}:${line.text}` : `${lyricsTrackId}:waiting`;
+    const start = Number(line?.time);
+    const next = Number(lines[index + 1]?.time);
+    const hasTiming = timed && line?.time != null && Number.isFinite(start);
+    const timing = {
+      timed:hasTiming, position:lyricPosition, start,
+      duration:hasTiming && lines[index + 1]?.time != null && Number.isFinite(next) && next > start
+        ? Math.max(750, (next - start) * 1000) : 0
+    };
     if (lineKey !== lyricsRenderedLineKey) {
+      clearLyricsMarquees();
+      lyricsMarqueeTiming = timing;
       const parts = splitLyricParts(line?.text);
       // Some sources time a parenthetical response as its own line.
       // Keep the preceding main lyric visible while that response is active.
@@ -1175,14 +1264,20 @@
         if (!text) continue;
         const span = document.createElement("span");
         span.className = className;
-        span.textContent = text;
+        const content = document.createElement("span");
+        content.className = "lyrics-marquee-text";
+        content.textContent = text;
+        span.append(content);
         current.append(span);
       }
+      setupLyricsMarquees(current);
       lyricsRenderedLineKey = lineKey;
       if (line?.text && typeof current.animate === "function") {
         current.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
       }
     }
+    lyricsMarqueeTiming = timing;
+    syncLyricsMarquees();
 
     if (lyricsCreditFor !== lyricsData) {
       const source = lyricsData.source || "Lyrics";
@@ -2330,6 +2425,7 @@
     if (ub) ub.textContent = url;
     const us = $("#urlSmall");
     if (us) us.textContent = url;
+    $("#copyJoinLink").setAttribute("aria-label", window.t("คัดลอกลิงก์") + ": " + url);
     const kb = $("#keyBig");
     if (kb) kb.textContent = ROOM;
     const ks = $("#keySmall");

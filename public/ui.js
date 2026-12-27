@@ -14,7 +14,9 @@
   headingPaths.user = '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>';
   headingPaths.door = '<path d="M4 21h16M7 21V4l10-2v19M13 12h.01"/>';
   const popupHeadings = ".ui-dialog h2, .fak-summary-head h2, .fak-sheet .fak-queue-heading > h3, .popup-mini-head h3";
+  const brandedPage = () => document.body?.matches(".host-page, .guest-page");
   function decorateHeading(heading, danger = false) {
+    if (brandedPage()) return;
     if (!heading || heading.dataset.popupIcon) return;
     const title = heading.textContent;
     const type = danger ? "warning"
@@ -32,6 +34,29 @@
     badge.setAttribute("aria-hidden", "true");
     badge.innerHTML = '<svg viewBox="0 0 24 24">' + headingPaths[type] + '</svg>';
     heading.prepend(badge);
+  }
+  function brandPopupHeader(header) {
+    if (!brandedPage() || header.classList.contains("popup-branded-head")) return;
+    const heading = header.querySelector("h2, h3");
+    if (!heading) return;
+    let copy = heading;
+    while (copy.parentElement !== header) copy = copy.parentElement;
+    if (copy === heading) {
+      copy = document.createElement("div");
+      header.insertBefore(copy, heading);
+      copy.append(heading);
+      const description = copy.nextElementSibling;
+      if (description?.tagName === "P") copy.append(description);
+    }
+    copy.classList.add("popup-brand-copy");
+    heading.querySelectorAll(".popup-heading-icon").forEach((icon) => icon.remove());
+    const brand = document.createElement("div");
+    brand.className = "popup-brand-lockup";
+    brand.setAttribute("role", "img");
+    brand.setAttribute("aria-label", "FakSong");
+    brand.innerHTML = '<img src="/favicon.svg" alt="" width="48" height="48"><span aria-hidden="true">Fak<b>Song</b></span>';
+    header.insertBefore(brand, copy);
+    header.classList.add("popup-branded-head");
   }
   function scanPopupHeadings(root) {
     if (!(root instanceof Element)) return;
@@ -55,6 +80,11 @@
     };
     if (root.matches(".ui-dialog")) standardize(root);
     root.querySelectorAll(".ui-dialog").forEach(standardize);
+    if (brandedPage()) {
+      const heads = ".popup-standard-head, .ui-dialog-head, .fak-summary-head, .popup-mini-head, .fak-queue-header";
+      if (root.matches(heads)) brandPopupHeader(root);
+      root.querySelectorAll(heads).forEach(brandPopupHeader);
+    }
   }
   const headingObserver = new MutationObserver((records) => {
     records.forEach((record) => record.addedNodes.forEach(scanPopupHeadings));

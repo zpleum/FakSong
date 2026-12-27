@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="guest-page">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M9 21h6"/><path d="M12 17v4"/></symbol>
@@ -217,10 +217,11 @@
 
 <button class="corner left hidden" id="adminBtn"><svg class="ic"><use href="#i-user"></use></svg>ผู้ดูแล</button>
 <form class="miniForm left hidden ui-popup-surface" id="adminForm" autocomplete="off">
-  <header class="popup-mini-head"><h3>ผู้ดูแล</h3></header>
+  <header class="popup-mini-head"><h3>เข้าสู่ระบบผู้ดูแล</h3><p>ใส่รหัสห้องเพื่อจัดการคิวและควบคุมการเล่น</p></header>
+  <label class="admin-login-label" for="adminPw">รหัสห้อง</label>
   <div class="popup-mini-fields">
-    <input id="adminPw" type="password" placeholder="รหัสห้อง" aria-label="รหัสห้อง">
-    <button class="btn small"><svg class="ic"><use href="#i-enter"></use></svg>เข้า</button>
+    <input id="adminPw" type="password" placeholder="กรอกรหัสห้อง" autocomplete="current-password">
+    <button class="btn small" type="submit"><svg class="ic"><use href="#i-enter"></use></svg>เข้าสู่ระบบ</button>
   </div>
 </form>
 

@@ -1426,7 +1426,13 @@ dialog.ui-dialog-backdrop.ui-closing::backdrop { animation:popup-overlay-out var
 .lyrics-current:empty { display:none; }
 .lyrics-current { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
 .lyrics-current > span {
-  display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  display:block; max-width:100%; overflow:hidden; text-overflow:clip; white-space:nowrap;
+}
+.lyrics-current > .lyrics-overflow { text-align:left; }
+.lyrics-marquee-text { display:block; width:max-content; max-width:none; white-space:nowrap; }
+@media (prefers-reduced-motion:reduce) {
+  .lyrics-current > span { white-space:normal; overflow:visible; }
+  .lyrics-marquee-text { width:auto; white-space:normal; }
 }
 .lyrics-secondary { color:#b8bbc2; font-size:.65em; font-weight:500; line-height:1.2; }
 .stage .lyrics-overlay:has(.lyrics-secondary) { height:clamp(90px,19%,160px); max-height:44%; }
@@ -2847,22 +2853,76 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   .lyrics-sync-controls .popup-standard-head ~ .sync-footer { margin:12px 14px 14px; }
 }
 
+/* Popup headers share the room setup brand on both screens. */
+:is(.host-page, .guest-page) :is(.ui-dialog, .fak-summary, .fak-sheet, .miniForm) { container-type:inline-size; }
+:is(.host-page, .guest-page) .popup-branded-head {
+  display:flex; align-items:center; justify-content:flex-start; gap:16px;
+  padding:18px 22px; text-align:left; border-bottom:1px solid #ffffff16;
+  background:transparent;
+}
+/* Paint the light on the popup surface so it follows the outer corners. */
+:is(.host-page, .guest-page) :is(.ui-dialog, .fak-summary, .fak-sheet, .miniForm):has(> .popup-branded-head) {
+  background:radial-gradient(ellipse at 0% 0%, rgba(67,165,255,.11), transparent 62%), var(--popup-bg);
+}
+:is(.host-page, .guest-page) .popup-brand-lockup {
+  display:flex; align-items:center; gap:8px; flex:none; min-width:0;
+  font-family:"Prompt","Noto Sans Thai",system-ui,sans-serif;
+  color:var(--text); font-size:clamp(24px, 4cqi, 32px); font-weight:800;
+  line-height:1; letter-spacing:-.06em;
+}
+:is(.host-page, .guest-page) .popup-brand-lockup img { width:clamp(36px, 6cqi, 48px); height:clamp(36px, 6cqi, 48px); flex:none; }
+:is(.host-page, .guest-page) .popup-brand-lockup b { color:var(--accent-2); font-weight:inherit; }
+:is(.host-page, .guest-page) .popup-branded-head > .popup-brand-copy {
+  flex:1; min-width:0; padding-left:16px; border-left:1px solid #ffffff20;
+}
+:is(.host-page, .guest-page) .popup-branded-head :is(h2, h3) {
+  display:block; margin:0; font-size:clamp(19px, 3vw, 24px); font-weight:700; line-height:1.3;
+}
+:is(.host-page, .guest-page) .popup-branded-head p {
+  margin:3px 0 0; color:var(--muted); font-size:13px; line-height:1.45;
+}
+:is(.host-page, .guest-page) .popup-branded-head .ui-dialog-close { position:static; flex:none; }
+:is(.host-page, .guest-page) :is(.fak-summary-head, .fak-queue-header).popup-branded-head { margin-bottom:2px; flex-wrap:wrap; }
+:is(.host-page, .guest-page) .fak-summary-head.popup-branded-head {
+  padding:0 0 14px; gap:14px;
+}
+:is(.host-page, .guest-page) .fak-summary-head .fak-summary-actions { margin-left:auto; }
+.host-page .takeover-dialog:has(.popup-branded-head) { padding:0 0 24px; gap:18px; }
+.host-page .takeover-dialog .popup-branded-head { width:100%; }
+.host-page .takeover-dialog .takeover-msg { margin:0; font-size:21px; }
+@container (max-width:480px) {
+  :is(.host-page, .guest-page) .popup-branded-head { gap:10px; padding:14px; }
+  :is(.host-page, .guest-page) .popup-brand-lockup { font-size:23px; gap:5px; }
+  :is(.host-page, .guest-page) .popup-brand-lockup img { width:34px; height:34px; }
+  :is(.host-page, .guest-page) .popup-branded-head > .popup-brand-copy { padding-left:10px; }
+  :is(.host-page, .guest-page) .popup-branded-head :is(h2, h3) { font-size:18px; }
+  :is(.host-page, .guest-page) .popup-branded-head p { font-size:12px; }
+}
+@container (max-width:350px) {
+  :is(.host-page, .guest-page) .popup-branded-head { flex-wrap:wrap; position:relative; }
+  :is(.host-page, .guest-page) .popup-branded-head > .popup-brand-copy { flex-basis:100%; padding:0; border:0; }
+  :is(.host-page, .guest-page) .popup-branded-head .ui-dialog-close { position:absolute; right:12px; top:12px; }
+}
+
 /* Host join card */
+.host-page .qr-wrap::before { background:transparent; border:0; box-shadow:none; }
 .host-page .join-card {
-  background: radial-gradient(ellipse at 88% 0%, rgba(83, 155, 210, .09), transparent 54%),
+  background: radial-gradient(ellipse 320px 145px at 0% 100%, rgba(67,165,255,.13), transparent 100%),
     linear-gradient(155deg, #24282c, #17191b 76%);
   border-color: rgba(255,255,255,.15);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  padding-block: var(--host-gap);
   gap: clamp(12px, 1.8vmin, 22px);
+}
+.host-page .queue-panel {
+  background-image:radial-gradient(ellipse 320px 145px at 0% 0%, rgba(67,165,255,.13), transparent 100%);
 }
 .host-page .join-card .joinqr-wrap {
   border-radius: clamp(16px, 2.2vmin, 26px);
-  outline: 1px solid rgba(255,255,255,.13);
-  outline-offset: 6px;
 }
 .host-page .join-card .joinqr {
   border-radius: inherit;
-  box-shadow: 0 12px 36px rgba(0,0,0,.32);
+  box-shadow: none;
 }
 .host-page .join-card .info {
   display: flex; flex-direction: column; align-items: center; gap: 5px;
@@ -2877,20 +2937,22 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 }
 .host-page .join-card .join-address {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  max-width: 100%; padding: 6px 11px; border: 1px solid rgba(255,255,255,.09);
-  border-radius: 10px; background: rgba(0,0,0,.14);
+  max-width: 100%; padding: 2px 0; border: 0;
+  border-radius: 0; background: transparent; cursor: pointer;
   color: #b8c3ce; font-size: clamp(12px, 1.55vmin, 17px); line-height: 1.35;
 }
+.host-page .join-card .join-address:not(:disabled):hover { color: #e4eff8; }
+.host-page .join-card .join-address:not(:disabled):hover span { text-decoration: underline; text-underline-offset: 3px; }
+.host-page .join-card .join-address:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 4px; }
 .host-page .join-address svg {
   width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor;
   stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
 }
-.host-page .join-address span { min-width: 0; overflow-wrap: anywhere; }
+.host-page .join-address span { min-width: 0; overflow-wrap: anywhere; text-decoration:underline; text-underline-offset:3px; }
 .host-page .join-card.qr-hidden .join-address { color: transparent; }
 .host-page .join-card .join-address.qr-link::after { height: 5px; }
 @media (orientation: portrait) {
   .host-page .join-card .info { align-items: flex-start; }
-  .host-page .join-card .joinqr-wrap { outline-offset: 3px; }
 }
 
 /* The idle stage shares the join card's quiet glass surfaces. */
@@ -2906,12 +2968,10 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 }
 .host-page #idle .idleqr-wrap {
   border-radius: clamp(14px, 2.2vmin, 26px);
-  outline: 1px solid rgba(186, 214, 238, .22);
-  outline-offset: 6px;
 }
 .host-page #idle .idleqr {
   border-radius: inherit;
-  box-shadow: 0 14px 42px rgba(0,0,0,.34);
+  box-shadow: none;
 }
 .idle-scan-hint {
   color: #c6cbd1; font-size: clamp(13px, 1.8vmin, 20px);
@@ -2926,6 +2986,57 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 @media (max-height: 520px) and (orientation: landscape) {
   .host-page #idle { gap: 7px; padding: 10px; }
   .host-page #idle .brand { font-size: clamp(22px, 6vh, 34px); }
-  .host-page #idle .idleqr-wrap { width: min(42%, 40dvh); outline-offset: 3px; }
+  .host-page #idle .idleqr-wrap { width: min(42%, 40dvh); }
   .idle-scan-hint { font-size: 12px; }
+}
+
+/* Keep the wordmark beside the current track, even when its title wraps. */
+.host-page .stage-col > .controls {
+  background-image:radial-gradient(ellipse 320px 145px at 100% 0%, rgba(67,165,255,.13), transparent 100%);
+}
+.host-page .stage-col > .controls .controls-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  min-width:0; border-bottom:1px solid rgba(255,255,255,.10); padding:0 4px 8px;
+}
+.host-page .stage-col > .controls .controls-heading .nowtitle {
+  flex:1 1 0; min-width:0; padding:0; border:0;
+}
+.controls-brand {
+  position:relative; isolation:isolate; display:flex; align-items:center; align-self:center; gap:6px; flex:none;
+  transform:translateY(-2px);
+  font-family:"Prompt","Noto Sans Thai",system-ui,sans-serif;
+  font-size:clamp(17px, 2.1vmin, 22px); font-weight:800; line-height:1;
+  letter-spacing:-.06em; color:var(--text);
+}
+.controls-brand img { display:block; width:clamp(25px, 2.8vmin, 31px); height:clamp(25px, 2.8vmin, 31px); }
+.controls-brand span { display:block; line-height:1; }
+.controls-brand b {
+  color:var(--accent-2); font-weight:inherit;
+  background:linear-gradient(115deg, #429fff, #8ad2ff);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+
+/* Compact sign-in form in the guest admin section. */
+.guest-page #adminForm.ui-popup-surface {
+  width:min(100%, 480px); padding:16px; gap:12px; align-items:stretch;
+  background:radial-gradient(ellipse 240px 120px at 0% 0%, rgba(67,165,255,.11), transparent 100%), var(--popup-bg);
+}
+.guest-page #adminForm .popup-branded-head {
+  flex-wrap:nowrap; gap:12px; padding:0 0 12px;
+}
+.guest-page #adminForm .popup-brand-lockup { font-size:19px; gap:5px; }
+.guest-page #adminForm .popup-brand-lockup img { width:30px; height:30px; }
+.guest-page #adminForm .popup-brand-copy { flex:1; padding-left:12px; border-left:1px solid #ffffff20; }
+.guest-page #adminForm .popup-brand-copy h3 { font-size:17px; }
+.guest-page #adminForm .popup-brand-copy p { font-size:12px; line-height:1.4; }
+.admin-login-label { color:var(--text); font-size:13px; font-weight:650; }
+.guest-page #adminForm .popup-mini-fields { margin-top:-6px; }
+.guest-page #adminForm .popup-mini-fields .password-field { flex:1 1 0; width:auto; }
+.guest-page #adminForm .popup-mini-fields .btn { min-height:44px; padding-inline:14px; }
+@container (max-width:330px) {
+  .guest-page #adminForm .popup-branded-head { flex-wrap:wrap; gap:8px; }
+  .guest-page #adminForm .popup-brand-copy { flex-basis:100%; padding:0; border:0; }
+  .guest-page #adminForm .popup-mini-fields { flex-wrap:wrap; }
+  .guest-page #adminForm .popup-mini-fields .password-field { flex-basis:100%; }
+  .guest-page #adminForm .popup-mini-fields .btn { width:100%; }
 }
