@@ -73,11 +73,11 @@ LYRICS_MISS_CACHE_TTL = 2 * 60
 LYRICS_UA = "FakSong/1.0 (https://github.com/zpleum/FakSong)"
 AGE_LOCK = threading.Lock()
 AGE_CACHE = {}
-SEARCH_RESULT_CACHE = {}
+DISCOVERED_RESULT_CACHE = {}
 AGE_CHECK_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="youtube-age")
 AGE_CACHE_TTL = 6 * 60 * 60
 AGE_UNKNOWN_TTL = 10
-SEARCH_RESULT_TTL = 15 * 60
+DISCOVERED_RESULT_TTL = 15 * 60
 
 
 
@@ -1812,34 +1812,34 @@ def yt_search(query: str, limit: int = 12, timeout: float = 12) -> list:
             if len(results) >= limit:
                 break
     # Search already removes every result that is confirmed age restricted.
-    # Remember the remaining results so a temporary YouTube check failure on
-    # Render does not block a user from adding a song they just selected.
-    _remember_search_results(results)
+    # Remember these results so a temporary YouTube check failure on Render
+    # does not block a user from selecting a song they just found.
+    _remember_discovered_results(results)
     return results
 
 
-def _remember_search_results(items: list) -> None:
+def _remember_discovered_results(items: list) -> None:
     now = time.time()
     with AGE_LOCK:
-        expired = [vid for vid, seen_at in SEARCH_RESULT_CACHE.items()
-                   if now - seen_at >= SEARCH_RESULT_TTL]
+        expired = [vid for vid, seen_at in DISCOVERED_RESULT_CACHE.items()
+                   if now - seen_at >= DISCOVERED_RESULT_TTL]
         for vid in expired:
-            SEARCH_RESULT_CACHE.pop(vid, None)
-        if len(SEARCH_RESULT_CACHE) + len(items) > 4096:
-            SEARCH_RESULT_CACHE.clear()
+            DISCOVERED_RESULT_CACHE.pop(vid, None)
+        if len(DISCOVERED_RESULT_CACHE) + len(items) > 4096:
+            DISCOVERED_RESULT_CACHE.clear()
         for item in items:
             video_id = item.get("videoId")
             if VIDEO_ID_RE.fullmatch(video_id or ""):
-                SEARCH_RESULT_CACHE[video_id] = now
+                DISCOVERED_RESULT_CACHE[video_id] = now
 
 
-def _was_recent_search_result(video_id: str) -> bool:
+def _was_recent_discovered_result(video_id: str) -> bool:
     with AGE_LOCK:
-        seen_at = SEARCH_RESULT_CACHE.get(video_id)
+        seen_at = DISCOVERED_RESULT_CACHE.get(video_id)
         if seen_at is None:
             return False
-        if time.time() - seen_at >= SEARCH_RESULT_TTL:
-            SEARCH_RESULT_CACHE.pop(video_id, None)
+        if time.time() - seen_at >= DISCOVERED_RESULT_TTL:
+            DISCOVERED_RESULT_CACHE.pop(video_id, None)
             return False
         return True
 
@@ -1940,8 +1940,8 @@ def _video_age_status(video_id: str, timeout: float = 5.0, use_api: bool = True)
     return status
 
 
-def _verified_age_safe(items: list, timeout: float = 3.0) -> list:
-    """Keep only videos positively verified as playable, for automatic playback paths."""
+def _verified_age_safe(items: list, timeout: float = 3.0, *, allow_unknown: bool = False) -> list:
+    """Filter confirmed age-restricted videos, optionally keeping unchecked results."""
     unique = {item.get("videoId"): item for item in items if VIDEO_ID_RE.fullmatch(item.get("videoId") or "")}
     statuses = _youtube_age_batch(list(unique), min(4.0, timeout)) if YOUTUBE_API_KEY else None
     unresolved = [vid for vid in unique if statuses is None or statuses.get(vid) is None]
@@ -1950,17 +1950,18 @@ def _verified_age_safe(items: list, timeout: float = 3.0) -> list:
     safe = []
     for item in items:
         vid = item.get("videoId")
+        if vid not in unique:
+            continue
         future = futures.get(vid)
         remaining = deadline - time.monotonic()
-        if statuses is not None and statuses.get(vid) is not None:
-            if statuses.get(vid) is False:
-                safe.append(item)
-        elif future and remaining > 0:
+        status = statuses.get(vid) if statuses is not None else None
+        if status is None and future and remaining > 0:
             try:
-                if future.result(timeout=remaining) is False:
-                    safe.append(item)
+                status = future.result(timeout=remaining)
             except Exception:  # noqa: BLE001
-                continue
+                status = None
+        if status is False or (allow_unknown and status is None):
+            safe.append(item)
     return safe
 
 
@@ -2261,7 +2262,7 @@ def find_next_song(seed: dict, history: list):
             and _title_key(r["title"]) not in played_titles
             and AUTO_MIN_SECS <= (r.get("duration") or 0) <= AUTO_MAX_SECS
         ]
-        return _verified_age_safe(candidates, timeout=3.0)
+        return _verified_age_safe(candidates, timeout=3.0, allow_unknown=True)
 
     pool, seen = [], set()
     for name, source in (("radio", yt_radio), ("mix", yt_mix)):
@@ -2339,7 +2340,7 @@ def recommendation_choices(seed: dict | None, excluded: set) -> list:
     results, seen = [], set(excluded)
 
     def collect(items):
-        for item in _verified_age_safe(items):
+        for item in _verified_age_safe(items, allow_unknown=True):
             vid = item.get("videoId")
             if (not vid or vid in seen or not item.get("title")
                     or not AUTO_MIN_SECS <= (item.get("duration") or 0) <= AUTO_MAX_SECS):
@@ -2356,7 +2357,7 @@ def recommendation_choices(seed: dict | None, excluded: set) -> list:
             except Exception as exc:
                 print(f"[recommendations] {source.__name__}: {exc}", flush=True)
             if len(results) >= 12:
-                return results
+                break
     queries = []
     if seed:
         title, artist = _lyrics_metadata(seed)
@@ -2372,6 +2373,7 @@ def recommendation_choices(seed: dict | None, excluded: set) -> list:
         except Exception as exc:
             print(f"[recommendations] search: {exc}", flush=True)
     random.shuffle(results)
+    _remember_discovered_results(results)
     return results[:12]
 
 
@@ -2910,7 +2912,7 @@ class Handler(BaseHTTPRequestHandler):
                 age_status = _video_age_status(vid, timeout=5.0)
                 if age_status is True:
                     return self._json(403, {"code": "age_restricted", "error": "วิดีโอนี้ถูกจำกัดอายุและเพิ่มเข้าห้องไม่ได้"})
-                if age_status is None:
+                if age_status is None and not _was_recent_discovered_result(vid):
                     return self._json(503, {"code": "age_check_unavailable", "error": "ตรวจสอบข้อจำกัดอายุของวิดีโอไม่ได้ ลองใหม่อีกครั้ง"})
                 info = {
                     "videoId": vid,
@@ -2975,7 +2977,7 @@ class Handler(BaseHTTPRequestHandler):
                 age_status = _video_age_status(vid, timeout=5.0)
                 if age_status is True:
                     return self._json(403, {"code": "age_restricted", "error": "วิดีโอนี้ถูกจำกัดอายุและเพิ่มเข้าห้องไม่ได้"})
-                if age_status is None and not _was_recent_search_result(vid):
+                if age_status is None and not _was_recent_discovered_result(vid):
                     return self._json(503, {"code": "age_check_unavailable", "error": "ตรวจสอบข้อจำกัดอายุของวิดีโอไม่ได้ ลองใหม่อีกครั้ง"})
                 # Use search-result or previously queued metadata immediately without a network lookup.
                 cached = meta_cached(vid)
