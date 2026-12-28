@@ -12,15 +12,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zpleum/FakSong/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/zpleum/FakSong?style=for-the-badge&amp;logo=github&amp;color=17191d"></a>
-  <a href="https://github.com/zpleum/FakSong/network/members"><img alt="GitHub forks" src="https://img.shields.io/github/forks/zpleum/FakSong?style=for-the-badge&amp;logo=github&amp;color=17191d"></a>
+  <a href="https://github.com/zpleum/FakSong-fork/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/zpleum/FakSong-fork?style=for-the-badge&amp;logo=github&amp;color=17191d"></a>
+  <a href="https://github.com/zpleum/FakSong-fork/network/members"><img alt="GitHub forks" src="https://img.shields.io/github/forks/zpleum/FakSong-fork?style=for-the-badge&amp;logo=github&amp;color=17191d"></a>
   <a href="./LICENSE"><img alt="License: GPL v3 or later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-4aa8ff?style=for-the-badge"></a>
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776ab?style=for-the-badge&amp;logo=python&amp;logoColor=white">
 </p>
 
 <p align="center">
   <a href="#ภาษาไทย">ภาษาไทย</a> · <a href="#english">English</a> ·
-  <a href="https://github.com/zpleum/FakSong/issues">แจ้งปัญหา / Issues</a>
+  <a href="https://github.com/zpleum/FakSong-fork/issues">แจ้งปัญหา / Issues</a>
 </p>
 
 ---
@@ -62,8 +62,8 @@ FakSong ใช้ทีวีหรือคอมพิวเตอร์เป
 
 ต้องใช้ Python 3.10 ขึ้นไป โดยติดตั้งแพ็กเกจจาก <code>requirements.txt</code>
 
-<pre><code>git clone https://github.com/zpleum/FakSong.git
-cd FakSong
+<pre><code>git clone https://github.com/zpleum/FakSong-fork.git
+cd FakSong-fork
 python -m venv .venv</code></pre>
 
 ติดตั้งแพ็กเกจและเริ่มเซิร์ฟเวอร์ บน Windows PowerShell:
@@ -175,8 +175,8 @@ FakSong turns a TV or computer into a shared YouTube player. Guests join by QR c
 
 Requires Python 3.10 or newer. The only external Python dependency is <code>qrcode</code>.
 
-<pre><code>git clone https://github.com/zpleum/FakSong.git
-cd FakSong
+<pre><code>git clone https://github.com/zpleum/FakSong-fork.git
+cd FakSong-fork
 python -m venv .venv</code></pre>
 
 On Windows PowerShell:
