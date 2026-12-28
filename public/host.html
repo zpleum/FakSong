@@ -124,7 +124,12 @@
   <div class="stage-col">
     <div class="stage" id="stage">
       <div id="player"></div>
-      <time class="stage-clock" id="playerClock" aria-label="เวลาปัจจุบัน"></time>
+      <div class="stage-meta" aria-label="เวลาบนจอและตำแหน่ง host">
+        <time class="stage-clock" id="playerClock" aria-label="เวลาปัจจุบัน"></time>
+        <div class="stage-location-row" id="playerLocationRow" hidden>
+          <span class="stage-location" id="playerLocation" aria-live="polite" hidden></span>
+        </div>
+      </div>
       <div id="idle">
         <div class="brand">Fak<b>Song</b></div>
         <div class="qr-wrap idleqr-wrap"><img class="qr idleqr" id="qrBig" alt="QR สำหรับสแกนเพิ่มเพลง"><button class="qr-toggle" type="button" aria-label="ซ่อน QR และลิงก์" title="ซ่อน QR และลิงก์"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>

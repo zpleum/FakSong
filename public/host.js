@@ -101,6 +101,91 @@
   }
   updatePlayerClock();
 
+  const playerLocation = $("#playerLocation");
+  const playerLocationRow = $("#playerLocationRow");
+  const locationCacheKey = "fs.hostLocation.v1";
+  let currentLocationCellKey = null;
+  let activeLocationLookup = null;
+  let lastLocationUpdateAt = 0;
+  let hasResolvedLocation = false;
+  function showPlayerLocation(label) {
+    if (!playerLocation || !label) return;
+    playerLocation.textContent = label;
+    playerLocation.hidden = false;
+    if (playerLocationRow) playerLocationRow.hidden = false;
+  }
+  function locationLabel(result) {
+    const city = result.city || result.locality;
+    return [...new Set([city, result.principalSubdivision, result.countryName].filter(Boolean))]
+      .join(", ").slice(0, 72);
+  }
+  async function resolvePlayerLocation(latitude, longitude, cellKey) {
+    if (activeLocationLookup?.key === cellKey) return;
+    if (activeLocationLookup) activeLocationLookup.controller.abort();
+
+    const cached = store.get(locationCacheKey);
+    if (cached) {
+      try {
+        const entry = JSON.parse(cached);
+        if (entry.key === cellKey && Date.now() - entry.savedAt < 6 * 60 * 60 * 1000 && entry.label) {
+          showPlayerLocation(entry.label);
+          hasResolvedLocation = true;
+          return;
+        }
+      } catch (_) {}
+    }
+
+    const params = new URLSearchParams({
+      latitude: latitude.toFixed(2),
+      longitude: longitude.toFixed(2),
+      localityLanguage: "th",
+    });
+    const controller = new AbortController();
+    activeLocationLookup = { key: cellKey, controller };
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?" + params, {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error("Location lookup failed");
+      const result = await response.json();
+      const label = locationLabel(result.address || result);
+      if (!label) throw new Error("No readable location returned");
+      if (currentLocationCellKey !== cellKey) return;
+      showPlayerLocation(label);
+      hasResolvedLocation = true;
+      store.set(locationCacheKey, JSON.stringify({ key: cellKey, label, savedAt: Date.now() }));
+    } catch (_) {
+      if (currentLocationCellKey === cellKey && !hasResolvedLocation) showPlayerLocation("ไม่พบชื่อพื้นที่");
+    } finally {
+      clearTimeout(timeout);
+      if (activeLocationLookup?.controller === controller) activeLocationLookup = null;
+    }
+  }
+  function loadPlayerLocation() {
+    if (!playerLocation) return;
+    if (!navigator.geolocation) {
+      showPlayerLocation("ตำแหน่งไม่พร้อมใช้งาน");
+      return;
+    }
+    showPlayerLocation("กำลังค้นหาตำแหน่ง…");
+    const watchId = navigator.geolocation.watchPosition(({ coords }) => {
+      const latitude = Math.round(coords.latitude * 100) / 100;
+      const longitude = Math.round(coords.longitude * 100) / 100;
+      const cellKey = latitude.toFixed(2) + "," + longitude.toFixed(2);
+      if (cellKey === currentLocationCellKey && Date.now() - lastLocationUpdateAt < 60_000) return;
+      currentLocationCellKey = cellKey;
+      lastLocationUpdateAt = Date.now();
+      resolvePlayerLocation(latitude, longitude, cellKey);
+    }, (error) => {
+      if (error.code === 1) showPlayerLocation("อนุญาตตำแหน่งเพื่อแสดงพื้นที่");
+      else if (!hasResolvedLocation) showPlayerLocation("กำลังรอตำแหน่งจากอุปกรณ์…");
+    }, { enableHighAccuracy: false, maximumAge: 30_000, timeout: 20_000 });
+    window.addEventListener("pagehide", () => navigator.geolocation.clearWatch(watchId), { once: true });
+  }
+  loadPlayerLocation();
+
   const TIC = {
     ok: '<svg class="tic" viewBox="0 0 24 24"><path d="M5 13l4.5 4.5L19 7.5"/></svg>',
     err: '<svg class="tic" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>',
