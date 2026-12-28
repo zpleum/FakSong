@@ -390,6 +390,14 @@ body.host-page.page-fullscreen .stage-wrap { height:100dvh !important; }
 body:not(.immersive) .stage-wrap:not(.solo) .stage { aspect-ratio: 16 / 9; }
 .stage iframe, .stage #player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .stage iframe.plain { z-index: 1; }
+.stage-clock {
+  position:absolute; z-index:4; top:clamp(12px, 1.5vmin, 18px); left:clamp(14px, 1.6vmin, 20px);
+  pointer-events:none; padding:8px 11px; border:1px solid rgba(255,255,255,.14);
+  border-radius:12px; background:rgba(0,0,0,.42); color:rgba(255,255,255,.94);
+  font-size:clamp(16px, 2.4vmin, 28px); font-weight:600;
+  font-variant-numeric:tabular-nums; letter-spacing:.03em; line-height:1;
+  text-shadow:0 1px 5px rgba(0,0,0,.65);
+}
 .tapplay {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   z-index: 6; font-size: 18px; padding: 14px 26px;

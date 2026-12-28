@@ -88,6 +88,19 @@
     return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
   }
 
+  const playerClock = $("#playerClock");
+  const clockFormatter = new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  });
+  function updatePlayerClock() {
+    if (!playerClock) return;
+    const now = new Date();
+    playerClock.textContent = clockFormatter.format(now);
+    playerClock.dateTime = now.toISOString();
+    setTimeout(updatePlayerClock, 1000 - now.getMilliseconds());
+  }
+  updatePlayerClock();
+
   const TIC = {
     ok: '<svg class="tic" viewBox="0 0 24 24"><path d="M5 13l4.5 4.5L19 7.5"/></svg>',
     err: '<svg class="tic" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>',
