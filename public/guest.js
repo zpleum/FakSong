@@ -51,6 +51,7 @@
   window.addEventListener("pagehide", () => {
     if (!ROOM) return;
     closed = true;
+    stopAdminPresence();
     clearTimeout(reconnectTimer);
     if (es) { es.close(); es = null; }
     const body = JSON.stringify({ room: ROOM, sessionId: roomSessionId, pageId: roomPageId });
@@ -72,6 +73,11 @@
   const ROOM = decodeURIComponent(roomIdx >= 0 && segs[roomIdx + 1] ? segs[roomIdx + 1] : "");
   let S = null;
   let adminToken = store.get("fs.admin." + ROOM) || "";
+  let adminPresenceSource = null;
+  let adminPresenceToken = "";
+  const adminNameKey = "fs.adminName." + ROOM;
+  const adminNameInput = $("#adminDisplayName");
+  if (adminNameInput) adminNameInput.value = store.get(adminNameKey) || "";
   let closed = false;
   let adminRulesDirty = false, adminLastVolume = 100;
   let adminQueueSignature = "";
@@ -939,6 +945,7 @@
   function setAdmin(token) {
     const wasAdmin = !!adminToken;
     adminToken = token || "";
+    if (!adminToken) stopAdminPresence();
     adminRulesDirty = false;
     store.set("fs.admin." + ROOM, adminToken);
     if (wasAdmin && !adminToken) {
@@ -959,6 +966,61 @@
     $("#adminBtn").classList.toggle("on", !!adminToken);
     render();
   }
+  function stopAdminPresence() {
+    const token = adminPresenceToken;
+    if (token && ROOM) {
+      const body = JSON.stringify({ room: ROOM, token, pageId: roomPageId });
+      let sent = false;
+      try { sent = navigator.sendBeacon?.("/fs/admin/leave", new Blob([body], { type: "application/json" })); } catch (_) {}
+      if (!sent) {
+        fetch("/fs/admin/leave", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true
+        }).catch(() => {});
+      }
+    }
+    if (adminPresenceSource) adminPresenceSource.close();
+    adminPresenceSource = null;
+    adminPresenceToken = "";
+  }
+  function cleanAdminName(value) {
+    return String(value || "").replace(/[\x00-\x1f\x7f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 32) || "ผู้ดูแล";
+  }
+  async function adminDeviceLabel() {
+    const ua = navigator.userAgent || "";
+    if (/iPhone|iPod/i.test(ua)) return "iPhone";
+    if (/iPad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "iPad";
+    if (/Android/i.test(ua)) {
+      try {
+        const hints = await navigator.userAgentData?.getHighEntropyValues?.(["model"]);
+        if (hints?.model) return "Android · " + String(hints.model).slice(0, 32);
+      } catch (_) {}
+      return /Mobile/i.test(ua) ? "Android มือถือ" : "Android แท็บเล็ต";
+    }
+    if (/Windows/i.test(ua)) return "Windows PC";
+    if (/Macintosh|Mac OS X/i.test(ua)) return "Mac";
+    if (/Linux/i.test(ua)) return "Linux PC";
+    return "อุปกรณ์อื่น";
+  }
+  async function startAdminPresence() {
+    if (!adminToken || !ROOM || closed) return;
+    const sessionToken = adminToken;
+    if (adminPresenceSource && adminPresenceToken === sessionToken) return;
+    if (adminPresenceSource) stopAdminPresence();
+    const name = cleanAdminName(adminNameInput?.value || store.get(adminNameKey));
+    store.set(adminNameKey, name);
+    const device = await adminDeviceLabel();
+    if (closed || adminToken !== sessionToken) return;
+    const params = new URLSearchParams({ role: "admin", room: ROOM, token: sessionToken, pageId: roomPageId, name, device });
+    const source = new EventSource("/fs/events?" + params);
+    adminPresenceSource = source;
+    adminPresenceToken = sessionToken;
+    source.addEventListener("closed", () => {
+      if (adminPresenceSource === source) stopAdminPresence();
+    });
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED && adminPresenceSource === source) stopAdminPresence();
+    };
+  }
   $("#adminBtn").onclick = () => {
     if (adminToken) {
       const details = $("#adminBar").closest("details");
@@ -974,9 +1036,13 @@
     e.preventDefault();
     const pw = $("#adminPw").value;
     if (!pw) return;
+    const adminName = cleanAdminName(adminNameInput?.value);
     try {
       const { token } = await api("/fs/admin/login", { room: ROOM, password: pw });
+      if (adminNameInput) adminNameInput.value = adminName === "ผู้ดูแล" ? "" : adminName;
+      store.set(adminNameKey, adminName);
       setAdmin(token);
+      startAdminPresence();
       const details = $("#adminBar").closest("details");
       if (details && !details.open) details.querySelector("summary").click();
       window.FakUI.setOpen($("#adminForm"), false);
@@ -988,6 +1054,7 @@
     }
   };
   $("#adminOut").onclick = () => {
+    stopAdminPresence();
     setAdmin("");
     toast("ออกจากโหมดผู้ดูแลแล้ว", "ok");
   };
@@ -1148,7 +1215,7 @@
         if (chk.status === 401) {
           setAdmin("");
           toast("สิทธิ์ผู้ดูแลหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง", "err");
-        }
+        } else if (chk.ok) startAdminPresence();
       } catch (_) {}
     }
     if (!closed) {

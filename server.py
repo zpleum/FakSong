@@ -57,6 +57,7 @@ MAX_QUEUE = 300
 QUEUE_CLEAR_UNDO_SECONDS = 15
 GUEST_STALE = 75          # allow throttled background tabs; fallback if leave is lost
 GUEST_LEAVE_GRACE = 3     # allow a reload to reclaim its slot
+ADMIN_STALE = 75          # Admin presence is renewed by the authenticated event stream.
 
 LYRICS_CACHE = {}
 LYRICS_CANDIDATES_CACHE = {}
@@ -215,8 +216,12 @@ def _lyrics_result(lines, source: str, source_url: str, *, synced=True, quality=
 
 def _lyrics_artist_parts(value: str) -> list[str]:
     """Return primary and alternate catalog spellings from a video credit."""
+    value = re.sub(
+        r"(?i)\s*[\[(（]\s*(?:prod(?:uced)?\.?\s*(?:by\s*)?|production\s+by\s*|arranged\s+by\s*)[^\])）]*[\])）]",
+        " ", value,
+    )
     value = re.sub(r"(?i)\b(?:feat(?:uring)?|ft)\.?\s*", " feat ", value)
-    parts = re.split(r"(?i)\s+(?:feat|ft|featuring|x|×|&|with)\s+|\s*×\s*", value)
+    parts = re.split(r"(?i)\s+(?:feat|ft|featuring|x|×|&|with)\s+|\s*[|｜]\s*|\s*×\s*", value)
     names = []
     for part in parts:
         aliases = re.findall(r"[\[(（]([^\])）]+)[\])）]", part)
@@ -228,10 +233,33 @@ def _lyrics_artist_parts(value: str) -> list[str]:
     return names
 
 
+def _lyrics_clean_metadata(value: str) -> str:
+    return re.sub(r"[\u200b-\u200f\u202a-\u202e\u2060\ufeff]", "", str(value or ""))
+
+
+def _lyrics_channel_is_brand(value: str) -> bool:
+    channel = re.sub(
+        r"(?i)\s*(?:-\s*)?(?:official\s+(?:channel|artist)|topic)\s*$", "", str(value or "")
+    ).strip()
+    return bool(re.search(
+        r"(?i)\b(?:official|records?|music|entertainment|grammy|label|channel|topic|studio|vevo|joox)\b"
+        r"|จีเอ็มเอ็ม|แกรมมี่|บ็อกซ์|ยีนแล็บ|จีนี|what\s+the\s+duck|loveis|spicydisc|smallroom",
+        channel,
+    ))
+
+
 def _lyrics_credit_first(left: str, right: str, channel: str) -> bool:
     """Recognize artist-first credits even when the channel is a label."""
     if re.search(r"(?i)\s+(?:feat(?:uring)?|ft)\.?\s*\S|\s+[x×&]\s+", left):
         return True
+    # Some label-uploaded videos put the performer and Thai title before a
+    # pipe-separated English title alias, e.g. "WANYAi แว่นใหญ่ เจ็บจนพอ | Enough".
+    # The label itself is not a performer credit, so recognize known artist prefixes.
+    if _lyrics_channel_is_brand(channel) and re.search(r"^[A-Za-z0-9][A-Za-z0-9 '\-]*$", right):
+        left_key = _lyrics_match_key(left)
+        if any(left_key.startswith(_lyrics_match_key(prefix))
+               for prefix in ("WANYAi แว่นใหญ่", "WANYAi")):
+            return True
     channel_key = _lyrics_match_key(channel)
     left_key, right_key = _lyrics_match_key(left), _lyrics_match_key(right)
     return bool(channel_key and left_key and (channel_key in left_key or left_key in channel_key)
@@ -240,8 +268,8 @@ def _lyrics_credit_first(left: str, right: str, channel: str) -> bool:
 
 def _lyrics_metadata(track: dict) -> tuple[str, str]:
     """Extract the song and primary artist from common video credits."""
-    title = str(track.get("title") or "").strip()
-    channel = str(track.get("author") or "").strip()
+    title = _lyrics_clean_metadata(track.get("title")).strip()
+    channel = _lyrics_clean_metadata(track.get("author")).strip()
     title = re.sub(r"(?i)^\s*(?:\[?autoplay\]?\s*[:|\-]?\s*)?mix\s*:\s*|^\s*\[?autoplay\]?\s*[:|\-]\s*", "", title)
     # Collaboration notes are sometimes embedded in Thai video titles rather
     # than written as a separate artist credit. Keep them out of the song name.
@@ -250,12 +278,12 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
         "", title, flags=re.I,
     )
     # Video packaging can use Japanese corner quotes as well as Latin brackets.
-    packaging = r"(?i)official\s*(?:music\s*)?(?:video|audio|mv)|lyrics?|เนื้อเพลง|เนื้อร้อง|karaoke|visuali[sz]er|live\s+session|^(?:hd|4k|joox\b.*(?:season|100\s*[x×]\s*100).*)$"
+    packaging = r"(?i)official\s*(?:music\s*)?(?:video|audio|mv)|lyrics?|เนื้อเพลง|เนื้อร้อง|karaoke|visuali[sz]er|live\s+session|special\s+version|^(?:hd|4k|joox\b.*(?:season|100\s*[x×]\s*100).*)$"
     def strip_packaging(match):
         content = match.group(1).strip()
         return " " if re.search(packaging, content) else match.group(0)
     title = re.sub(r"[\[(（【「『]([^\])）】」』]*)[\])）】」』]", strip_packaging, title)
-    title = re.sub(r"(?i)\s*[-|｜–—:]*\s*(?:official\s*(?:music\s*)?(?:video|audio|mv)|lyrics?(?:\s+video)?|เนื้อเพลง|เนื้อร้อง|karaoke)\s*[|｜]?\s*$", "", title)
+    title = re.sub(r"(?i)\s*[-|｜–—:]*\s*(?:official\s*(?:music\s*)?(?:video|audio|mv)|lyrics?(?:\s+video)?|เนื้อเพลง|เนื้อร้อง|karaoke|special\s+version)\s*[|｜]?\s*$", "", title)
     title = re.sub(r"\s+", " ", title).strip(" \t-–—|｜")
     channel = re.sub(r"(?i)\s*(?:-\s*)?(?:official\s+(?:channel|artist)|topic)\s*$", "", channel).strip()
     credit = channel
@@ -263,7 +291,19 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
     if len(parts) == 2:
         left, right = (part.strip(" \t|｜") for part in parts)
         if _lyrics_credit_first(left, right, channel):
-            credit, title = left, right
+            if _lyrics_channel_is_brand(channel) and re.search(r"^[A-Za-z0-9][A-Za-z0-9 '\-]*$", right):
+                artist_prefix = next((prefix for prefix in ("WANYAi แว่นใหญ่", "WANYAi")
+                                      if _lyrics_match_key(left).startswith(_lyrics_match_key(prefix))), "")
+                if artist_prefix:
+                    song_title = left[len(artist_prefix):].strip()
+                    title = f"{song_title} ({right})" if song_title else right
+                    credit = "WANYAi" if _lyrics_match_key(artist_prefix) in {
+                        "wanyai", "wanyaiแว่นใหญ่"
+                    } else artist_prefix
+                else:
+                    credit, title = left, right
+            else:
+                credit, title = left, right
         else:
             title, credit = left, right
     else:
@@ -277,6 +317,8 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
                 title = feature[0]
     artists = _lyrics_artist_parts(credit)
     artist = artists[0] if artists else ""
+    if _lyrics_match_key(artist) in {"wanyai", "wanyaiแว่นใหญ่"}:
+        artist = "WANYAi"
     if _lyrics_match_key(artist) in {"เอเชียเซเว่น", "asia7", "asia07"}:
         artist = "ASIA7"
     return title.strip(), artist
@@ -284,14 +326,21 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
 
 def _lyrics_query_variants(track: dict) -> list[str]:
     title, artist = _lyrics_metadata(track)
-    raw = str(track.get("title") or "")
+    raw = _lyrics_clean_metadata(track.get("title"))
     # Extract alternative spellings and collaborators from the original credit.
     split = re.split(r"\s+[-–—|｜]\s+", raw, maxsplit=1)
-    channel = str(track.get("author") or "").strip()
+    channel = _lyrics_clean_metadata(track.get("author")).strip()
     credit = (split[0] if _lyrics_credit_first(split[0], split[1], channel) else split[1]) if len(split) == 2 else channel
+    if len(split) == 2 and _lyrics_channel_is_brand(channel) and re.search(
+        r"^[A-Za-z0-9][A-Za-z0-9 '\-]*$", split[1].strip()
+    ):
+        artist_prefix = next((prefix for prefix in ("WANYAi แว่นใหญ่", "WANYAi")
+                              if _lyrics_match_key(split[0]).startswith(_lyrics_match_key(prefix))), "")
+        if artist_prefix:
+            credit = "WANYAi"
     credit = re.sub(r"[\[(（【「『](?:[^)\]）】」』]*(?:official|joox|lyrics|เนื้อเพลง)[^)\]）】」』]*)[\])）】」』]", " ", credit, flags=re.I)
     aliases = _lyrics_artist_parts(credit)
-    if channel:
+    if channel and not _lyrics_channel_is_brand(channel):
         aliases.extend(_lyrics_artist_parts(channel))
     collaborators = []
     for name in re.findall(
@@ -308,6 +357,9 @@ def _lyrics_query_variants(track: dict) -> list[str]:
         "มิรร": ("Mirrr",),
         "ป๊อบปองกูล": ("Pop Pongkool",),
         "ดาเอ็นโดรฟิน": ("Da Endorphine",),
+        "ทิลลี่เบิร์ด": ("Tilly Birds",),
+        "ไมยราพ": ("MAIYARAP",),
+        "ส้มมารี": ("Zom Marie",),
     }
     artist_search_aliases = list(aliases)
     if artist:
@@ -317,10 +369,23 @@ def _lyrics_query_variants(track: dict) -> list[str]:
         collaborator_search_aliases.extend(
             known_search_aliases.get(_lyrics_match_key(collaborator), ())
         )
-    # A parenthesized English title is often a catalog alias for a Thai title.
-    title_alias = re.fullmatch(r"(.+?)\s*[（(]([A-Za-z0-9][A-Za-z0-9 '\-]*)[)）]", title)
+    # English title aliases appear both in parentheses and after a pipe.
+    title_alias = (
+        re.fullmatch(r"(.+?)\s*[（(]([A-Za-z0-9][A-Za-z0-9 '\-]*)[)）]", title)
+        or re.fullmatch(r"(.+?)\s*[|｜]\s*([A-Za-z0-9][A-Za-z0-9 '\-]*)", title)
+    )
     base_title = title_alias.group(1).strip() if title_alias else title
-    values = [f"{title} {artist}" if artist else title]
+    credited_artists = _lyrics_credit_artists(track)
+    credit_query = " ".join(credited_artists)
+    featured_artists = [name for name in credited_artists if not _lyrics_artist_matches(artist, name)]
+    values = [
+        f"{title} {artist}" if artist else title,
+        f"{base_title} {credit_query}" if credit_query else base_title,
+    ]
+    if title_alias:
+        values.append(f"{title_alias.group(2)} {credit_query}".strip())
+    values.extend(f"{base_title} {name}" for name in featured_artists)
+    values.append(f"{base_title} {artist}" if artist else base_title)
     # Search the clean song title with its embedded collaborators before
     # falling back to title-only queries; otherwise the first few provider
     # searches can all be near-duplicates of the same incorrect title.
@@ -377,12 +442,67 @@ def _lyrics_artist_matches(expected: str, actual: str) -> bool:
         {"เมอร์", "มิรร", "mirrr"},
         {"ป๊อบปองกูล", "poppongkool"},
         {"ดาเอ็นโดรฟิน", "daendorphine"},
+        {"ทิลลี่เบิร์ด", "tillybirds"},
+        {"ไมยราพ", "maiyarap"},
+        {"ส้มมารี", "zommarie"},
     )
     expected_keys = {expected_key}
     for group in equivalents:
         if expected_key in group:
             expected_keys.update(group)
     return any(key in actual_key or actual_key in key for key in expected_keys)
+
+
+def _lyrics_credit_artists(track: dict) -> list[str]:
+    """Collect the primary and featured performers from a video title/credit."""
+    raw = _lyrics_clean_metadata(track.get("title"))
+    channel = _lyrics_clean_metadata(track.get("author")).strip()
+    parts = re.split(r"\s+[-–—|｜]\s+", raw, maxsplit=1)
+    credit = channel
+    if len(parts) == 2:
+        left, right = (part.strip() for part in parts)
+        credit = left if _lyrics_credit_first(left, right, channel) else right
+        if _lyrics_channel_is_brand(channel) and re.search(r"^[A-Za-z0-9][A-Za-z0-9 '\-]*$", right):
+            artist_prefix = next((prefix for prefix in ("WANYAi แว่นใหญ่", "WANYAi")
+                                  if _lyrics_match_key(left).startswith(_lyrics_match_key(prefix))), "")
+            if artist_prefix:
+                credit = "WANYAi"
+    credit = re.sub(
+        r"[\[(（【「『](?:[^)\]）】」』]*(?:official|joox|lyrics|เนื้อเพลง)[^)\]）】」』]*)[\])）】」』]",
+        " ", credit, flags=re.I,
+    )
+    names = _lyrics_artist_parts(credit)
+    channel_name = re.sub(
+        r"(?i)\s*(?:-\s*)?(?:official\s+(?:channel|artist)|topic)\s*$", "", channel
+    ).strip()
+    if channel_name and not _lyrics_channel_is_brand(channel_name):
+        names.extend(_lyrics_artist_parts(channel_name))
+    for collaborator in re.findall(
+        r"[\[(（【]\s*(?:ร่วมกับ|feat(?:uring)?\.?|ft\.?)\s*([^)\]）】]+)[\])）】]",
+        raw, flags=re.I,
+    ):
+        names.extend(_lyrics_artist_parts(collaborator))
+    known = {
+        "ลิปตา": "Lipta", "เมอร์": "Mirrr", "มิรร": "Mirrr",
+        "ป๊อบปองกูล": "Pop Pongkool", "ดาเอ็นโดรฟิน": "Da Endorphine",
+        "ทิลลี่เบิร์ด": "Tilly Birds", "ไมยราพ": "MAIYARAP",
+        "ส้มมารี": "Zom Marie", "wanyai": "WANYAi", "wanyaiแว่นใหญ่": "WANYAi",
+    }
+    output, seen = [], set()
+    for name in names:
+        candidate = known.get(_lyrics_match_key(name), name)
+        key = _lyrics_match_key(candidate)
+        if key and key not in seen:
+            seen.add(key)
+            output.append(candidate)
+    primary = _lyrics_metadata(track)[1]
+    if primary and not any(_lyrics_artist_matches(primary, name) for name in output):
+        output.insert(0, primary)
+    return output
+
+
+def _lyrics_artist_matches_track(track: dict, actual: str) -> bool:
+    return any(_lyrics_artist_matches(name, actual) for name in _lyrics_credit_artists(track))
 
 
 def _lyrics_unison(track: dict):
@@ -471,7 +591,7 @@ def _lyrics_lrc_red(track: dict):
             all_hits.extend(hits)
 
     wanted = _lyrics_match_key(title + artist)
-    wanted_title, wanted_artist = _lyrics_match_key(title), _lyrics_match_key(artist)
+    wanted_title = _lyrics_match_key(title)
     ranked = []
     seen_isrc = set()
     for hit in all_hits:
@@ -486,7 +606,7 @@ def _lyrics_lrc_red(track: dict):
         hit_artist = str(hit.get("artist") or hit.get("artists") or "")
         title_key, artist_key = _lyrics_match_key(hit_title), _lyrics_match_key(hit_artist)
         title_match = bool(title_key and wanted_title and (title_key in wanted_title or wanted_title in title_key))
-        artist_match = _lyrics_artist_matches(wanted_artist, artist_key)
+        artist_match = _lyrics_artist_matches_track(track, artist_key)
         actual = _lyrics_match_key(hit_title + hit_artist)
         score = (2 if title_match else 0) + (1 if artist_match else 0)
         if wanted and actual and (actual in wanted or wanted in actual):
@@ -532,7 +652,7 @@ def _lyrics_binimum(track: dict):
         return None
 
     target_title, target_artist = _lyrics_metadata(track)
-    target_title_key, target_artist_key = _lyrics_match_key(target_title), _lyrics_match_key(target_artist)
+    target_title_key = _lyrics_match_key(target_title)
     target = _lyrics_match_key(target_title + target_artist)
     ranked = []
     seen = set()
@@ -548,7 +668,7 @@ def _lyrics_binimum(track: dict):
         item_artist = str(item.get("artist_name") or "")
         item_title_key, item_artist_key = _lyrics_match_key(item_title), _lyrics_match_key(item_artist)
         title_match = bool(item_title_key and target_title_key and (item_title_key in target_title_key or target_title_key in item_title_key))
-        artist_match = _lyrics_artist_matches(target_artist_key, item_artist_key)
+        artist_match = _lyrics_artist_matches_track(track, item_artist_key)
         actual = _lyrics_match_key(item_title + item_artist)
         score = (2 if title_match else 0) + (1 if artist_match else 0)
         if target and actual and (actual in target or target in actual):
@@ -630,7 +750,6 @@ def _lyrics_lrclib(track: dict):
             if isinstance(search, list):
                 candidates.extend((item, "metadata") for item in search[:5] if isinstance(item, dict))
     expected_title = _lyrics_match_key(title)
-    expected_artist = _lyrics_match_key(artist)
     ranked = []
     for item, match_type in candidates:
         if not isinstance(item, dict):
@@ -639,7 +758,7 @@ def _lyrics_lrclib(track: dict):
         item_title = _lyrics_match_key(item.get("trackName") or item.get("track_name") or item.get("name"))
         item_artist = _lyrics_match_key(item.get("artistName") or item.get("artist_name") or item.get("artist"))
         title_match = bool(item_title and expected_title and (item_title in expected_title or expected_title in item_title))
-        artist_match = _lyrics_artist_matches(expected_artist, item_artist)
+        artist_match = _lyrics_artist_matches_track(track, item_artist)
         if not duration_fit and not (title_match and artist_match):
             continue
         score = 0
@@ -1084,6 +1203,9 @@ def new_room(key: str, password: str) -> dict:
         "at": time.time(),
         "dur": 0.0,
         "admins": {},
+        "admin_sessions": {},
+        "admin_departing": {},
+        "admin_events": [],
         "seen": {},          # clientId -> last seen
         "seq": 0,
         "cmd_seq": 0,
@@ -1183,21 +1305,20 @@ def touch_guest(room: dict, client_id: str, page_id: str = "", refresh_only: boo
         pages = room.setdefault("guest_pages", {})
         departing = room.setdefault("guest_departing", {})
         expire_guests(room)
-        if refresh_only and (client_id not in seen or pages.get(client_id, "") != page_id
-                             or client_id in departing):
-            return False
-        if page_id and departing.get(client_id) == page_id:
+        if refresh_only and (client_id not in seen or pages.get(client_id, "") != page_id):
             return False
         limit = int(room.get("guest_limit", 0))
-        if client_id not in seen and limit and len(seen) >= limit:
+        active_count = sum(1 for guest_id in seen if guest_id not in departing)
+        if client_id not in seen and limit and active_count >= limit:
             return False
         is_new = client_id not in seen
+        was_departing = client_id in departing
         if update_seen:
             seen[client_id] = now
-        if page_id and pages.get(client_id) != page_id:
+        if page_id and (pages.get(client_id) != page_id or departing.get(client_id) == page_id):
             pages[client_id] = page_id
             departing.pop(client_id, None)
-        if is_new and update_seen:
+        if (is_new or was_departing) and update_seen:
             room["seq"] += 1
             room["cond"].notify_all()
         return True
@@ -1214,6 +1335,8 @@ def leave_guest(room: dict, session_id: str, page_id: str, delay: float = GUEST_
         if departing.get(session_id) == page_id:
             return
         departing[session_id] = page_id
+        room["seq"] += 1
+        room["cond"].notify_all()
 
     def release():
         with room["cond"]:
@@ -1233,7 +1356,134 @@ def leave_guest(room: dict, session_id: str, page_id: str, delay: float = GUEST_
 def guests_online(room: dict) -> int:
     with room["cond"]:
         expire_guests(room)
-        return len(room["seen"])
+        departing = room.get("guest_departing", {})
+        return sum(1 for client_id in room["seen"] if client_id not in departing)
+
+
+def clean_presence_label(value, fallback: str, limit: int = 40) -> str:
+    label = re.sub(r"[\x00-\x1f\x7f<>]", "", str(value or ""))
+    label = re.sub(r"\s+", " ", label).strip()[:limit]
+    return label or fallback
+
+
+def record_admin_departure(room: dict, session: dict) -> None:
+    events = room.setdefault("admin_events", [])
+    events.append({
+        "id": secrets.token_urlsafe(8),
+        "type": "leave",
+        "name": session.get("name") or "ผู้ดูแล",
+        "device": session.get("device") or "อุปกรณ์",
+        "at": time.time(),
+    })
+    del events[:-32]
+
+
+def touch_admin(room: dict, token: str, page_id: str, name: str, device: str) -> bool:
+    key = _hash_token(token)
+    expire_admin_sessions(room)
+    now = time.time()
+    with room["cond"]:
+        departing = room.setdefault("admin_departing", {})
+        page_marks = departing.get(key, {})
+        was_departing = page_id in page_marks
+        page_marks.pop(page_id, None)
+        if not page_marks:
+            departing.pop(key, None)
+        sessions = room.setdefault("admin_sessions", {})
+        session = sessions.get(key)
+        is_new = not session
+        if is_new:
+            session = {
+                "id": secrets.token_urlsafe(8),
+                "joinedAt": now,
+                "pages": {},
+                "leaving": {},
+            }
+            sessions[key] = session
+            room["seq"] += 1
+            room["cond"].notify_all()
+        session["name"] = clean_presence_label(name, "ผู้ดูแล", 32)
+        session["device"] = clean_presence_label(device, "อุปกรณ์", 48)
+        session.setdefault("pages", {})[page_id] = now
+        session.setdefault("leaving", {}).pop(page_id, None)
+        if was_departing and not is_new:
+            room["seq"] += 1
+            room["cond"].notify_all()
+    return True
+
+
+def leave_admin(room: dict, token: str, page_id: str) -> None:
+    key = _hash_token(token)
+    with room["cond"]:
+        room.setdefault("admin_departing", {}).setdefault(key, {})[page_id] = time.time() + ADMIN_STALE
+        session = room.setdefault("admin_sessions", {}).get(key)
+        if not session or page_id not in session.setdefault("pages", {}):
+            room["cond"].notify_all()
+            return
+        presence_id = session.get("id")
+        leaving_at = time.time()
+        session.setdefault("leaving", {})[page_id] = leaving_at
+        room["seq"] += 1
+        room["cond"].notify_all()
+
+    def release() -> None:
+        with room["cond"]:
+            current = room.setdefault("admin_sessions", {}).get(key)
+            if (not current or current.get("id") != presence_id
+                    or current.setdefault("leaving", {}).get(page_id) != leaving_at):
+                return
+            current.setdefault("pages", {}).pop(page_id, None)
+            current["leaving"].pop(page_id, None)
+            if not current["pages"]:
+                room["admin_sessions"].pop(key, None)
+                record_admin_departure(room, current)
+                room["seq"] += 1
+                room["cond"].notify_all()
+
+    timer = threading.Timer(GUEST_LEAVE_GRACE, release)
+    timer.daemon = True
+    timer.start()
+
+
+def expire_admin_sessions(room: dict) -> None:
+    now = time.time()
+    with room["cond"]:
+        departing = room.setdefault("admin_departing", {})
+        for key, page_marks in list(departing.items()):
+            for page_id, expires in list(page_marks.items()):
+                if float(expires or 0) <= now:
+                    page_marks.pop(page_id, None)
+            if not page_marks:
+                departing.pop(key, None)
+        sessions = room.setdefault("admin_sessions", {})
+        changed = False
+        for key, session in list(sessions.items()):
+            pages = session.setdefault("pages", {})
+            stale_pages = [page for page, seen in pages.items()
+                           if now - float(seen or 0) >= ADMIN_STALE]
+            for page in stale_pages:
+                pages.pop(page, None)
+                session.setdefault("leaving", {}).pop(page, None)
+                changed = True
+            if not pages:
+                removed = sessions.pop(key, None)
+                if removed:
+                    record_admin_departure(room, removed)
+                changed = True
+        if changed:
+            room["seq"] += 1
+            room["cond"].notify_all()
+
+
+def online_admin_sessions(room: dict) -> list[dict]:
+    expire_admin_sessions(room)
+    with room["cond"]:
+        return [
+            {key: session.get(key) for key in ("id", "name", "device", "joinedAt")}
+            for session in room.setdefault("admin_sessions", {}).values()
+            if any(page_id not in session.setdefault("leaving", {})
+                   for page_id in session.setdefault("pages", {}))
+        ]
 
 
 def valid_guest_limit(value) -> bool:
@@ -1267,18 +1517,20 @@ def decorated(item: dict, viewer: str) -> dict:
     }
 
 
-def public_state(room: dict, viewer: str = "") -> dict:
+def public_state(room: dict, viewer: str = "", include_admins: bool = False) -> dict:
     online = max(1, guests_online(room))
+    admin_sessions = online_admin_sessions(room)
     vote_percent = max(1, min(100, int(room.get("vote_percent", 50))))
     vote_need = max(1, (online * vote_percent + 99) // 100)
     queue = [dict(decorated(i, viewer), votes=len(i.get("votes", [])), need=vote_need,
                   promoted=len(i.get("votes", [])) >= vote_need) for i in room["queue"]]
     auto_next = room.get("auto_next") or {}
     played = room.get("played") or []
-    return {
+    state = {
         "room": room["key"],
         "closed": room["closed"],
         "guests": guests_online(room),
+        "adminsOnline": len(admin_sessions),
         "hostActive": host_active(room),
         "now": decorated(room["now"], viewer) if room["now"] else None,
         "queue": queue,
@@ -1315,6 +1567,10 @@ def public_state(room: dict, viewer: str = "") -> dict:
         "fullscreenMode": room.get("fullscreen_mode", ""),
         "seq": room["seq"],
     }
+    if include_admins:
+        state["adminSessions"] = admin_sessions
+        state["adminEvents"] = list(room.get("admin_events") or [])
+    return state
 
 
 # ---- persistence (cheap: rooms survive a service restart) ------------------ #
@@ -1322,7 +1578,7 @@ def public_state(room: dict, viewer: str = "") -> dict:
 def _dumpable():
     out = {}
     for key, room in ROOMS.items():
-        snap = {k: v for k, v in room.items() if k not in ("cond", "guest_pages", "guest_departing")}
+        snap = {k: v for k, v in room.items() if k not in ("cond", "guest_pages", "guest_departing", "admin_sessions", "admin_departing", "admin_events")}
         snap["seen"] = {}
         out[key] = snap
     return out
@@ -1348,6 +1604,9 @@ def load_rooms():
         room.update({k: v for k, v in snap.items() if k not in ("cond",)})
         room["cond"] = threading.Condition()
         room["seen"] = {}
+        room["admin_sessions"] = {}
+        room["admin_departing"] = {}
+        room["admin_events"] = []
         room.pop("guest_pages", None)
         room.pop("guest_departing", None)
         # Migrate legacy data from raw tokens to hashes.
@@ -2274,7 +2533,7 @@ class Handler(BaseHTTPRequestHandler):
                         code = "session_replaced" if owner else "session_expired"
                         return self._json(409, {"code": code})
                     return self._json(409, {"code": "room_full", "error": "ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง"})
-                return self._json(200, public_state(room, viewer))
+                return self._json(200, public_state(room, viewer, self._is_host(room)))
 
             if path == "/fs/admin/check":
                 room = get_room(query.get("room", ""))
@@ -2313,6 +2572,10 @@ class Handler(BaseHTTPRequestHandler):
                 viewer = query.get("clientId", "")
                 session_id = query.get("sessionId") or viewer
                 page_id = query.get("pageId", "")
+                admin_name = clean_presence_label(query.get("name"), "ผู้ดูแล", 32)
+                admin_device = clean_presence_label(query.get("device"), "อุปกรณ์", 48)
+                if role == "admin" and (not page_id or len(page_id) > 64):
+                    return self._json(400, {"error": "ไม่พบรหัสหน้าแอดมิน"})
                 if role == "guest":
                     if not viewer or len(viewer) > 64 or not session_id or len(session_id) > 64:
                         return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์"})
@@ -2321,7 +2584,11 @@ class Handler(BaseHTTPRequestHandler):
                     bump(room)
                 elif role == "host":
                     room["host_seen"] = time.time()
-                return self._sse(room, viewer, role == "host", role == "guest", session_id, page_id)
+                return self._sse(
+                    room, viewer, role == "host", role == "guest", session_id, page_id,
+                    is_admin=role == "admin", admin_token=token,
+                    admin_name=admin_name, admin_device=admin_device,
+                )
 
             if path.startswith("/r/"):
                 return self._static("guest.html")
@@ -2853,6 +3120,17 @@ class Handler(BaseHTTPRequestHandler):
                     bump(room)
                 return self._json(200, "ok")
 
+            if path == "/fs/admin/leave":
+                room = get_room(body.get("room", ""))
+                token = body.get("token", "")
+                page_id = body.get("pageId", "")
+                if not room or not self._is_admin(room, token):
+                    return self._json(401, {"error": "โทเคนผู้ดูแลไม่ถูกต้อง"})
+                if not isinstance(page_id, str) or not page_id or len(page_id) > 64:
+                    return self._json(400, {"error": "ไม่พบรหัสหน้าแอดมิน"})
+                leave_admin(room, token, page_id)
+                return self._json(200, "ok")
+
             if path == "/fs/admin/login":
                 room = get_or_die(body.get("room", ""))
                 rl_tag = f"pw|{room['key']}"   # Share the same rate-limit bucket as room creation.
@@ -2979,7 +3257,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, img.to_string(), "image/svg+xml")
 
     def _sse(self, room: dict, viewer: str, is_host: bool = False, is_guest: bool = False,
-             session_id: str = "", page_id: str = ""):
+             session_id: str = "", page_id: str = "", is_admin: bool = False,
+             admin_token: str = "", admin_name: str = "", admin_device: str = ""):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -3004,14 +3283,18 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 if is_host:
                     room["host_seen"] = time.time()
+                if is_admin:
+                    if not touch_admin(room, admin_token, page_id, admin_name, admin_device):
+                        return
+                expire_admin_sessions(room)
                 payload = None
                 with cond:
                     if not room["closed"] and room["seq"] == last_seq:
-                        cond.wait(timeout=15)
+                        cond.wait(timeout=5)
                     closed = room["closed"]
                     if not closed and room["seq"] != last_seq:
                         last_seq = room["seq"]
-                        payload = json.dumps(public_state(room, viewer))
+                        payload = json.dumps(public_state(room, viewer, include_admins=is_host))
                 if closed:
                     self.wfile.write(
                         b"event: closed\ndata: "
@@ -3028,6 +3311,10 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
         finally:
+            if is_guest and session_id and page_id:
+                leave_guest(room, session_id, page_id)
+            if is_admin and admin_token and page_id:
+                leave_admin(room, admin_token, page_id)
             self.close_connection = True
 
 

@@ -222,7 +222,12 @@
 
   <aside class="side-col" id="sideCol">
     <div class="panel join-card">
-      <div class="online-count" aria-label="จำนวนออนไลน์"><span id="guestCount">0</span></div>
+      <div class="online-count" id="onlineCount" aria-label="จำนวนออนไลน์">
+        <span id="guestCount">0</span>
+        <span class="online-admin-count" title="ผู้ดูแลออนไลน์">
+          <span id="adminCount">0</span>
+        </span>
+      </div>
       <div class="qr-wrap joinqr-wrap"><img class="qr joinqr" id="qrSmall" alt="QR สำหรับสแกนเพิ่มเพลง"><button class="qr-toggle" type="button" aria-label="ซ่อน QR และลิงก์" title="ซ่อน QR และลิงก์"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
       <div class="info">
         <h3>สแกนเพื่อเพิ่มเพลง</h3>

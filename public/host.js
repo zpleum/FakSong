@@ -514,11 +514,55 @@
   }
 
   let lastAppliedSeq = -1, hostPollBusy = false;
+  let knownAdminSessionIds = null, initialAdminCount = null, knownAdminDepartureIds = null;
+  function announceAdminChanges(state) {
+    const count = Math.max(0, Number(state.adminsOnline) || 0);
+    const notices = [];
+    if (!Array.isArray(state.adminSessions)) {
+      if (initialAdminCount === null) initialAdminCount = count;
+    } else {
+      const sessions = new Map(state.adminSessions.filter((item) => item?.id).map((item) => [item.id, item]));
+      let joined = [];
+      if (knownAdminSessionIds === null) {
+        if (initialAdminCount !== null && sessions.size > initialAdminCount) {
+          joined = [...sessions.values()]
+            .sort((a, b) => Number(b.joinedAt || 0) - Number(a.joinedAt || 0))
+            .slice(0, sessions.size - initialAdminCount);
+        }
+      } else {
+        joined = [...sessions.values()].filter((item) => !knownAdminSessionIds.has(item.id));
+      }
+      knownAdminSessionIds = new Set(sessions.keys());
+      initialAdminCount = sessions.size;
+      notices.push(...joined.map((item) => ({
+        at: Number(item.joinedAt || 0),
+        text: `${item.name || window.t("ผู้ดูแล")} · ${item.device || "อุปกรณ์"} ${window.t("เข้าร่วมเป็นผู้ดูแล")}`,
+      })));
+    }
+    if (Array.isArray(state.adminEvents)) {
+      const departures = state.adminEvents.filter((item) => item?.id && item.type === "leave");
+      if (knownAdminDepartureIds === null) {
+        knownAdminDepartureIds = new Set(departures.map((item) => item.id));
+      } else {
+        const newDepartures = departures.filter((item) => !knownAdminDepartureIds.has(item.id));
+        knownAdminDepartureIds = new Set(departures.map((item) => item.id));
+        notices.push(...newDepartures.map((item) => ({
+          at: Number(item.at || 0),
+          text: `${item.name || window.t("ผู้ดูแล")} · ${item.device || "อุปกรณ์"} ${window.t("ออกจากโหมดผู้ดูแล")}`,
+        })));
+      }
+    }
+    if (notices.length) {
+      notices.sort((a, b) => a.at - b.at);
+      toast(notices.map((item) => item.text).join(" · "), "info", 6500);
+    }
+  }
   function applyHostState(state) {
     if (closed || !started || !state) return;
     if (state.closed) return showClosed(state.closed);
     if (state.seq < lastAppliedSeq) return;
     if (state.seq === lastAppliedSeq) return;
+    announceAdminChanges(state);
     lastAppliedSeq = state.seq;
     S = state;
     if (playbackIntent && (playbackIntent.id !== S.now?.id ||
@@ -807,7 +851,9 @@
     $("#cAccept").title = window.t(acceptingPaused ? "เปิดรับเพลง" : "หยุดรับเพลง");
 
     $("#guestCount").textContent = String(S.guests || 0);
-    $("#guestCount").parentElement.setAttribute("aria-label", (S.guests || 0) + " " + window.t("ออนไลน์"));
+    $("#adminCount").textContent = String(S.adminsOnline || 0);
+    $("#onlineCount").setAttribute("aria-label", (S.guests || 0) + " " + window.t("ออนไลน์") + " · " + window.t("ผู้ดูแลออนไลน์") + " " + (S.adminsOnline || 0));
+    $(".online-admin-count").title = window.t("ผู้ดูแลออนไลน์");
     $("#qcount").textContent = S.queue.length ? S.queue.length + " " + window.t("เพลง") : "";
     $("#queue").innerHTML = S.queue.length
       ? S.queue.map((it, i) =>

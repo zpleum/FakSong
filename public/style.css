@@ -2469,6 +2469,15 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   box-shadow: 0 0 0 3px rgba(76, 211, 126, .14), 0 0 8px rgba(76, 211, 126, .22);
   margin: 3px;
 }
+.online-admin-count {
+  display:inline-flex; align-items:center; gap:7px;
+  color:inherit; font:inherit; font-variant-numeric:tabular-nums;
+}
+.online-admin-count::before {
+  content:""; width:9px; height:9px; flex:none; border-radius:50%; margin:3px;
+  background:radial-gradient(circle at 35% 30%, #ffe39c, #ffbc2e 70%);
+  box-shadow:0 0 0 3px rgba(255,188,46,.14), 0 0 8px rgba(255,188,46,.22);
+}
 @media (orientation: landscape) and (min-width: 761px) {
   body.host-page:not(.immersive):not(.video-fullscreen) .stage-wrap:not(.solo) {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -3138,6 +3147,8 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .guest-page #adminForm .popup-brand-copy h3 { font-size:17px; }
 .guest-page #adminForm .popup-brand-copy p { font-size:12px; line-height:1.4; }
 .admin-login-label { color:var(--text); font-size:13px; font-weight:650; }
+.guest-page #adminForm > #adminDisplayName { width:100%; min-height:42px; box-sizing:border-box; }
+.admin-presence-note { margin:-7px 0 0; color:var(--muted); font-size:11px; line-height:1.4; }
 .guest-page #adminForm .popup-mini-fields { margin-top:-6px; }
 .guest-page #adminForm .popup-mini-fields .password-field { flex:1 1 0; width:auto; }
 .guest-page #adminForm .popup-mini-fields .btn { min-height:44px; padding-inline:14px; }

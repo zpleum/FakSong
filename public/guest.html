@@ -218,6 +218,9 @@
 <button class="corner left hidden" id="adminBtn"><svg class="ic"><use href="#i-user"></use></svg>ผู้ดูแล</button>
 <form class="miniForm left hidden ui-popup-surface" id="adminForm" autocomplete="off">
   <header class="popup-mini-head"><h3>เข้าสู่ระบบผู้ดูแล</h3><p>ใส่รหัสห้องเพื่อจัดการคิวและควบคุมการเล่น</p></header>
+  <label class="admin-login-label" for="adminDisplayName">ชื่อเรียกที่แสดง (ไม่บังคับ)</label>
+  <input id="adminDisplayName" type="text" maxlength="32" placeholder="เช่น แพรว" autocomplete="nickname">
+  <p class="admin-presence-note">จอใหญ่จะแจ้งชื่อและอุปกรณ์เมื่อคุณเข้าเป็นผู้ดูแล</p>
   <label class="admin-login-label" for="adminPw">รหัสห้อง</label>
   <div class="popup-mini-fields">
     <input id="adminPw" type="password" placeholder="กรอกรหัสห้อง" autocomplete="current-password">
