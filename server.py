@@ -2376,23 +2376,31 @@ class Handler(BaseHTTPRequestHandler):
     # ---- plumbing -------------------------------------------------------- #
 
     def _send(self, status: int, body: bytes, ctype: str) -> None:
-        self.send_response(status)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            # Browsers commonly cancel in-flight searches when the user leaves or retries.
+            self.close_connection = True
 
     def _json(self, status: int, obj, cookies=()) -> None:
         body = json.dumps(obj).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        for c in cookies or ():
-            self.send_header("Set-Cookie", c)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            for c in cookies or ():
+                self.send_header("Set-Cookie", c)
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            # The response is no longer deliverable; don't try to send a second error response.
+            self.close_connection = True
 
     def _read_json(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -2605,6 +2613,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(404, {"error": "not found"})
         except RoomClosed as exc:
             return self._room_closed(str(exc))
+        except ConnectionError:
+            self.close_connection = True
+            return
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()
             return self._json(500, {"error": str(exc)})
@@ -3167,6 +3178,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(404, {"error": str(exc)})
         except ValueError as exc:
             return self._json(400, {"error": str(exc)})
+        except ConnectionError:
+            self.close_connection = True
+            return
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()
             return self._json(500, {"error": str(exc)})
