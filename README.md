@@ -241,7 +241,7 @@ Rooms close automatically after the host screen has been disconnected for more t
 - Persistent deployments must keep the encrypted room file and matching key across restarts. Render Free storage is ephemeral.
 - Host and admin sessions use separate HttpOnly, Secure, SameSite cookies; token hashes stay server-side.
 - Listener display names are scoped to a room; guests can show a name or choose the anonymous display label for submitted songs and messages.
-- Confirmed age-restricted videos are filtered from search and recommendations. New submissions are rejected if the age check cannot be completed.
+- Confirmed age-restricted videos are filtered from search and recommendations. A result recently returned by search can still be added if its follow-up age check is temporarily unavailable; direct submissions are rejected until they can be checked.
 - Repeated password attempts are rate limited. HTTPS is recommended for public deployments.
 - FakSong builds on [WaterMusic by Tonwalter888](https://github.com/Tonwalter888/WaterMusic). Credit and thanks to the original project for its foundation and ideas.
 

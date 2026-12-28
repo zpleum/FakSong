@@ -73,9 +73,11 @@ LYRICS_MISS_CACHE_TTL = 2 * 60
 LYRICS_UA = "FakSong/1.0 (https://github.com/zpleum/FakSong)"
 AGE_LOCK = threading.Lock()
 AGE_CACHE = {}
+SEARCH_RESULT_CACHE = {}
 AGE_CHECK_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="youtube-age")
 AGE_CACHE_TTL = 6 * 60 * 60
 AGE_UNKNOWN_TTL = 10
+SEARCH_RESULT_TTL = 15 * 60
 
 
 
@@ -1788,8 +1790,7 @@ def yt_search(query: str, limit: int = 12, timeout: float = 12) -> list:
         return found
 
     # Screen age gates in parallel so one search result page does not stall on
-    # serial video checks. A confirmed age-restricted result is never shown;
-    # direct submissions below fail closed if the check cannot complete.
+    # serial video checks. A confirmed age-restricted result is never shown.
     statuses = _youtube_age_batch([item["videoId"] for item in found], min(4.0, timeout)) if YOUTUBE_API_KEY else None
     unresolved = [item["videoId"] for item in found if statuses is None or statuses.get(item["videoId"]) is None]
     futures = {vid: AGE_CHECK_POOL.submit(_video_age_status, vid, min(4.0, timeout), False)
@@ -1810,7 +1811,37 @@ def yt_search(query: str, limit: int = 12, timeout: float = 12) -> list:
             results.append(item)
             if len(results) >= limit:
                 break
+    # Search already removes every result that is confirmed age restricted.
+    # Remember the remaining results so a temporary YouTube check failure on
+    # Render does not block a user from adding a song they just selected.
+    _remember_search_results(results)
     return results
+
+
+def _remember_search_results(items: list) -> None:
+    now = time.time()
+    with AGE_LOCK:
+        expired = [vid for vid, seen_at in SEARCH_RESULT_CACHE.items()
+                   if now - seen_at >= SEARCH_RESULT_TTL]
+        for vid in expired:
+            SEARCH_RESULT_CACHE.pop(vid, None)
+        if len(SEARCH_RESULT_CACHE) + len(items) > 4096:
+            SEARCH_RESULT_CACHE.clear()
+        for item in items:
+            video_id = item.get("videoId")
+            if VIDEO_ID_RE.fullmatch(video_id or ""):
+                SEARCH_RESULT_CACHE[video_id] = now
+
+
+def _was_recent_search_result(video_id: str) -> bool:
+    with AGE_LOCK:
+        seen_at = SEARCH_RESULT_CACHE.get(video_id)
+        if seen_at is None:
+            return False
+        if time.time() - seen_at >= SEARCH_RESULT_TTL:
+            SEARCH_RESULT_CACHE.pop(video_id, None)
+            return False
+        return True
 
 
 def _youtube_age_batch(video_ids: list, timeout: float = 5.0):
@@ -2944,7 +2975,7 @@ class Handler(BaseHTTPRequestHandler):
                 age_status = _video_age_status(vid, timeout=5.0)
                 if age_status is True:
                     return self._json(403, {"code": "age_restricted", "error": "วิดีโอนี้ถูกจำกัดอายุและเพิ่มเข้าห้องไม่ได้"})
-                if age_status is None:
+                if age_status is None and not _was_recent_search_result(vid):
                     return self._json(503, {"code": "age_check_unavailable", "error": "ตรวจสอบข้อจำกัดอายุของวิดีโอไม่ได้ ลองใหม่อีกครั้ง"})
                 # Use search-result or previously queued metadata immediately without a network lookup.
                 cached = meta_cached(vid)
