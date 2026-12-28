@@ -4,6 +4,10 @@
   if (!room || room === "host") return;
   let summaryOpen = false, summaryWanted = false, summaryWantedPage = 0;
   let summaryCloseHandler = null, summaryPageHandler = null;
+  const nameKey = "fak.name." + room;
+  const anonymousKey = "fak.anonymous." + room;
+  const isAnonymous = () => localStorage.getItem(anonymousKey) === "1";
+  const guestName = () => localStorage.getItem(nameKey) || localStorage.getItem("fak.name") || "";
   const cid = () => localStorage.getItem("fs.clientId") || "";
   const el = (tag, cls, text, parent) => {
     const e = document.createElement(tag); e.className = cls || ""; e.textContent = text || "";
@@ -22,7 +26,7 @@
     if (!r.ok) { const error = new Error(j.error); error.data = j; throw error; }
     return j;
   };
-  const args = (extra) => ({ room, clientId: cid(), name: localStorage.getItem("fak.name") || "", ...extra });
+  const args = (extra) => ({ room, clientId: cid(), name: isAnonymous() ? window.t("ไม่ระบุตัวตน") : guestName(), anonymous: isAnonymous(), ...extra });
   const requestSummaryDisplay = async (on, page) => {
     const token = localStorage.getItem((host ? "fs.hostToken." : "fs.admin.") + room) || "";
     const result = await post("/fs/host/summary-display", { room, token, on, ...(page == null ? {} : { page }) });
@@ -427,8 +431,21 @@
     const nameField = el("label", "fak-message-field", "", messageFields);
     el("span", "fak-message-label", "ชื่อเล่น", nameField);
     const name = el("input", "", "", nameField); name.placeholder = "ใส่ชื่อที่อยากให้แสดง"; name.maxLength = 24;
-    name.value = localStorage.getItem("fak.name") || "";
-    name.oninput = () => localStorage.setItem("fak.name", name.value.trim());
+    name.value = isAnonymous() ? window.t("ไม่ระบุตัวตน") : guestName();
+    name.disabled = isAnonymous();
+    name.oninput = () => {
+      const value = name.value.trim().slice(0, 24);
+      localStorage.setItem(nameKey, value);
+      localStorage.setItem("fak.name", value);
+      localStorage.setItem(anonymousKey, "0");
+      window.dispatchEvent(new CustomEvent("faksong:guest-name", { detail: { name: value, anonymous: false, room } }));
+    };
+    window.addEventListener("faksong:guest-name", (event) => {
+      if (event.detail?.room === room && document.activeElement !== name) {
+        name.value = event.detail.anonymous ? window.t("ไม่ระบุตัวตน") : event.detail.name || "";
+        name.disabled = !!event.detail.anonymous;
+      }
+    });
     const messageField = el("label", "fak-message-field", "", messageFields);
     el("span", "fak-message-label", "ข้อความ", messageField);
     const msg = el("textarea", "", "", messageField); msg.placeholder = "เช่น เพลงนี้ให้คนชื่อ..."; msg.maxLength = 120; msg.rows = 3;

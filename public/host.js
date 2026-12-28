@@ -722,7 +722,7 @@
       ${num !== undefined && num !== "" ? `<div class="num">${num}</div>` : ""}
       <img src="${esc(it.thumb)}" alt="" loading="lazy">
       <div class="meta"><div class="title">${esc(it.title)}</div>
-        <div class="queue-song-details"><div class="sub">${esc(it.author)}${it.duration != null ? '<span class="sep"></span>' + fmt(it.duration) : ""}</div>${extra || ""}</div></div>
+        <div class="queue-song-details"><div class="sub">${esc(it.author)}${it.duration != null ? '<span class="sep"></span>' + fmt(it.duration) : ""}${it.byName ? '<span class="sep"></span>' + window.t("ขอโดย") + " " + esc(it.byName) : ""}</div>${extra || ""}</div></div>
     </div>`;
   }
 
@@ -811,14 +811,14 @@
     const signature = JSON.stringify([
       document.documentElement.lang,
       S.accepting !== false,
-      history.map((it) => [it.videoId, it.title, it.author, it.playedAt, it.thumb, it.duration]),
+      history.map((it) => [it.videoId, it.title, it.author, it.byName, it.playedAt, it.thumb, it.duration]),
     ]);
     if (signature === playedHistorySignature) return;
     const scrollTop = list.scrollTop;
     list.innerHTML = history.length
       ? history.map((it) => {
           const playedAt = it.playedAt ? new Date(it.playedAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-          return `<article class="played-item"><img class="played-cover" src="${esc(it.thumb || "")}" alt="" loading="lazy"><div class="played-meta"><span class="played-title">${esc(it.title)}</span><span class="played-sub">${esc(it.author || "")}${playedAt ? `<span class="sep"></span>${esc(playedAt)}` : ""}</span></div><button class="history-requeue" data-requeue="${esc(it.videoId)}" data-title="${esc(it.title)}" data-author="${esc(it.author)}" data-duration="${esc(it.duration ?? "")}" data-thumb="${esc(it.thumb)}" ${S.accepting === false ? "disabled" : ""}>${window.t("เพิ่มไปยังคิว")}</button></article>`;
+          return `<article class="played-item"><img class="played-cover" src="${esc(it.thumb || "")}" alt="" loading="lazy"><div class="played-meta"><span class="played-title">${esc(it.title)}</span><span class="played-sub">${esc(it.author || "")}${it.byName ? '<span class="sep"></span>' + window.t("ขอโดย") + " " + esc(it.byName) : ""}${playedAt ? `<span class="sep"></span>${esc(playedAt)}` : ""}</span></div><button class="history-requeue" data-requeue="${esc(it.videoId)}" data-title="${esc(it.title)}" data-author="${esc(it.author)}" data-duration="${esc(it.duration ?? "")}" data-thumb="${esc(it.thumb)}" ${S.accepting === false ? "disabled" : ""}>${window.t("เพิ่มไปยังคิว")}</button></article>`;
         }).join("")
       : `<p class="played-empty">${window.t("ยังไม่มีประวัติเพลง")}</p>`;
     list.scrollTop = Math.min(scrollTop, Math.max(0, list.scrollHeight - list.clientHeight));

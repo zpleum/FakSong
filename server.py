@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from cryptography.fernet import Fernet, InvalidToken
 import qrcode
 import qrcode.image.svg
 
@@ -34,7 +35,10 @@ import fak
 
 BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = BASE_DIR / "public"
-ROOMS_FILE = BASE_DIR / "rooms.json"
+ROOMS_FILE = Path(os.environ.get("FAKSONG_ROOMS_FILE") or BASE_DIR / "rooms.json")
+ROOMS_FORMAT = b"FakSong encrypted rooms v1\n"
+YOUTUBE_API_KEY = os.environ.get("FAKSONG_YOUTUBE_API_KEY", "").strip()
+ROOMS_ENCRYPTION_KEY = os.environ.get("FAKSONG_ENCRYPTION_KEY", "").strip().encode("ascii")
 
 HOST = os.environ.get("FAKSONG_HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", os.environ.get("FAKSONG_PORT", "8080")))
@@ -67,6 +71,11 @@ LYRICS_CACHE_TTL = 6 * 60 * 60
 LYRICS_CANDIDATES_CACHE_TTL = 30 * 60
 LYRICS_MISS_CACHE_TTL = 2 * 60
 LYRICS_UA = "FakSong/1.0 (https://github.com/zpleum/FakSong)"
+AGE_LOCK = threading.Lock()
+AGE_CACHE = {}
+AGE_CHECK_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="youtube-age")
+AGE_CACHE_TTL = 6 * 60 * 60
+AGE_UNKNOWN_TTL = 10
 
 
 
@@ -1383,6 +1392,8 @@ def touch_admin(room: dict, token: str, page_id: str, name: str, device: str) ->
     expire_admin_sessions(room)
     now = time.time()
     with room["cond"]:
+        if key not in room.get("admins", {}):
+            return False
         departing = room.setdefault("admin_departing", {})
         page_marks = departing.get(key, {})
         was_departing = page_id in page_marks
@@ -1443,6 +1454,19 @@ def leave_admin(room: dict, token: str, page_id: str) -> None:
     timer = threading.Timer(GUEST_LEAVE_GRACE, release)
     timer.daemon = True
     timer.start()
+
+
+def revoke_admin(room: dict, token: str) -> None:
+    key = _hash_token(token)
+    with room["cond"]:
+        room.setdefault("admins", {}).pop(key, None)
+        room.setdefault("admin_departing", {}).pop(key, None)
+        session = room.setdefault("admin_sessions", {}).pop(key, None)
+        if session:
+            record_admin_departure(room, session)
+        room["seq"] += 1
+        room["cond"].notify_all()
+    schedule_save()
 
 
 def expire_admin_sessions(room: dict) -> None:
@@ -1513,6 +1537,7 @@ def decorated(item: dict, viewer: str) -> dict:
         "thumb": item["thumb"],
         "art": item.get("art") or item["thumb"],
         "duration": item["duration"],
+        "byName": item.get("byName", ""),
         "mine": bool(viewer) and item.get("by") == viewer,
     }
 
@@ -1584,21 +1609,68 @@ def _dumpable():
     return out
 
 
-def save_rooms():
+def _rooms_cipher(create: bool = True) -> Fernet:
+    if ROOMS_ENCRYPTION_KEY:
+        try:
+            return Fernet(ROOMS_ENCRYPTION_KEY)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError("Invalid FAKSONG_ENCRYPTION_KEY; use a URL-safe Fernet key.") from exc
+    state_dir = Path(os.environ.get("FAKSONG_STATE_DIR") or Path.home() / ".faksong")
+    key_file = state_dir / "rooms.key"
     try:
+        key = key_file.read_bytes()
+    except FileNotFoundError:
+        if not create:
+            raise
+        state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        try:
+            with key_file.open("xb") as stream:
+                key = Fernet.generate_key()
+                stream.write(key)
+                stream.flush()
+                os.fsync(stream.fileno())
+            if os.name == "posix":
+                os.chmod(key_file, 0o600)
+        except FileExistsError:
+            key = key_file.read_bytes()
+    try:
+        return Fernet(key)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError(f"Invalid FakSong room-encryption key: {key_file}") from exc
+
+
+def save_rooms() -> bool:
+    try:
+        ROOMS_FILE.parent.mkdir(parents=True, exist_ok=True)
         tmp = ROOMS_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(_dumpable()), encoding="utf-8")
+        encrypted = _rooms_cipher().encrypt(json.dumps(_dumpable()).encode("utf-8"))
+        tmp.write_bytes(ROOMS_FORMAT + encrypted)
         os.chmod(tmp, 0o600)
         tmp.replace(ROOMS_FILE)
-    except Exception:  # noqa: BLE001
-        pass
+        return True
+    except Exception as exc:  # noqa: BLE001
+        print(f"[rooms] encrypted save failed: {type(exc).__name__}: {exc}")
+        return False
 
 
 def load_rooms():
     try:
-        data = json.loads(ROOMS_FILE.read_text(encoding="utf-8"))
-    except Exception:  # noqa: BLE001
+        raw = ROOMS_FILE.read_bytes()
+    except FileNotFoundError:
         return
+    legacy_plaintext = not raw.startswith(ROOMS_FORMAT)
+    if legacy_plaintext:
+        data = json.loads(raw.decode("utf-8"))
+    else:
+        try:
+            payload = _rooms_cipher(create=False).decrypt(raw[len(ROOMS_FORMAT):])
+        except (FileNotFoundError, InvalidToken) as exc:
+            raise RuntimeError(
+                "Cannot decrypt rooms.json. Restore the original FAKSONG_ENCRYPTION_KEY or rooms.key."
+            ) from exc
+        data = json.loads(payload.decode("utf-8"))
+    if not isinstance(data, dict):
+        raise RuntimeError("Invalid room data in rooms.json")
     for key, snap in data.items():
         room = new_room(snap["key"], snap.get("password", ""))
         room.update({k: v for k, v in snap.items() if k not in ("cond",)})
@@ -1622,6 +1694,9 @@ def load_rooms():
         if room["closed"]:
             room["closed_at"] = room.get("closed_at") or time.time()
         ROOMS[key] = room
+    if legacy_plaintext:
+        if not save_rooms():
+            raise RuntimeError("Could not encrypt legacy rooms.json; room data remains unchanged.")
 
 
 # --------------------------------------------------------------------------- #
@@ -1670,9 +1745,10 @@ def yt_search(query: str, limit: int = 12, timeout: float = 12) -> list:
     data = json.loads(m.group(1))
 
     found, seen = [], set()
+    candidate_limit = min(max(limit * 2, limit + 6), 40)
 
     def walk(node):
-        if len(found) >= limit:
+        if len(found) >= candidate_limit:
             return
         if isinstance(node, dict):
             vr = node.get("videoRenderer")
@@ -1708,7 +1784,153 @@ def yt_search(query: str, limit: int = 12, timeout: float = 12) -> list:
                 walk(value)
 
     walk(data)
-    return found
+    if not found:
+        return found
+
+    # Screen age gates in parallel so one search result page does not stall on
+    # serial video checks. A confirmed age-restricted result is never shown;
+    # direct submissions below fail closed if the check cannot complete.
+    statuses = _youtube_age_batch([item["videoId"] for item in found], min(4.0, timeout)) if YOUTUBE_API_KEY else None
+    unresolved = [item["videoId"] for item in found if statuses is None or statuses.get(item["videoId"]) is None]
+    futures = {vid: AGE_CHECK_POOL.submit(_video_age_status, vid, min(4.0, timeout), False)
+               for vid in unresolved}
+    deadline = time.monotonic() + min(3.0, max(0.5, timeout * 0.35))
+    results = []
+    for item in found:
+        vid = item["videoId"]
+        restricted = statuses.get(vid) if statuses is not None else None
+        if restricted is None:
+            future = futures.get(vid)
+            remaining = deadline - time.monotonic()
+            try:
+                restricted = future.result(timeout=max(0, remaining)) if future and remaining > 0 else None
+            except Exception:  # A transient check error is resolved again before enqueue.
+                restricted = None
+        if restricted is not True:
+            results.append(item)
+            if len(results) >= limit:
+                break
+    return results
+
+
+def _youtube_age_batch(video_ids: list, timeout: float = 5.0):
+    """Check up to fifty IDs in one YouTube Data API request; return None on API failure."""
+    ids = list(dict.fromkeys(vid for vid in video_ids if VIDEO_ID_RE.fullmatch(vid or "")))[:50]
+    if not ids or not YOUTUBE_API_KEY:
+        return {}
+    params = urllib.parse.urlencode({"part": "contentDetails", "id": ",".join(ids), "key": YOUTUBE_API_KEY})
+    req = urllib.request.Request(
+        "https://www.googleapis.com/youtube/v3/videos?" + params,
+        headers={"User-Agent": UA, "Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read(500_000).decode("utf-8", "replace"))
+    except Exception:  # noqa: BLE001
+        return None
+    statuses = {vid: None for vid in ids}
+    for item in payload.get("items") or []:
+        vid = item.get("id")
+        if vid in statuses:
+            rating = ((item.get("contentDetails") or {}).get("contentRating") or {}).get("ytRating")
+            statuses[vid] = rating == "ytAgeRestricted"
+    with AGE_LOCK:
+        now = time.time()
+        for vid, status in statuses.items():
+            if status is not None:
+                AGE_CACHE[vid] = (now, status)
+    return statuses
+
+
+def _video_age_status(video_id: str, timeout: float = 5.0, use_api: bool = True):
+    """Return True for age restricted, False for verified playable, or None if unknown."""
+    now = time.time()
+    with AGE_LOCK:
+        cached = AGE_CACHE.get(video_id)
+        if cached and now - cached[0] < (AGE_CACHE_TTL if cached[1] is not None else AGE_UNKNOWN_TTL):
+            return cached[1]
+
+    status = None
+    if YOUTUBE_API_KEY and use_api:
+        try:
+            params = urllib.parse.urlencode({"part": "contentDetails", "id": video_id, "key": YOUTUBE_API_KEY})
+            req = urllib.request.Request(
+                "https://www.googleapis.com/youtube/v3/videos?" + params,
+                headers={"User-Agent": UA, "Accept": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                payload = json.loads(resp.read(200_000).decode("utf-8", "replace"))
+            items = payload.get("items") or []
+            if items and items[0].get("id") == video_id:
+                rating = ((items[0].get("contentDetails") or {}).get("contentRating") or {}).get("ytRating")
+                status = rating == "ytAgeRestricted"
+            elif not payload.get("error"):
+                # An ID absent from a successful videos.list result is unavailable,
+                # so keep it unknown and let the watch-page check try as a fallback.
+                status = None
+        except Exception:  # noqa: BLE001
+            status = None
+
+    if status is None:
+        try:
+            req = urllib.request.Request(
+                f"https://www.youtube.com/watch?v={video_id}&hl=en",
+                headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1"},
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                html = resp.read(2_500_000).decode("utf-8", "replace")
+            if re.search(r'<meta[^>]+(?:property|name)=["\'](?:og:restrictions:age|rating)["\'][^>]+content=["\'](?:18\+|adult)["\']', html, re.I):
+                status = True
+            else:
+                marker = "var ytInitialPlayerResponse = "
+                index = html.find(marker)
+                if index >= 0:
+                    start = html.find("{", index + len(marker))
+                    if start >= 0:
+                        player, _ = json.JSONDecoder().raw_decode(html[start:])
+                        playability = player.get("playabilityStatus") or {}
+                        details = player.get("videoDetails") or {}
+                        reason = " ".join((playability.get("reason") or "", json.dumps(playability.get("messages") or [])))
+                        status_value = playability.get("status")
+                        rating = (details.get("contentRating") or {}).get("ytRating")
+                        if rating == "ytAgeRestricted" or status_value == "AGE_CHECK_REQUIRED" or (
+                            status_value == "LOGIN_REQUIRED" and re.search(r"age|birth|verify", reason, re.I)
+                        ) or any(tag in html.lower() for tag in ("ageverificationrequired", "age_check_required", "desktoplegacyagegatereason")):
+                            status = True
+                        elif status_value == "OK" and details.get("videoId") == video_id:
+                            status = False
+        except Exception:  # noqa: BLE001
+            status = None
+
+    with AGE_LOCK:
+        if len(AGE_CACHE) > 4096:
+            AGE_CACHE.clear()
+        AGE_CACHE[video_id] = (time.time(), status)
+    return status
+
+
+def _verified_age_safe(items: list, timeout: float = 3.0) -> list:
+    """Keep only videos positively verified as playable, for automatic playback paths."""
+    unique = {item.get("videoId"): item for item in items if VIDEO_ID_RE.fullmatch(item.get("videoId") or "")}
+    statuses = _youtube_age_batch(list(unique), min(4.0, timeout)) if YOUTUBE_API_KEY else None
+    unresolved = [vid for vid in unique if statuses is None or statuses.get(vid) is None]
+    futures = {vid: AGE_CHECK_POOL.submit(_video_age_status, vid, min(4.0, timeout), False) for vid in unresolved}
+    deadline = time.monotonic() + timeout
+    safe = []
+    for item in items:
+        vid = item.get("videoId")
+        future = futures.get(vid)
+        remaining = deadline - time.monotonic()
+        if statuses is not None and statuses.get(vid) is not None:
+            if statuses.get(vid) is False:
+                safe.append(item)
+        elif future and remaining > 0:
+            try:
+                if future.result(timeout=remaining) is False:
+                    safe.append(item)
+            except Exception:  # noqa: BLE001
+                continue
+    return safe
 
 
 def extract_video_id(url: str):
@@ -1849,7 +2071,7 @@ def enrich_item(room: dict, item: dict) -> None:
     threading.Thread(target=work, daemon=True).start()
 
 
-def make_item(info: dict, client_id: str) -> dict:
+def make_item(info: dict, client_id: str, name: str = "") -> dict:
     return {
         "id": secrets.token_urlsafe(6),
         "videoId": info["videoId"],
@@ -1859,6 +2081,7 @@ def make_item(info: dict, client_id: str) -> dict:
         "art": info.get("art") or info.get("thumb"),
         "duration": info.get("duration"),
         "by": client_id,
+        "byName": _clean_str(name, 24),
         "at": time.time(),
     }
 
@@ -2001,12 +2224,13 @@ def find_next_song(seed: dict, history: list):
     played_titles = {_title_key(h["title"]) for h in history} - {""}
 
     def usable(results):
-        return [
+        candidates = [
             r for r in results
             if r["videoId"] not in played_ids
             and _title_key(r["title"]) not in played_titles
             and AUTO_MIN_SECS <= (r.get("duration") or 0) <= AUTO_MAX_SECS
         ]
+        return _verified_age_safe(candidates, timeout=3.0)
 
     pool, seen = [], set()
     for name, source in (("radio", yt_radio), ("mix", yt_mix)):
@@ -2084,7 +2308,7 @@ def recommendation_choices(seed: dict | None, excluded: set) -> list:
     results, seen = [], set(excluded)
 
     def collect(items):
-        for item in items:
+        for item in _verified_age_safe(items):
             vid = item.get("videoId")
             if (not vid or vid in seen or not item.get("title")
                     or not AUTO_MIN_SECS <= (item.get("duration") or 0) <= AUTO_MAX_SECS):
@@ -2269,7 +2493,7 @@ def advance(room: dict) -> None:
     if current:
         played = room.setdefault("played", [])
         if not played or played[-1].get("id") != current.get("id"):
-            entry = {k: current.get(k) for k in ("id", "videoId", "title", "author", "thumb", "duration", "by")}
+            entry = {k: current.get(k) for k in ("id", "videoId", "title", "author", "thumb", "duration", "by", "byName")}
             entry["playedAt"] = time.time()
             played.append(entry)
             del played[:-50]
@@ -2408,37 +2632,52 @@ class Handler(BaseHTTPRequestHandler):
             return {}
         return json.loads(self.rfile.read(length).decode("utf-8", "replace") or "{}")
 
-    def _cookie_token(self, room: dict) -> str:
-        name = "fs_" + hashlib.sha256(room["key"].encode("utf-8")).hexdigest()[:12]
+    def _cookie_token(self, room: dict, role: str) -> str:
+        room_hash = hashlib.sha256(room["key"].encode("utf-8")).hexdigest()[:12]
+        names = (f"fs_{room_hash}_{role}", f"fs_{room_hash}")
+        cookies = {}
         for part in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = part.strip().partition("=")
-            if k == name and v:
-                return urllib.parse.unquote(v)
+            if k in names and v:
+                cookies[k] = urllib.parse.unquote(v)
+        for name in names:
+            if cookies.get(name):
+                return cookies[name]
         return ""
 
-    def _token(self, room: dict, explicit: str = "") -> str:
-        return explicit or self._cookie_token(room)
+    def _token(self, room: dict, explicit: str = "", role: str = "") -> str:
+        return explicit or self._cookie_token(room, role)
 
     def _is_host(self, room: dict, token: str = "") -> bool:
-        token = self._token(room, token)
+        token = self._token(room, token, "host")
         return bool(token) and secrets.compare_digest(
             _hash_token(token), room.get("host_token_hash") or ""
         )
 
     def _is_admin(self, room: dict, token: str = "") -> bool:
-        token = self._token(room, token)
+        token = self._token(room, token, "admin")
         return bool(token) and _hash_token(token) in (room.get("admins") or {})
 
     def _is_staff(self, room: dict, token: str = "") -> bool:
         return self._is_host(room, token) or self._is_admin(room, token)
 
     @staticmethod
-    def _set_auth_cookie(room_key_name: str, raw: str) -> str:
-        name = "fs_" + hashlib.sha256(room_key_name.encode("utf-8")).hexdigest()[:12]
+    def _auth_cookie_name(room_key_name: str, role: str) -> str:
+        room_hash = hashlib.sha256(room_key_name.encode("utf-8")).hexdigest()[:12]
+        return f"fs_{room_hash}_{role}"
+
+    @classmethod
+    def _set_auth_cookie(cls, room_key_name: str, raw: str, role: str) -> str:
+        name = cls._auth_cookie_name(room_key_name, role)
         return (
             f"{name}={urllib.parse.quote(raw)}; Path=/; Max-Age=1209600; "
-            "HttpOnly; Secure; SameSite=Lax"
+            "HttpOnly; Secure; SameSite=Strict"
         )
+
+    @classmethod
+    def _clear_auth_cookie(cls, room_key_name: str, role: str) -> str:
+        name = cls._auth_cookie_name(room_key_name, role)
+        return f"{name}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"
 
     # ---- GET ------------------------------------------------------------- #
 
@@ -2637,6 +2876,11 @@ class Handler(BaseHTTPRequestHandler):
                 vid = body.get("videoId", "")
                 if not isinstance(vid, str) or not VIDEO_ID_RE.fullmatch(vid):
                     return self._json(400, {"error": "ไม่พบเพลงที่เลือก"})
+                age_status = _video_age_status(vid, timeout=5.0)
+                if age_status is True:
+                    return self._json(403, {"code": "age_restricted", "error": "วิดีโอนี้ถูกจำกัดอายุและเพิ่มเข้าห้องไม่ได้"})
+                if age_status is None:
+                    return self._json(503, {"code": "age_check_unavailable", "error": "ตรวจสอบข้อจำกัดอายุของวิดีโอไม่ได้ ลองใหม่อีกครั้ง"})
                 info = {
                     "videoId": vid,
                     "title": _clean_str(body.get("title"), 200) or "YouTube video " + vid,
@@ -2679,6 +2923,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(409, {"code": "room_full", "error": "ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง"})
                 if not room.get("accepting", True):
                     return self._json(403, {"error": "ห้องปิดรับเพลงชั่วคราว"})
+                requester_name = "".join(
+                    ch for ch in str(body.get("name") or "")
+                    if ch >= " " and ch not in "<>\x7f"
+                ).strip()[:24]
+                if body.get("anonymous") is True and not is_staff:
+                    requester_name = "ไม่ระบุตัวตน"
+                if not is_staff and not requester_name:
+                    return self._json(400, {"error": "ตั้งชื่อผู้ฟังก่อนเพิ่มเพลง"})
                 info = None
                 vid = None
                 if body.get("url"):
@@ -2689,6 +2941,11 @@ class Handler(BaseHTTPRequestHandler):
                     vid = body["videoId"]
                 else:
                     return self._json(400, {"error": "ไม่มีเพลงให้เพิ่ม"})
+                age_status = _video_age_status(vid, timeout=5.0)
+                if age_status is True:
+                    return self._json(403, {"code": "age_restricted", "error": "วิดีโอนี้ถูกจำกัดอายุและเพิ่มเข้าห้องไม่ได้"})
+                if age_status is None:
+                    return self._json(503, {"code": "age_check_unavailable", "error": "ตรวจสอบข้อจำกัดอายุของวิดีโอไม่ได้ ลองใหม่อีกครั้ง"})
                 # Use search-result or previously queued metadata immediately without a network lookup.
                 cached = meta_cached(vid)
                 if not cached and body.get("title"):
@@ -2714,7 +2971,7 @@ class Handler(BaseHTTPRequestHandler):
                     }
                 if len(room["queue"]) >= MAX_QUEUE:
                     return self._json(413, {"error": "คิวเต็มแล้ว"})
-                item = make_item(info, client_id)
+                item = make_item(info, client_id, requester_name)
                 with room["cond"]:
                     if not room.get("accepting", True):
                         return self._json(403, {"error": "ห้องปิดรับเพลงชั่วคราว"})
@@ -2904,7 +3161,7 @@ class Handler(BaseHTTPRequestHandler):
                         "cmdSeq": room["cmd_seq"],
                         "joinUrl": f"{self._public_origin()}{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}",
                     },
-                    cookies=[self._set_auth_cookie(room["key"], host_raw)],
+                    cookies=[self._set_auth_cookie(room["key"], host_raw, "host")],
                 )
 
             if path == "/fs/host/move":
@@ -3142,6 +3399,14 @@ class Handler(BaseHTTPRequestHandler):
                 leave_admin(room, token, page_id)
                 return self._json(200, "ok")
 
+            if path == "/fs/admin/logout":
+                room = get_room(body.get("room", ""))
+                token = body.get("token", "")
+                if not room or not self._is_admin(room, token):
+                    return self._json(401, {"error": "สิทธิ์ผู้ดูแลหมดอายุแล้ว"})
+                revoke_admin(room, token)
+                return self._json(200, {"ok": True}, cookies=[self._clear_auth_cookie(room["key"], "admin")])
+
             if path == "/fs/admin/login":
                 room = get_or_die(body.get("room", ""))
                 rl_tag = f"pw|{room['key']}"   # Share the same rate-limit bucket as room creation.
@@ -3157,7 +3422,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(
                     200,
                     {"token": token},
-                    cookies=[self._set_auth_cookie(room["key"], token)],
+                    cookies=[self._set_auth_cookie(room["key"], token, "admin")],
                 )
 
             if path == "/fs/admin/close":

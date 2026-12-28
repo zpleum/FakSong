@@ -71,6 +71,81 @@
   const segs = location.pathname.split("/").filter(Boolean);
   const roomIdx = segs.indexOf("r");
   const ROOM = decodeURIComponent(roomIdx >= 0 && segs[roomIdx + 1] ? segs[roomIdx + 1] : "");
+  const guestNameKey = "fak.name." + ROOM;
+  const guestAnonymousKey = "fak.anonymous." + ROOM;
+  let guestName = store.get(guestNameKey) || store.get("fak.name") || "";
+  let guestAnonymous = store.get(guestAnonymousKey) === "1";
+  const cleanGuestName = (value) => String(value || "").replace(/[\x00-\x1f\x7f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 24);
+  function syncGuestName() {
+    const label = $("#guestNameLabel");
+    if (label) label.textContent = guestAnonymous ? window.t("ไม่ระบุตัวตน") : guestName || window.t("ตั้งชื่อ");
+    const button = $("#guestNameBtn");
+    if (button) {
+      button.title = guestName || guestAnonymous ? window.t("เปลี่ยนชื่อผู้ฟัง") : window.t("ตั้งชื่อผู้ฟัง");
+      button.setAttribute("aria-label", button.title);
+    }
+    const input = $("#guestNameInput");
+    if (input) {
+      if (document.activeElement !== input) input.value = guestAnonymous ? "" : guestName;
+      input.disabled = guestAnonymous;
+      input.required = !guestAnonymous;
+    }
+    const anonymousInput = $("#guestNameAnonymous");
+    if (anonymousInput) anonymousInput.checked = guestAnonymous;
+  }
+  function saveGuestName(value, anonymous = false) {
+    guestAnonymous = !!anonymous;
+    if (!guestAnonymous) guestName = cleanGuestName(value);
+    store.set(guestNameKey, guestName);
+    store.set("fak.name", guestName);
+    store.set(guestAnonymousKey, guestAnonymous ? "1" : "0");
+    syncGuestName();
+    window.dispatchEvent(new CustomEvent("faksong:guest-name", { detail: { name: guestName, anonymous: guestAnonymous, room: ROOM } }));
+  }
+  const guestNameDialog = $("#guestNameDialog");
+  function openGuestNameDialog() {
+    if (!guestNameDialog || guestNameDialog.open) return;
+    syncGuestName();
+    $("#guestNameClose").hidden = !guestName && !guestAnonymous;
+    $("#guestNameCancel").hidden = !guestName && !guestAnonymous;
+    guestNameDialog.showModal();
+    requestAnimationFrame(() => (guestAnonymous ? $("#guestNameAnonymous") : $("#guestNameInput")).focus());
+  }
+  $("#guestNameBtn").onclick = openGuestNameDialog;
+  $("#guestNameClose").onclick = () => window.FakUI.closeDialog(guestNameDialog);
+  $("#guestNameCancel").onclick = () => window.FakUI.closeDialog(guestNameDialog);
+  guestNameDialog.addEventListener("cancel", (event) => {
+    if (!guestName && !guestAnonymous) event.preventDefault();
+  });
+  guestNameDialog.addEventListener("click", (event) => {
+    if (event.target === guestNameDialog && (guestName || guestAnonymous)) window.FakUI.closeDialog(guestNameDialog);
+  });
+  $("#guestNameAnonymous").onchange = () => {
+    const input = $("#guestNameInput");
+    const anonymous = $("#guestNameAnonymous").checked;
+    input.disabled = anonymous;
+    input.value = anonymous ? "" : guestName;
+    input.required = !input.disabled;
+    if (!input.disabled) input.focus();
+  };
+  $("#guestNameForm").onsubmit = (event) => {
+    event.preventDefault();
+    const value = cleanGuestName($("#guestNameInput").value);
+    const anonymous = $("#guestNameAnonymous").checked;
+    if (!anonymous && !value) return $("#guestNameInput").focus();
+    saveGuestName(value, anonymous);
+    window.FakUI.closeDialog(guestNameDialog);
+  };
+  window.addEventListener("faksong:guest-name", (event) => {
+    if (event.detail?.room === ROOM) {
+      guestName = cleanGuestName(event.detail.name);
+      guestAnonymous = !!event.detail.anonymous;
+      store.set(guestNameKey, guestName);
+      store.set(guestAnonymousKey, guestAnonymous ? "1" : "0");
+      syncGuestName();
+    }
+  });
+  syncGuestName();
   let S = null;
   let adminToken = store.get("fs.admin." + ROOM) || "";
   let adminPresenceSource = null;
@@ -275,7 +350,12 @@
 
   async function addSong(payload, allowDuplicate = false) {
     try {
-      return await api("/fs/add", { ...roomIdentity(), token: adminToken, ...payload, allowDuplicate });
+      if (!guestName && !guestAnonymous) {
+        openGuestNameDialog();
+        throw new Error("ตั้งชื่อผู้ฟังก่อนเพิ่มเพลง");
+      }
+      return await api("/fs/add", { ...roomIdentity(), token: adminToken,
+        name: guestAnonymous ? window.t("ไม่ระบุตัวตน") : guestName, anonymous: guestAnonymous, ...payload, allowDuplicate });
     } catch (error) {
       if (!error.data?.duplicate || allowDuplicate) throw error;
       const match = error.data.match || {};
@@ -359,7 +439,7 @@
       ${num !== undefined && num !== "" ? `<div class="num">${num}</div>` : ""}
       <img src="${esc(it.thumb)}" alt="" loading="lazy">
       <div class="meta"><div class="title">${esc(it.title)}</div>
-        <div class="sub">${it.mine ? '<span class="by">ของคุณ</span><span class="sep"></span>' : ""}${esc(it.author)}${it.duration != null ? '<span class="sep"></span>' + fmt(it.duration) : ""}</div></div>
+        <div class="sub">${it.mine ? '<span class="by">ของคุณ</span><span class="sep"></span>' : ""}${esc(it.author)}${it.duration != null ? '<span class="sep"></span>' + fmt(it.duration) : ""}${it.byName ? '<span class="sep"></span>' + window.t("ขอโดย") + " " + esc(it.byName) : ""}</div></div>
       ${extra ? (queueRow ? `<div class="song-footer">${extra}</div>` : extra) : ""}</div>`;
   }
 
@@ -966,9 +1046,9 @@
     $("#adminBtn").classList.toggle("on", !!adminToken);
     render();
   }
-  function stopAdminPresence() {
+  function stopAdminPresence(notifyServer = true) {
     const token = adminPresenceToken;
-    if (token && ROOM) {
+    if (notifyServer && token && ROOM) {
       const body = JSON.stringify({ room: ROOM, token, pageId: roomPageId });
       let sent = false;
       try { sent = navigator.sendBeacon?.("/fs/admin/leave", new Blob([body], { type: "application/json" })); } catch (_) {}
@@ -1053,10 +1133,18 @@
       $("#adminPw").select();
     }
   };
-  $("#adminOut").onclick = () => {
-    stopAdminPresence();
-    setAdmin("");
-    toast("ออกจากโหมดผู้ดูแลแล้ว", "ok");
+  $("#adminOut").onclick = async () => {
+    const token = adminToken;
+    try {
+      await api("/fs/admin/logout", { room: ROOM, token });
+      stopAdminPresence(false);
+      setAdmin("");
+      toast("ออกจากโหมดผู้ดูแลแล้ว", "ok");
+    } catch (error) {
+      stopAdminPresence();
+      setAdmin("");
+      toast(error.message, "err");
+    }
   };
 
   $("#adminAccept").addEventListener("click", async () => {
@@ -1205,6 +1293,7 @@
     $("#guest").classList.remove("hidden");
     $("#hostBtn").classList.remove("hidden");
     $("#adminBtn").classList.remove("hidden");
+    if (!guestName && !guestAnonymous) setTimeout(openGuestNameDialog, 120);
     setAdmin(adminToken);
     if (adminToken) {
       try {

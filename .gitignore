@@ -1,5 +1,7 @@
 # Runtime room state and Python artifacts
 rooms.json
+rooms.json.tmp
+rooms.key
 songs.txt
 __pycache__/
 *.py[cod]

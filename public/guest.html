@@ -49,6 +49,7 @@
           <button class="langbtn" type="button" id="roomBtn"><span id="roomNameLbl"></span><svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg></button>
           <div class="langmenu hidden ui-popup-surface" id="roomMenu"><div class="roomname" id="roomFullName"></div></div>
         </div>
+        <button class="guest-name-btn" id="guestNameBtn" type="button" title="ตั้งชื่อผู้ฟัง"><svg class="ic" aria-hidden="true"><use href="#i-user"></use></svg><span id="guestNameLabel">ตั้งชื่อ</span></button>
         <span id="langSlot"></span>
         <button class="leavebtn" id="btnLeaveRoom" title="ออกห้อง" aria-label="ออกห้อง"><svg class="ic"><use href="#i-exit"></use></svg></button>
       </div>
@@ -189,6 +190,18 @@
           <button type="button" data-admin-offset="1" title="Shift + คลิก เพื่อปรับ 0.1 วินาที"><strong>+1s</strong><span>ช้าลง</span></button>
         </div></div>
         <div class="sync-footer"><button type="button" data-admin-offset="reset">คืนค่าเดิม</button><button type="button" data-close-admin-dialog>เสร็จสิ้น</button></div>
+      </section>
+    </dialog>
+    <dialog class="ui-dialog-backdrop guest-name-dialog" id="guestNameDialog" aria-labelledby="guestNameTitle">
+      <section class="ui-dialog guest-name-card">
+        <header class="ui-dialog-head"><div class="guest-name-heading"><h2 id="guestNameTitle">ตั้งชื่อผู้ฟัง</h2><p class="guest-name-description">ชื่อจะแสดงข้างเพลงและข้อความของคุณ</p></div>
+          <button type="button" class="ui-dialog-close" id="guestNameClose" aria-label="ปิดหน้าต่าง" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+        <form id="guestNameForm" class="guest-name-form">
+          <label for="guestNameInput">ชื่อที่แสดงในห้อง</label>
+          <input id="guestNameInput" type="text" maxlength="24" minlength="1" autocomplete="nickname" placeholder="เช่น แพรว" required>
+          <label class="guest-name-anonymous" for="guestNameAnonymous"><input id="guestNameAnonymous" type="checkbox"><span><strong>ไม่ระบุตัวตน</strong><small>แสดงชื่อเป็น “ผู้ฟังไม่ระบุตัวตน”</small></span></label>
+          <div class="ui-dialog-actions"><button type="button" class="ui-dialog-secondary" id="guestNameCancel" hidden>ยกเลิก</button><button type="submit" class="ui-dialog-primary">บันทึกชื่อ</button></div>
+        </form>
       </section>
     </dialog>
 

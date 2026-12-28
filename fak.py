@@ -3,6 +3,12 @@ import time
 from collections import Counter
 
 EMOJI = ["❤️", "🔥", "😂", "👏", "🥹", "🎉"]
+
+
+def clean_name(value):
+    return "".join(ch for ch in str(value or "") if ch >= " " and ch not in "<>\x7f").strip()[:24]
+
+
 def data(room):
     d = room.setdefault("fak", {})
     # Fill in missing keys for rooms saved by older versions.
@@ -15,6 +21,8 @@ def data(room):
 def added(room, item):
     d = data(room)
     d["req"][item["by"]] = d["req"].get(item["by"], 0) + 1
+    if item.get("by") and item.get("byName"):
+        d["names"][item["by"]] = clean_name(item["byName"])
 
 def handle(h, path, q, get_room, bump, advance, online):
     act = path.rsplit("/", 1)[-1]
@@ -26,10 +34,13 @@ def handle(h, path, q, get_room, bump, advance, online):
     cid = str(q.get("clientId", ""))[:64]
     with room["cond"]:
         d = data(room)
+        anonymous = q.get("anonymous") is True
         if cid:
             room["seen"][cid] = time.time()
-        if cid and q.get("name"):
-            d["names"][cid] = str(q["name"]).strip()[:24]
+        if cid and anonymous:
+            d["names"][cid] = "ไม่ระบุตัวตน"
+        elif cid and q.get("name"):
+            d["names"][cid] = clean_name(q["name"])
         who = lambda c: d["names"].get(c) or ("แขก " + c[:4] if c else "จอใหญ่")
 
         def push(**e):

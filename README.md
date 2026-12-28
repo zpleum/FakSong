@@ -60,7 +60,7 @@ FakSong ใช้ทีวีหรือคอมพิวเตอร์เป
 
 ### เริ่มใช้งานในเครื่อง
 
-ต้องใช้ Python 3.10 ขึ้นไป แพ็กเกจ Python ภายนอกมีเพียง <code>qrcode</code>
+ต้องใช้ Python 3.10 ขึ้นไป โดยติดตั้งแพ็กเกจจาก <code>requirements.txt</code>
 
 <pre><code>git clone https://github.com/zpleum/FakSong.git
 cd FakSong
@@ -94,7 +94,7 @@ python server.py</code></pre>
 เซิร์ฟเวอร์อ่านพอร์ตจาก <code>PORT</code> และ URL จาก <code>RENDER_EXTERNAL_URL</code> ให้อัตโนมัติ หากตั้ง <code>FAKSONG_PUBLIC_URL</code> เอง ให้ใช้ URL จริงของบริการ
 
 > [!NOTE]
-> ห้องและคิวถูกบันทึกใน <code>rooms.json</code> บน filesystem ของบริการ Render Free ซึ่งอาจถูกล้างเมื่อ restart หรือ deploy ใหม่ หากต้องการเก็บข้อมูลถาวร ให้ใช้ persistent disk หรือฐานข้อมูล
+> ห้องและคิวถูกเข้ารหัสไว้ใน <code>rooms.json</code> แต่ filesystem ของ Render Free อาจถูกล้างเมื่อ restart หรือ deploy ใหม่ หากต้องการเก็บข้อมูลถาวร ให้เก็บทั้งไฟล์ห้องและกุญแจบน persistent disk
 
 ### ตั้งค่าเซิร์ฟเวอร์
 
@@ -105,6 +105,10 @@ python server.py</code></pre>
 | <code>FAKSONG_PORT</code> | <code>8080</code> | พอร์ตสำรองเมื่อไม่มี <code>PORT</code> |
 | <code>FAKSONG_PUBLIC_URL</code> | ไม่กำหนด; ใช้ URL จาก Render หรือ host ที่เปิดเว็บ | URL สำหรับสร้างลิงก์ห้องและ QR บางส่วน |
 | <code>FAKSONG_BASE</code> | ว่าง | path prefix สำหรับติดตั้งใต้ path เช่น <code>/music</code> |
+| <code>FAKSONG_ROOMS_FILE</code> | <code>rooms.json</code> ข้าง <code>server.py</code> | ตำแหน่งไฟล์ข้อมูลห้องที่เข้ารหัส |
+| <code>FAKSONG_STATE_DIR</code> | <code>~/.faksong</code> | โฟลเดอร์เก็บกุญแจเข้ารหัสในเครื่อง |
+| <code>FAKSONG_ENCRYPTION_KEY</code> | ไม่กำหนด | กุญแจ Fernet แบบ URL-safe ที่กำหนดเองและใช้ซ้ำทุกครั้ง |
+| <code>FAKSONG_YOUTUBE_API_KEY</code> | ไม่กำหนด | API key เสริมสำหรับตรวจข้อจำกัดอายุ; หากไม่กำหนดจะตรวจจากหน้า YouTube |
 
 ### เส้นทางหลัก
 
@@ -129,8 +133,13 @@ rooms.json         Runtime room state (created automatically; ignored by Git)</c
 ### ความปลอดภัยและเครดิต
 
 - รหัสผ่านห้องจัดเก็บเป็น salted scrypt hash
-- โทเคน session จัดเก็บฝั่งเซิร์ฟเวอร์เป็น SHA-256 hash และส่งผ่านคุกกี้ HttpOnly, Secure และ SameSite
+- ข้อมูลห้องที่บันทึกลงดิสก์เข้ารหัสและตรวจสอบความถูกต้องด้วย Fernet; ข้อมูลห้องแบบเดิมจะถูกเข้ารหัสใหม่เมื่อเปิดเซิร์ฟเวอร์
+- โทเคนจอใหญ่และผู้ดูแลใช้คุกกี้แยกกัน และจัดเก็บฝั่งเซิร์ฟเวอร์เป็น SHA-256 hash
+- ผู้ฟังตั้งชื่อประจำห้องหรือเลือกแสดงเป็น “ไม่ระบุตัวตน” ได้ ชื่อนี้ใช้กับเพลงที่ขอและข้อความที่ส่งขึ้นจอ
+- ระบบซ่อนคลิปที่ยืนยันได้ว่าจำกัดอายุ และปฏิเสธการเพิ่มคลิปหากตรวจสอบอายุไม่สำเร็จ
 - มีการหน่วงการลองรหัสผ่านซ้ำ แนะนำให้ใช้ HTTPS เมื่อเผยแพร่สู่สาธารณะ
+- สำรองกุญแจเข้ารหัส `~/.faksong/rooms.key` ไว้ด้วย หรือกำหนด `FAKSONG_ENCRYPTION_KEY`; หากกุญแจหายจะถอดรหัส `rooms.json` ไม่ได้
+- หากใช้ดิสก์ถาวร ให้เก็บทั้งไฟล์ห้องและกุญแจไว้บนดิสก์นั้น; Render Free ไม่มีพื้นที่ถาวรสำหรับไฟล์เหล่านี้
 - FakSong พัฒนาต่อยอดจาก [WaterMusic โดย Tonwalter888](https://github.com/Tonwalter888/WaterMusic) ขอบคุณผู้พัฒนาต้นฉบับสำหรับแนวคิดและผลงานที่เป็นจุดเริ่มต้น
 
 เผยแพร่ภายใต้ [GNU GPL v3.0 หรือใหม่กว่า](./LICENSE)
@@ -206,6 +215,12 @@ FakSong reads the listening port from <code>PORT</code> and its public URL from 
 | <code>FAKSONG_PORT</code> | <code>8080</code> | Fallback listening port |
 | <code>FAKSONG_PUBLIC_URL</code> | Unset; falls back to Render URL or request host | Public URL for room links and some QR responses |
 | <code>FAKSONG_BASE</code> | Empty | Optional path prefix, such as <code>/music</code> |
+| <code>FAKSONG_ROOMS_FILE</code> | <code>rooms.json</code> next to <code>server.py</code> | Encrypted room-state file path |
+| <code>FAKSONG_STATE_DIR</code> | <code>~/.faksong</code> | Directory for the local room-encryption key |
+| <code>FAKSONG_ENCRYPTION_KEY</code> | Unset | Optional stable Fernet key for room encryption |
+| <code>FAKSONG_YOUTUBE_API_KEY</code> | Unset | Optional YouTube Data API key for age checks; public YouTube page checks are used without it |
+
+Create a stable Fernet key with <code>python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"</code> and save it as the <code>FAKSONG_ENCRYPTION_KEY</code> secret in your hosting service. If using a persistent disk, set <code>FAKSONG_ROOMS_FILE</code> and <code>FAKSONG_STATE_DIR</code> to paths on that disk.
 
 ### Routes
 
@@ -222,7 +237,11 @@ Rooms close automatically after the host screen has been disconnected for more t
 ### Security and attribution
 
 - Room passwords are stored as salted scrypt hashes.
-- Session tokens are stored server-side as SHA-256 hashes and delivered in HttpOnly, Secure, SameSite cookies.
+- Room state is encrypted and authenticated at rest with Fernet. Back up its matching key (`~/.faksong/rooms.key`) or set a stable `FAKSONG_ENCRYPTION_KEY`; losing the key makes saved rooms unreadable.
+- Persistent deployments must keep the encrypted room file and matching key across restarts. Render Free storage is ephemeral.
+- Host and admin sessions use separate HttpOnly, Secure, SameSite cookies; token hashes stay server-side.
+- Listener display names are scoped to a room; guests can show a name or choose the anonymous display label for submitted songs and messages.
+- Confirmed age-restricted videos are filtered from search and recommendations. New submissions are rejected if the age check cannot be completed.
 - Repeated password attempts are rate limited. HTTPS is recommended for public deployments.
 - FakSong builds on [WaterMusic by Tonwalter888](https://github.com/Tonwalter888/WaterMusic). Credit and thanks to the original project for its foundation and ideas.
 
