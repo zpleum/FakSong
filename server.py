@@ -70,7 +70,7 @@ LYRICS_CANDIDATES_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="l
 LYRICS_CACHE_TTL = 6 * 60 * 60
 LYRICS_CANDIDATES_CACHE_TTL = 30 * 60
 LYRICS_MISS_CACHE_TTL = 2 * 60
-LYRICS_UA = "FakSong/1.0 (https://github.com/zpleum/FakSong-fork)"
+LYRICS_UA = "FakSong/1.0 (https://github.com/zpleum/FakSong)"
 AGE_LOCK = threading.Lock()
 AGE_CACHE = {}
 AGE_CHECK_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="youtube-age")
@@ -712,7 +712,7 @@ def _lyrics_lyricsplus(track: dict):
     params = {"title": title, "artist": artist,
               "duration": str(int(track.get("duration") or 0))}
     raw = _lyrics_http("https://lyricsplus.binimum.org/v2/lyrics/get?" + urllib.parse.urlencode(params),
-                       headers={"X-Client-Package": "FakSong <https://github.com/zpleum/FakSong-fork>"})
+                       headers={"X-Client-Package": "FakSong <https://github.com/zpleum/FakSong>"})
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
@@ -740,7 +740,7 @@ def _lyrics_lrclib(track: dict):
     if duration:
         params["duration"] = str(duration)
     base = "https://lrclib.net/api/"
-    headers = {"User-Agent": "FakSong/1.0 (https://github.com/zpleum/FakSong-fork)"}
+    headers = {"User-Agent": "FakSong/1.0 (https://github.com/zpleum/FakSong)"}
     candidates = []
     exact_candidate = None
     try:
@@ -855,7 +855,7 @@ def _lyrics_liriqo_candidates(track: dict, *, full=False):
         params["duration"] = str(int(track["duration"]))
     url = "https://api.liriqo-alfarrizi.my.id/v1/lyrics?" + urllib.parse.urlencode(params)
     headers = {
-        "User-Agent": "FakSong/1.0 (+https://github.com/zpleum/FakSong-fork)",
+        "User-Agent": "FakSong/1.0 (+https://github.com/zpleum/FakSong)",
         "X-Client-ID": "faksong-lyrics-integration",
     }
     data = json.loads(_lyrics_http(url, timeout=12.0 if full else 7.0, headers=headers))
