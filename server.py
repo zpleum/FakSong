@@ -248,12 +248,35 @@ def _lyrics_clean_metadata(value: str) -> str:
     return re.sub(r"[\u200b-\u200f\u202a-\u202e\u2060\ufeff]", "", str(value or ""))
 
 
+def _lyrics_strip_video_labels(value: str) -> str:
+    """Remove karaoke and performance labels that are not part of the song title."""
+    value = re.sub(
+        r"(?i)^\s*(?:karaoke(?:\s+(?:version|track|instrumental))?|instrumental|"
+        r"backing[\s-]*track|sing[\s-]*along|minus[\s-]*one|คาราโอเกะ|カラオケ|노래방)"
+        r"\s*[-|｜:：–—]+\s*",
+        "", value,
+    )
+    marker = re.compile(
+        r"(?i)(?:^|[\s|｜:：–—-])(?:"
+        r"karaoke(?:\s+(?:version|track|instrumental))?|instrumental(?:\s+version)?|"
+        r"backing[\s-]*track|sing[\s-]*along|minus[\s-]*one|no[\s-]*vocals|"
+        r"without[\s-]*vocals|vocals?[\s-]*removed|คาราโอเกะ|ร้องตาม|"
+        r"ไม่มีเสียงร้อง|ดนตรี|カラオケ|伴奏|노래방)"
+        r"(?=\s|$|[-|｜:：–—])"
+    )
+    found = marker.search(value)
+    if found:
+        value = value[:found.start()]
+    return re.sub(r"\s+", " ", value).strip(" \t-–—|｜:：")
+
+
 def _lyrics_channel_is_brand(value: str) -> bool:
     channel = re.sub(
         r"(?i)\s*(?:-\s*)?(?:official\s+(?:channel|artist)|topic)\s*$", "", str(value or "")
     ).strip()
     return bool(re.search(
-        r"(?i)\b(?:official|records?|music|entertainment|grammy|label|channel|topic|studio|vevo|joox)\b"
+        r"(?i)\b(?:official|records?|music|entertainment|grammy|label|channel|topic|studio|vevo|joox|"
+        r"karaoke|sing\s+king)\b|oke\s+online"
         r"|จีเอ็มเอ็ม|แกรมมี่|บ็อกซ์|ยีนแล็บ|จีนี|what\s+the\s+duck|loveis|spicydisc|smallroom",
         channel,
     ))
@@ -294,6 +317,7 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
         content = match.group(1).strip()
         return " " if re.search(packaging, content) else match.group(0)
     title = re.sub(r"[\[(（【「『]([^\])）】」』]*)[\])）】」』]", strip_packaging, title)
+    title = _lyrics_strip_video_labels(title)
     title = re.sub(r"(?i)\s*[-|｜–—:]*\s*(?:official\s*(?:music\s*)?(?:video|audio|mv)|lyrics?(?:\s+video)?|เนื้อเพลง|เนื้อร้อง|karaoke|special\s+version)\s*[|｜]?\s*$", "", title)
     title = re.sub(r"\s+", " ", title).strip(" \t-–—|｜")
     channel = re.sub(r"(?i)\s*(?:-\s*)?(?:official\s+(?:channel|artist)|topic)\s*$", "", channel).strip()
