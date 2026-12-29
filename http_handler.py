@@ -154,6 +154,29 @@ class Handler(BaseHTTPRequestHandler):
         except ConnectionError:
             self.close_connection = True
 
+    def _error_page(self, status: int, code: str, title: str, message: str):
+        page = (
+            "<!doctype html><html lang=th><head><meta charset=utf-8>"
+            "<meta name=viewport content='width=device-width,initial-scale=1'>"
+            "<meta name=theme-color content='#0a0a0a'>"
+            f"<title>{title} — FakSong</title>"
+            "<link rel=icon type=image/svg+xml href='/favicon.svg'>"
+            "<link rel=stylesheet href='/style.css'></head>"
+            "<body class=invite-denied-page><main class='invite-denied-card error-page-card'>"
+            f"<div class=invite-denied-icon aria-hidden=true><span class=error-page-code>{code}</span></div>"
+            f"<h1>{title}</h1><p>{message}</p>"
+            f"<a class='btn' href='{BASE_PATH}/'>กลับหน้าแรก</a>"
+            "</main></body></html>"
+        ).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        self.wfile.write(page)
+        return
+
     @staticmethod
     def _auth_cookie_name(room_key_name: str, role: str) -> str:
         room_hash = hashlib.sha256(room_key_name.encode("utf-8")).hexdigest()[:12]
@@ -352,43 +375,24 @@ class Handler(BaseHTTPRequestHandler):
                 if room and invite and expected and secrets.compare_digest(invite, expected):
                     guest_path = f"{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}"
                     return self._redirect(guest_path, [self._guest_invite_cookie(room, invite)])
+                if not room:
+                    return self._error_page(404, "404", "ไม่พบห้องนี้", "ลิงก์ห้องนี้อาจไม่ถูกต้อง หรือห้องถูกปิดไปแล้ว")
                 if room and self._has_guest_invite(room):
                     return self._static("guest.html")
-                page = (
-                    "<!doctype html><html lang=th><head><meta charset=utf-8>"
-                    "<meta name=viewport content='width=device-width,initial-scale=1'>"
-                    "<meta name=theme-color content='#0a0a0a'>"
-                    "<title>สแกน QR เพื่อเข้าห้อง — FakSong</title>"
-                    "<link rel=icon type=image/svg+xml href='/favicon.svg'>"
-                    "<link rel=stylesheet href='/style.css'></head>"
-                    "<body class=invite-denied-page><main class=invite-denied-card>"
-                    "<div class=invite-denied-icon aria-hidden=true><svg viewBox='0 0 24 24'>"
-                    "<path d='M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14v2m0 3h2m-7 2h2'/>"
-                    "</svg></div>"
-                    "<h1>สแกน QR เพื่อเข้าห้อง</h1>"
-                    "<p>ลิงก์นี้ยังไม่มีคำเชิญจากห้องเพลง ขอให้เจ้าของห้องเปิด QR บนจอใหญ่ แล้วสแกนด้วยมือถือเพื่อเข้าร่วม</p>"
-                    f"<a class='btn' href='{BASE_PATH}/'>กลับหน้าแรก</a>"
-                    "</main></body></html>"
-                ).encode("utf-8")
-                self.send_response(403)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(page)))
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Referrer-Policy", "no-referrer")
-                self.end_headers()
-                self.wfile.write(page)
-                return
+                return self._error_page(403, "403", "สแกน QR เพื่อเข้าห้อง", "ลิงก์นี้ยังไม่มีคำเชิญจากห้องเพลง ขอให้เจ้าของห้องเปิด QR บนจอใหญ่ แล้วสแกนด้วยมือถือเพื่อเข้าร่วม")
             if path.startswith("/host/"):
                 return self._static("host.html")
             if path.startswith("/guide/"):
                 name = path[len("/guide/") :]
                 if re.fullmatch(r"[A-Za-z0-9._-]+", name or ""):
                     return self._static("guide/" + name)
-                return self._send(404, b"not found", "text/plain")
+                return self._error_page(404, "404", "ไม่พบหน้านี้", "ลิงก์นี้อาจไม่ถูกต้อง หรือหน้านี้ถูกย้ายไปแล้ว")
             if path in STATIC:
                 return self._static(STATIC[path])
 
-            return self._json(404, {"error": "not found"})
+            if path.startswith("/fs/"):
+                return self._json(404, {"error": "not found"})
+            return self._error_page(404, "404", "ไม่พบหน้านี้", "ลิงก์นี้อาจไม่ถูกต้อง หรือหน้านี้ถูกย้ายไปแล้ว")
         except RoomClosed as exc:
             return self._room_closed(str(exc))
         except ConnectionError:
@@ -1075,7 +1079,7 @@ class Handler(BaseHTTPRequestHandler):
     def _static(self, filename: str):
         file_path = PUBLIC_DIR / filename
         if not file_path.is_file():
-            return self._send(404, b"not found", "text/plain")
+            return self._error_page(404, "404", "ไม่พบหน้านี้", "ลิงก์นี้อาจไม่ถูกต้อง หรือหน้านี้ถูกย้ายไปแล้ว")
         body = file_path.read_bytes()
         if filename in ("index.html", "how-to.html", "sitemap.xml", "robots.txt"):
             origin = self._public_origin().encode("utf-8")

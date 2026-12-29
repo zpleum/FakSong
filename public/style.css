@@ -3133,6 +3133,8 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   border-radius: 20px;
 }
 .invite-denied-icon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.error-page-card .invite-denied-icon { width: auto; height: auto; min-width: 76px; padding: 9px 15px; border-radius: 16px; }
+.error-page-code { color: var(--accent-2); font-family: var(--font-ui, inherit); font-size: 24px; font-weight: 800; letter-spacing: .04em; line-height: 1.3; }
 .invite-denied-card h1 { margin: 0; font-size: clamp(23px, 5vw, 30px); line-height: 1.35; }
 .invite-denied-card > p { margin: 14px 0 24px; color: var(--muted); line-height: 1.75; }
 .invite-denied-card .btn { min-height: 46px; text-decoration: none; }
