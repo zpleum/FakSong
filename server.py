@@ -180,6 +180,10 @@ def new_room(key: str, password: str) -> dict:
         "admin_departing": {},
         "admin_events": [],
         "seen": {},          # clientId -> last seen
+        "guest_clients": {},  # room session id -> browser device id (in memory)
+        "guest_names": {},    # browser device id -> display name (in memory)
+        "kicked_guests": {},  # browser device id -> kick timestamp; cleared by scanning the current invite
+        "guest_rejoin_nonces": {},  # one-use QR scan proofs (in memory)
         "seq": 0,
         "cmd_seq": 0,
         "cmd_history": [],
@@ -262,6 +266,7 @@ def expire_guests(room: dict) -> None:
             room["seen"].pop(key, None)
             room.get("guest_pages", {}).pop(key, None)
             room.get("guest_departing", {}).pop(key, None)
+            room.get("guest_clients", {}).pop(key, None)
         if expired:
             room["seq"] += 1
             room["cond"].notify_all()
@@ -320,6 +325,7 @@ def leave_guest(room: dict, session_id: str, page_id: str, delay: float = GUEST_
             room["seen"].pop(session_id, None)
             room["guest_pages"].pop(session_id, None)
             room["guest_departing"].pop(session_id, None)
+            room.get("guest_clients", {}).pop(session_id, None)
         bump(room)
 
     timer = threading.Timer(delay, release)
@@ -338,6 +344,49 @@ def clean_presence_label(value, fallback: str, limit: int = 40) -> str:
     label = re.sub(r"[\x00-\x1f\x7f<>]", "", str(value or ""))
     label = re.sub(r"\s+", " ", label).strip()[:limit]
     return label or fallback
+
+
+def track_guest_device(room: dict, session_id: str, device_id: str, name: str = "") -> None:
+    if not session_id or not device_id or len(session_id) > 64 or len(device_id) > 64:
+        return
+    with room["cond"]:
+        if session_id not in room["seen"]:
+            return
+        room.setdefault("guest_clients", {})[session_id] = device_id
+        if name:
+            room.setdefault("guest_names", {})[device_id] = clean_presence_label(
+                name, f"ผู้ฟัง {device_id[-4:]}", 24
+            )
+
+
+def guest_is_kicked(room: dict, device_id: str) -> bool:
+    return bool(device_id) and device_id in room.get("kicked_guests", {})
+
+
+def clear_guest_kick(room: dict, device_id: str) -> bool:
+    with room["cond"]:
+        return room.setdefault("kicked_guests", {}).pop(device_id, None) is not None
+
+
+def kick_guest(room: dict, device_id: str) -> int:
+    if not device_id or len(device_id) > 64:
+        return 0
+    with room["cond"]:
+        guests = room.setdefault("guest_clients", {})
+        sessions = [session_id for session_id, current in guests.items()
+                    if current == device_id and session_id in room["seen"]]
+        if not sessions:
+            return 0
+        room.setdefault("kicked_guests", {})[device_id] = time.time()
+        for session_id in sessions:
+            room["seen"].pop(session_id, None)
+            room.get("guest_pages", {}).pop(session_id, None)
+            room.get("guest_departing", {}).pop(session_id, None)
+            guests.pop(session_id, None)
+        room["seq"] += 1
+        room["cond"].notify_all()
+    bump(room)
+    return len(sessions)
 
 
 def record_admin_departure(room: dict, session: dict) -> None:
@@ -560,6 +609,21 @@ def public_state(room: dict, viewer: str = "", include_admins: bool = False) -> 
     if include_admins:
         state["adminSessions"] = admin_sessions
         state["adminEvents"] = list(room.get("admin_events") or [])
+        with room["cond"]:
+            departing = room.get("guest_departing", {})
+            by_device = {}
+            for session_id, device_id in room.get("guest_clients", {}).items():
+                if (device_id == viewer or session_id not in room["seen"]
+                        or session_id in departing):
+                    continue
+                by_device[device_id] = by_device.get(device_id, 0) + 1
+            names = room.get("guest_names", {})
+            state["guestList"] = [
+                {"clientId": device_id,
+                 "name": names.get(device_id) or f"ผู้ฟัง {device_id[-4:]}",
+                 "sessions": count}
+                for device_id, count in sorted(by_device.items(), key=lambda item: item[0])
+            ]
     return state
 
 
@@ -568,7 +632,7 @@ def public_state(room: dict, viewer: str = "", include_admins: bool = False) -> 
 def _dumpable():
     out = {}
     for key, room in ROOMS.items():
-        snap = {k: v for k, v in room.items() if k not in ("cond", "guest_pages", "guest_departing", "admin_sessions", "admin_departing", "admin_events")}
+        snap = {k: v for k, v in room.items() if k not in ("cond", "guest_pages", "guest_departing", "guest_clients", "guest_names", "guest_rejoin_nonces", "admin_sessions", "admin_departing", "admin_events")}
         snap["seen"] = {}
         out[key] = snap
     return out
@@ -645,6 +709,9 @@ def load_rooms():
             needs_save = True
         room["cond"] = threading.Condition()
         room["seen"] = {}
+        room["guest_clients"] = {}
+        room["guest_names"] = {}
+        room["guest_rejoin_nonces"] = {}
         room["admin_sessions"] = {}
         room["admin_departing"] = {}
         room["admin_events"] = []

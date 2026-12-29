@@ -146,6 +146,33 @@ class Handler(BaseHTTPRequestHandler):
         secure = "; Secure" if self._public_origin().lower().startswith("https://") else ""
         return f"{name}={urllib.parse.quote(token)}; Path=/; Max-Age=2592000; HttpOnly{secure}; SameSite=Lax"
 
+    def _guest_rejoin_cookie(self, room: dict, nonce: str) -> str:
+        name = self._auth_cookie_name(room["key"], "rejoin")
+        secure = "; Secure" if self._public_origin().lower().startswith("https://") else ""
+        return f"{name}={urllib.parse.quote(nonce)}; Path=/; Max-Age=180; HttpOnly{secure}; SameSite=Lax"
+
+    def _clear_guest_rejoin_cookie(self, room: dict) -> str:
+        name = self._auth_cookie_name(room["key"], "rejoin")
+        secure = "; Secure" if self._public_origin().lower().startswith("https://") else ""
+        return f"{name}=; Path=/; Max-Age=0; HttpOnly{secure}; SameSite=Lax"
+
+    def _consume_guest_rejoin(self, room: dict) -> bool:
+        nonce = self._cookie_token(room, "rejoin")
+        if not nonce:
+            return False
+        with room["cond"]:
+            proofs = room.setdefault("guest_rejoin_nonces", {})
+            now = time.time()
+            for old_nonce, expires in list(proofs.items()):
+                if expires < now:
+                    proofs.pop(old_nonce, None)
+            expires = proofs.pop(nonce, None)
+            return bool(expires and expires >= now)
+
+    @staticmethod
+    def _guest_kicked(room: dict, device_id: str, is_staff: bool = False) -> bool:
+        return not is_staff and guest_is_kicked(room, device_id)
+
     def _redirect(self, location: str, cookies=()) -> None:
         try:
             self.send_response(303)
@@ -289,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(404, {"error": "ไม่พบห้อง"})
                 if not self._can_access_room(room, query.get("token", "")):
                     return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
+                if self._guest_kicked(room, query.get("clientId", ""), self._is_staff(room, query.get("token", ""))):
+                    return self._json(403, {"code": "kicked", "error": "ถูกเตะออกจากห้องแล้ว กรุณาสแกน QR ใหม่"})
                 return fak.handle(self, path, query, get_room, bump, advance, guests_online)
             if path == "/fs/room":
                 room = get_room(query.get("room", ""))
@@ -302,6 +331,13 @@ class Handler(BaseHTTPRequestHandler):
                 session_id = query.get("sessionId") or viewer
                 page_id = query.get("pageId", "")
                 joining = query.get("join") == "1"
+                is_staff = self._is_staff(room, query.get("token", ""))
+                rejoin_consumed = self._consume_guest_rejoin(room) if joining and not is_staff else False
+                if self._guest_kicked(room, viewer, is_staff) and not rejoin_consumed:
+                    return self._json(403, {"code": "kicked", "error": "ถูกเตะออกจากห้องแล้ว กรุณาสแกน QR ใหม่"},
+                                      [self._clear_guest_rejoin_cookie(room)])
+                if rejoin_consumed:
+                    clear_guest_kick(room, viewer)
                 if session_id and not touch_guest(room, session_id, page_id, bool(page_id and not joining)):
                     if page_id and not joining:
                         with room["cond"]:
@@ -309,7 +345,10 @@ class Handler(BaseHTTPRequestHandler):
                         code = "session_replaced" if owner else "session_expired"
                         return self._json(409, {"code": code})
                     return self._json(409, {"code": "room_full", "error": "ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง"})
-                return self._json(200, public_state(room, viewer, self._is_host(room)))
+                if session_id and not is_staff:
+                    track_guest_device(room, session_id, viewer, query.get("name", ""))
+                return self._json(200, public_state(room, viewer, is_staff),
+                                  [self._clear_guest_rejoin_cookie(room)] if rejoin_consumed else ())
 
             if path == "/fs/admin/check":
                 room = get_room(query.get("room", ""))
@@ -361,13 +400,17 @@ class Handler(BaseHTTPRequestHandler):
                         return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                     if not viewer or len(viewer) > 64 or not session_id or len(session_id) > 64:
                         return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์"})
+                    is_guest_staff = self._is_staff(room)
+                    if guest_is_kicked(room, viewer) and not is_guest_staff:
+                        return self._json(403, {"code": "kicked", "error": "ถูกเตะออกจากห้องแล้ว กรุณาสแกน QR ใหม่"})
                     if not touch_guest(room, session_id, page_id, bool(page_id)):
                         return self._json(409, {"code": "room_full", "error": "ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง"})
+                    track_guest_device(room, session_id, viewer, query.get("name", ""))
                     bump(room)
                 elif role == "host":
                     room["host_seen"] = time.time()
                 return self._sse(
-                    room, viewer, role == "host", role == "guest", session_id, page_id,
+                    room, viewer, role == "host", role == "guest" and not self._is_staff(room), session_id, page_id,
                     is_admin=role == "admin", admin_token=token,
                     admin_name=admin_name, admin_device=admin_device,
                 )
@@ -378,8 +421,17 @@ class Handler(BaseHTTPRequestHandler):
                 invite = query.get("invite", "")
                 expected = room.get("join_token", "") if room else ""
                 if room and invite and expected and secrets.compare_digest(invite, expected):
+                    nonce = secrets.token_urlsafe(24)
+                    with room["cond"]:
+                        proofs = room.setdefault("guest_rejoin_nonces", {})
+                        now = time.time()
+                        room["guest_rejoin_nonces"] = {
+                            old_nonce: expires for old_nonce, expires in proofs.items() if expires >= now
+                        }
+                        room["guest_rejoin_nonces"][nonce] = now + 180
                     guest_path = f"{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}"
-                    return self._redirect(guest_path, [self._guest_invite_cookie(room, invite)])
+                    return self._redirect(guest_path, [self._guest_invite_cookie(room, invite),
+                                                       self._guest_rejoin_cookie(room, nonce)])
                 if not room:
                     return self._error_page(404, "404", "ไม่พบห้องนี้", "ลิงก์ห้องนี้อาจไม่ถูกต้อง หรือห้องถูกปิดไปแล้ว")
                 if room and self._has_guest_invite(room):
@@ -422,7 +474,18 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(404, {"error": "ไม่พบห้อง"})
                 if not self._can_access_room(room, body.get("token", "")):
                     return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
+                if self._guest_kicked(room, body.get("clientId", ""), self._is_staff(room, body.get("token", ""))):
+                    return self._json(403, {"code": "kicked", "error": "ถูกเตะออกจากห้องแล้ว กรุณาสแกน QR ใหม่"})
                 return fak.handle(self, path, body, get_room, bump, advance, guests_online)
+            if path == "/fs/host/kick-guest":
+                room = get_or_die(body.get("room", ""))
+                if not self._is_staff(room, body.get("token", "")):
+                    return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
+                device_id = body.get("clientId", "")
+                kicked_sessions = kick_guest(room, device_id) if isinstance(device_id, str) else 0
+                if not kicked_sessions:
+                    return self._json(404, {"error": "ไม่พบผู้ฟังออนไลน์คนนี้"})
+                return self._json(200, {"ok": True, "sessions": kicked_sessions})
             if path == "/fs/host/play-recommendation":
                 room = get_or_die(body.get("room", ""))
                 if not self._is_staff(room, body.get("token", "")):
@@ -472,6 +535,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                 if not client_id and not is_staff:
                     return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง"})
+                if self._guest_kicked(room, client_id, is_staff):
+                    return self._json(403, {"code": "kicked", "error": "ถูกเตะออกจากห้องแล้ว กรุณาสแกน QR ใหม่"})
                 if not isinstance(session_id, str) or len(session_id) > 64:
                     return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์"})
                 page_id = body.get("pageId") or ""
@@ -479,6 +544,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์"})
                 if client_id and not touch_guest(room, session_id, page_id, bool(page_id)) and not is_staff:
                     return self._json(409, {"code": "room_full", "error": "ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง"})
+                if client_id and not is_staff:
+                    track_guest_device(room, session_id, client_id, body.get("name", ""))
                 if not room.get("accepting", True):
                     return self._json(403, {"error": "ห้องปิดรับเพลงชั่วคราว"})
                 requester_name = "".join(
@@ -583,6 +650,8 @@ class Handler(BaseHTTPRequestHandler):
                 is_staff = self._is_staff(room, body.get("token", ""))
                 if not is_staff and not self._has_guest_invite(room):
                     return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
+                if self._guest_kicked(room, body.get("clientId", ""), is_staff):
+                    return self._json(403, {"code": "kicked", "error": "ถูกเตะออกจากห้องแล้ว กรุณาสแกน QR ใหม่"})
                 item_id = body.get("id", "")
                 idx = next((i for i, it in enumerate(room["queue"]) if it["id"] == item_id), None)
                 if idx is None:
@@ -601,6 +670,8 @@ class Handler(BaseHTTPRequestHandler):
                 is_staff = self._is_staff(room, body.get("token", ""))
                 if not is_staff and not self._has_guest_invite(room):
                     return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
+                if self._guest_kicked(room, body.get("clientId", ""), is_staff):
+                    return self._json(403, {"code": "kicked", "error": "ถูกเตะออกจากห้องแล้ว กรุณาสแกน QR ใหม่"})
                 with room["cond"]:
                     now = room["now"]
                     if not now:
@@ -1126,6 +1197,10 @@ class Handler(BaseHTTPRequestHandler):
             while True:
                 # An open server-to-client stream does not prove the browser is
                 # still present. Browser polls renew the lease for modern clients.
+                if is_guest and guest_is_kicked(room, viewer):
+                    self.wfile.write(b'event: closed\ndata: {"reason":"kicked"}\n\n')
+                    self.wfile.flush()
+                    return
                 if is_guest and not touch_guest(room, session_id, page_id, bool(page_id),
                                                 update_seen=not bool(page_id)):
                     if page_id:
@@ -1146,7 +1221,9 @@ class Handler(BaseHTTPRequestHandler):
                     closed = room["closed"]
                     if not closed and room["seq"] != last_seq:
                         last_seq = room["seq"]
-                        payload = json.dumps(public_state(room, viewer, include_admins=is_host))
+                        payload = json.dumps(public_state(
+                            room, viewer, include_admins=is_host or is_admin or self._is_staff(room)
+                        ))
                 if closed:
                     self.wfile.write(
                         b"event: closed\ndata: "

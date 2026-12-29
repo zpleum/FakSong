@@ -906,6 +906,7 @@
     $("#cAccept").title = window.t(acceptingPaused ? "เปิดรับเพลง" : "หยุดรับเพลง");
 
     $("#guestCount").textContent = String(S.guests || 0);
+    renderGuestKickList();
     $("#adminCount").textContent = String(S.adminsOnline || 0);
     $("#onlineCount").setAttribute("aria-label", (S.guests || 0) + " " + window.t("ออนไลน์") + " · " + window.t("ผู้ดูแลออนไลน์") + " " + (S.adminsOnline || 0));
     $(".online-admin-count").title = window.t("ผู้ดูแลออนไลน์");
@@ -941,6 +942,41 @@
     syncStageToQrFrame();
     tick();
   }
+
+  function renderGuestKickList() {
+    const list = $("#hostGuestKickList");
+    if (!list) return;
+    const guests = Array.isArray(S?.guestList) ? S.guestList : [];
+    list.innerHTML = guests.length ? guests.map((guest) => `
+      <div class="guest-kick-row">
+        <div class="guest-kick-meta"><span class="guest-kick-name">${esc(guest.name || "ผู้ฟัง")}</span>
+          ${Number(guest.sessions) > 1 ? `<span class="guest-kick-sessions">${esc(guest.sessions)} ${window.t("แท็บที่เปิด")}</span>` : ""}
+        </div>
+        <button class="guest-kick-button" type="button" data-kick-guest="${esc(guest.clientId)}">${window.t("เตะออก")}</button>
+      </div>`).join("") : `<p class="guest-kick-empty">${window.t("ยังไม่มีผู้ฟังออนไลน์")}</p>`;
+  }
+
+  $("#hostGuestKickList").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-kick-guest]");
+    if (!button) return;
+    const clientId = button.dataset.kickGuest;
+    const guest = (S?.guestList || []).find((item) => item.clientId === clientId);
+    if (!guest) return;
+    const confirmed = await window.FakUI.confirm(
+      `${window.t("เตะ")} ${guest.name || window.t("ผู้ฟัง")} ${window.t("ออกจากห้อง? ต้องสแกน QR ใหม่เพื่อเข้าร่วมอีกครั้ง")}`,
+      { title: window.t("เตะผู้ฟังออก?"), okText: window.t("เตะออก"), cancelText: window.t("ยกเลิก"), danger: true },
+    );
+    if (!confirmed) return;
+    button.disabled = true;
+    try {
+      await post("/fs/host/kick-guest", { clientId });
+      toast("เตะผู้ฟังออกแล้ว", "ok");
+    } catch (error) {
+      toast(error.message, "err");
+    } finally {
+      button.disabled = false;
+    }
+  });
 
   function banner(t, b) {
     $("#banner").classList.remove("hidden");

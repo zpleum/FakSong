@@ -2318,6 +2318,21 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .settings-group .lyrics-size-control button { min-width: 32px; min-height: 34px; padding: 0 6px; }
 .settings-group .lyrics-size-control .lyrics-size-reset { min-width: 0; font-size: 11px; }
 .settings-playback .gate-check { grid-column: 1 / -1; padding: 9px 11px; background: #ffffff08; }
+.guest-kick-list { grid-column: 1 / -1; display: grid; gap: 7px; min-width: 0; }
+.guest-kick-empty { margin: 0; padding: 10px 12px; color: var(--muted); font-size: 13px; }
+.guest-kick-row {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0;
+  padding:9px 11px; border:1px solid #ffffff10; border-radius:12px; background:#ffffff08;
+}
+.guest-kick-meta { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.guest-kick-name { overflow:hidden; color:var(--text); font-size:13px; font-weight:650; text-overflow:ellipsis; white-space:nowrap; }
+.guest-kick-sessions { color:var(--muted); font-size:11px; }
+.guest-kick-button {
+  flex:none; min-height:34px; padding:0 12px; border:1px solid #ff6d7440; border-radius:10px;
+  color:#ff9297; background:#ff59630f; font:inherit; font-size:12px; font-weight:700; cursor:pointer;
+}
+.guest-kick-button:hover { border-color:#ff6d7480; background:#ff596322; }
+.guest-kick-button:disabled { opacity:.55; cursor:wait; }
 .host-settings-form .ui-dialog-actions { position: sticky; bottom: -22px; padding: 12px 0 2px; background: #1b1c20; z-index: 1; }
 @media (max-width: 580px) {
   .host-settings-dialog { gap: 16px; padding: 16px; }

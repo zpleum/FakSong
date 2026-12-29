@@ -46,7 +46,10 @@
     try { sessionStorage.setItem("fs.roomSessionId", roomSessionId); } catch (_) {}
   }
   const roomPageId = newRoomSessionId();
-  const roomIdentity = () => ({ room: ROOM, clientId, sessionId: roomSessionId, pageId: roomPageId });
+  const roomIdentity = () => ({
+    room: ROOM, clientId, sessionId: roomSessionId, pageId: roomPageId,
+    name: guestAnonymous ? window.t("ไม่ระบุตัวตน") : guestName || "",
+  });
 
   window.addEventListener("pagehide", () => {
     if (!ROOM) return;
@@ -326,6 +329,10 @@
       : {};
     const r = await fetch(path, opts);
     const j = await r.json().catch(() => ({}));
+    if (r.status === 403 && j.code === "kicked") {
+      showClosed("kicked");
+      throw new Error(j.error);
+    }
     if (r.status === 409 && j.code === "room_full") {
       showClosed("room_full");
       throw new Error(j.error);
@@ -514,6 +521,7 @@
 
   function render() {
     if (!S) return;
+    renderGuestKickList();
 
     // Report an unplayable clip that was skipped immediately without retries.
     if (S.lastSkip && S.lastSkip.at > lastSkipSeen) {
@@ -620,6 +628,19 @@
     if (window.translatePage) window.translatePage();
     updateRoomBtn();
     tick();
+  }
+
+  function renderGuestKickList() {
+    const list = $("#adminGuestKickList");
+    if (!list) return;
+    const guests = Array.isArray(S?.guestList) ? S.guestList : [];
+    list.innerHTML = guests.length ? guests.map((guest) => `
+      <div class="guest-kick-row">
+        <div class="guest-kick-meta"><span class="guest-kick-name">${esc(guest.name || "ผู้ฟัง")}</span>
+          ${Number(guest.sessions) > 1 ? `<span class="guest-kick-sessions">${esc(guest.sessions)} ${window.t("แท็บที่เปิด")}</span>` : ""}
+        </div>
+        <button class="guest-kick-button" type="button" data-kick-guest="${esc(guest.clientId)}">${window.t("เตะออก")}</button>
+      </div>`).join("") : `<p class="guest-kick-empty">${window.t("ยังไม่มีผู้ฟังออนไลน์")}</p>`;
   }
 
   function renderAdminQueue() {
@@ -870,6 +891,27 @@
       const result = await api("/fs/host/rotate-invite", { room: ROOM, token: adminToken });
       if (!result.joinUrl) throw new Error("สร้างลิงก์เชิญใหม่ไม่สำเร็จ");
       toast("รหัสเชิญเปลี่ยนแล้ว QR ใหม่จะแสดงบนจอ", "ok");
+    } catch (error) {
+      toast(error.message, "err");
+    } finally {
+      button.disabled = false;
+    }
+  });
+  $("#adminGuestKickList").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-kick-guest]");
+    if (!button || !adminToken) return;
+    const clientId = button.dataset.kickGuest;
+    const guest = (S?.guestList || []).find((item) => item.clientId === clientId);
+    if (!guest) return;
+    const confirmed = await window.FakUI.confirm(
+      `${window.t("เตะ")} ${guest.name || window.t("ผู้ฟัง")} ${window.t("ออกจากห้อง? ต้องสแกน QR ใหม่เพื่อเข้าร่วมอีกครั้ง")}`,
+      { title: window.t("เตะผู้ฟังออก?"), okText: window.t("เตะออก"), cancelText: window.t("ยกเลิก"), danger: true },
+    );
+    if (!confirmed || !adminToken) return;
+    button.disabled = true;
+    try {
+      await api("/fs/host/kick-guest", { room: ROOM, token: adminToken, clientId });
+      toast("เตะผู้ฟังออกแล้ว", "ok");
     } catch (error) {
       toast(error.message, "err");
     } finally {
@@ -1196,7 +1238,7 @@
     }
     S = null;
     for (const old of activeToasts) dismissToast(old);
-    if (reason !== "room_full" && reason !== "connection") setAdmin("");
+    if (reason !== "room_full" && reason !== "connection" && reason !== "kicked") setAdmin("");
     $("#guest").classList.add("hidden");
     $("#adminBtn").classList.add("hidden");
     window.FakUI.setOpen($("#adminForm"), false);
@@ -1206,12 +1248,15 @@
     let msg = entering ? "ถูกปิดแล้ว สร้างห้องใหม่ด้วยชื่อห้องเดิมได้เลย" : "ถูกปิดแล้ว";
     if (reason === "admin") msg = "ถูกผู้ดูแลปิดแล้ว";
     else if (reason === "timeout") msg = "ปิดแล้ว (จอใหญ่ไม่อยู่นานเกิน 5 นาที)";
+    else if (reason === "kicked") msg = "ถูกเตะออกจากห้องแล้ว กรุณาสแกน QR ใหม่เพื่อเข้าร่วมอีกครั้ง";
     $("#landingMsg").textContent = reason === "room_full"
       ? `${window.t("ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง")} · ${ROOM}`
       : reason === "connection"
       ? window.t("เชื่อมต่อห้องไม่ได้ กรุณาลองใหม่")
       : reason === "missing"
       ? `${window.t("ไม่มีห้อง")} "${ROOM}" ${window.t("ลองเช็กชื่อห้องอีกที")}`
+      : reason === "kicked"
+      ? window.t(msg)
       : `${window.t("ห้อง")} ${roomName} ${window.t(msg)}`;
     document.title = "FakSong";
   }
@@ -1255,6 +1300,13 @@
   setInterval(pollGuestState, 6000);
 
   async function showRoomEnd(r, entering = false) {
+    if (r.status === 403) {
+      const data = await r.json().catch(() => ({}));
+      if (data.code === "kicked") {
+        showClosed("kicked", entering);
+        return true;
+      }
+    }
     if (r.status === 409 && (await r.json().catch(() => ({}))).code === "room_full") {
       showClosed("room_full", entering);
       return true;
