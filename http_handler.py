@@ -365,11 +365,9 @@ class Handler(BaseHTTPRequestHandler):
                     "<div class=invite-denied-icon aria-hidden=true><svg viewBox='0 0 24 24'>"
                     "<path d='M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14v2m0 3h2m-7 2h2'/>"
                     "</svg></div>"
-                    "<p class=invite-denied-tag>FAKSONG · ROOM INVITE</p>"
                     "<h1>สแกน QR เพื่อเข้าห้อง</h1>"
                     "<p>ลิงก์นี้ยังไม่มีคำเชิญจากห้องเพลง ขอให้เจ้าของห้องเปิด QR บนจอใหญ่ แล้วสแกนด้วยมือถือเพื่อเข้าร่วม</p>"
                     f"<a class='btn' href='{BASE_PATH}/'>กลับหน้าแรก</a>"
-                    "<p class=invite-denied-brand>เปิดเพลงด้วยกันบน FakSong</p>"
                     "</main></body></html>"
                 ).encode("utf-8")
                 self.send_response(403)
