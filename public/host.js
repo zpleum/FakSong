@@ -242,6 +242,40 @@
     }
   }
 
+  $("#rotateInviteBtn").addEventListener("click", async () => {
+    const confirmed = await window.FakUI.confirm(
+      window.t("ลิงก์เชิญเก่าจะใช้เข้าห้องไม่ได้ ผู้ฟังที่อยู่ในห้องแล้วจะยังใช้งานต่อได้"),
+      {
+        title: window.t("รีรหัสเชิญ?"),
+        okText: window.t("รีรหัสเชิญ"),
+        cancelText: window.t("ยกเลิก"),
+        danger: true,
+      },
+    );
+    if (!confirmed) return;
+
+    const button = $("#rotateInviteBtn");
+    button.disabled = true;
+    try {
+      const result = await post("/fs/host/rotate-invite", null, true);
+      if (!result.joinUrl) throw new Error("สร้างลิงก์เชิญใหม่ไม่สำเร็จ");
+      joinInviteUrl = result.joinUrl;
+      const qr = "/fs/qr.svg?data=" + encodeURIComponent(joinInviteUrl);
+      $("#qrBig").src = qr;
+      $("#qrSmall").src = qr;
+      const urlBig = $("#urlBig");
+      if (urlBig) urlBig.textContent = compactJoinUrl(joinInviteUrl);
+      const urlSmall = $("#urlSmall");
+      if (urlSmall) urlSmall.textContent = compactJoinUrl(joinInviteUrl);
+      $("#copyJoinLink").setAttribute("aria-label", window.t("คัดลอกลิงก์เชิญ"));
+      toast("รหัสเชิญเปลี่ยนแล้ว QR ใหม่พร้อมสแกน", "ok");
+    } catch (error) {
+      toast(error.message, "err");
+    } finally {
+      button.disabled = qrHidden;
+    }
+  });
+
   function toast(msg, kind, duration = 2800, action = null) {
     for (const old of activeToasts) dismissToast(old);
     const k = kind === "ok" ? "ok" : kind === "err" ? "err" : "info";

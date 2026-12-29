@@ -3097,6 +3097,18 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
 }
 .host-page .join-address span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration:underline; text-underline-offset:3px; }
+.host-page .rotate-invite-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  max-width: 100%; margin-top: 5px; padding: 6px 11px;
+  border: 1px solid rgba(117,196,255,.25); border-radius: 999px;
+  background: rgba(67,165,255,.09); color: #c6d8e8;
+  font-size: clamp(11px, 1.25vmin, 13px); line-height: 1.2; font-weight: 650;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.host-page .rotate-invite-btn:not(:disabled):hover { background: rgba(67,165,255,.17); border-color: rgba(117,196,255,.5); color: #f0f8ff; }
+.host-page .rotate-invite-btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.host-page .rotate-invite-btn:disabled { opacity: .55; cursor: default; }
+.host-page .rotate-invite-btn svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .host-page .join-card.qr-hidden .join-address { color: transparent; }
 .host-page .join-card .join-address.qr-link::after { height: 5px; }
 @media (orientation: portrait) {

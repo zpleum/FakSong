@@ -173,6 +173,11 @@
       "คัดลอกลิงก์เชิญ": "Copy invite link",
       "รหัสเชิญซ่อนอยู่": "invite code hidden",
       "ลิงก์เชิญสำหรับสแกน QR": "QR invite link",
+      "รีรหัสเชิญ": "Regenerate invite",
+      "รีรหัสเชิญ?": "Regenerate invite?",
+      "ลิงก์เชิญเก่าจะใช้เข้าห้องไม่ได้ ผู้ฟังที่อยู่ในห้องแล้วจะยังใช้งานต่อได้": "The old invite will stop working for new guests. People already in the room can stay connected.",
+      "รหัสเชิญเปลี่ยนแล้ว QR ใหม่พร้อมสแกน": "Invite refreshed. The new QR is ready.",
+      "สร้างลิงก์เชิญใหม่ไม่สำเร็จ": "Couldn't create a new invite link",
       "เว็บเปิดเพลงร่วมกันผ่าน YouTube ให้ทุกคนเพิ่มเพลงเข้าคิวและโหวตจากมือถือ เหมาะสำหรับงานเลี้ยงและกิจกรรม": "A shared YouTube music room where everyone can add songs and vote from their phone — made for parties and events.",
       'หน้าใหม่ใช่ไหม? กดปุ่ม "จอใหญ่" (มุมขวาล่าง) เพื่อเริ่มห้อง': 'New here? Tap "Big screen" (bottom-right) to start a room',
   

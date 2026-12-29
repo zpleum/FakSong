@@ -130,11 +130,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def _has_guest_invite(self, room: dict) -> bool:
         token = self._cookie_token(room, "guest")
-        expected = room.get("join_token") or ""
-        return bool(token and expected) and secrets.compare_digest(token, expected)
+        accepted = [room.get("join_token") or "", *(room.get("join_token_previous") or [])]
+        return bool(token) and any(expected and secrets.compare_digest(token, expected) for expected in accepted)
 
     def _can_access_room(self, room: dict, token: str = "") -> bool:
         return self._is_staff(room, token) or self._has_guest_invite(room)
+
+    def _join_invite_url(self, room: dict) -> str:
+        key = urllib.parse.quote(room["key"], safe="")
+        invite = urllib.parse.quote(room["join_token"], safe="")
+        return f"{self._public_origin()}{BASE_PATH}/r/{key}?invite={invite}"
 
     def _guest_invite_cookie(self, room: dict, token: str) -> str:
         name = self._auth_cookie_name(room["key"], "guest")
@@ -327,7 +332,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {
                     "ok": True,
                     "cmdSeq": room["cmd_seq"],
-                    "joinUrl": f"{self._public_origin()}{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}?invite={urllib.parse.quote(room['join_token'], safe='')}",
+                    "joinUrl": self._join_invite_url(room),
                 })
 
 
@@ -718,10 +723,19 @@ class Handler(BaseHTTPRequestHandler):
                         "songLimit": room["song_limit"],
                         "guestLimit": room["guest_limit"],
                         "cmdSeq": room["cmd_seq"],
-                        "joinUrl": f"{self._public_origin()}{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}?invite={urllib.parse.quote(room['join_token'], safe='')}",
+                        "joinUrl": self._join_invite_url(room),
                     },
                     cookies=[self._set_auth_cookie(room["key"], host_raw, "host")],
                 )
+
+            if path == "/fs/host/rotate-invite":
+                room = get_or_die(body.get("room", ""))
+                if not self._is_host(room, body.get("token", "")):
+                    return self._json(403, {"error": "เฉพาะจอใหญ่เท่านั้นที่เปลี่ยนรหัสเชิญได้"})
+                room.setdefault("join_token_previous", []).append(room["join_token"])
+                room["join_token"] = secrets.token_urlsafe(24)
+                bump(room)
+                return self._json(200, {"ok": True, "joinUrl": self._join_invite_url(room)})
 
             if path == "/fs/host/move":
                 room = get_or_die(body.get("room", ""))

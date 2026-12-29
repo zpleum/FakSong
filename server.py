@@ -165,6 +165,8 @@ def new_room(key: str, password: str) -> dict:
         "password": password,
         # QR invite bearer secret; the room name alone never grants guest access.
         "join_token": secrets.token_urlsafe(24),
+        # Older invite cookies keep current listeners connected after a rotation.
+        "join_token_previous": [],
         "host_token_hash": "",   # Store only the hash; reveal the raw token only when claimed.
         "host_seen": time.time(),
         "queue": [],
