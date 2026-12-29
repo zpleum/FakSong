@@ -225,13 +225,22 @@
     return copied;
   }
 
-  $("#copyJoinLink").title = window.t("คัดลอกลิงก์");
+  $("#copyJoinLink").title = window.t("คัดลอกลิงก์เชิญ");
   $("#copyJoinLink").addEventListener("click", async () => {
-    const url = $("#urlSmall").textContent.trim();
+    const url = joinInviteUrl;
     if (!url || qrHidden) return;
     const copied = await copyText(url);
     toast(window.t(copied ? "คัดลอกลิงก์แล้ว" : "คัดลอกลิงก์ไม่สำเร็จ"), copied ? "ok" : "err");
   });
+
+  function compactJoinUrl(value) {
+    try {
+      const invite = new URL(value);
+      return `${invite.host}${invite.pathname} · ${window.t("รหัสเชิญซ่อนอยู่")}`;
+    } catch (_) {
+      return window.t("ลิงก์เชิญสำหรับสแกน QR");
+    }
+  }
 
   function toast(msg, kind, duration = 2800, action = null) {
     for (const old of activeToasts) dismissToast(old);
@@ -2576,8 +2585,8 @@
     const ub = $("#urlBig");
     if (ub) ub.textContent = url;
     const us = $("#urlSmall");
-    if (us) us.textContent = url;
-    $("#copyJoinLink").setAttribute("aria-label", window.t("คัดลอกลิงก์") + ": " + url);
+    if (us) us.textContent = compactJoinUrl(url);
+    $("#copyJoinLink").setAttribute("aria-label", window.t("คัดลอกลิงก์เชิญ"));
     const kb = $("#keyBig");
     if (kb) kb.textContent = ROOM;
     const ks = $("#keySmall");

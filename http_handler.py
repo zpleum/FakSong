@@ -355,13 +355,22 @@ class Handler(BaseHTTPRequestHandler):
                 if room and self._has_guest_invite(room):
                     return self._static("guest.html")
                 page = (
-                    "<!doctype html><html lang=th><meta charset=utf-8>"
+                    "<!doctype html><html lang=th><head><meta charset=utf-8>"
                     "<meta name=viewport content='width=device-width,initial-scale=1'>"
-                    "<title>ต้องสแกน QR เพื่อเข้าห้อง</title>"
-                    "<body style='font:16px system-ui;max-width:34rem;margin:12vh auto;padding:1rem;text-align:center'>"
-                    "<h1>ต้องสแกน QR เพื่อเข้าห้อง</h1>"
-                    "<p>ขอให้เจ้าของห้องเปิด QR บนจอใหญ่ แล้วสแกนเพื่อรับลิงก์เข้าห้อง</p>"
-                    f"<p><a href='{BASE_PATH}/'>กลับหน้าแรก</a></p></body></html>"
+                    "<meta name=theme-color content='#0a0a0a'>"
+                    "<title>สแกน QR เพื่อเข้าห้อง — FakSong</title>"
+                    "<link rel=icon type=image/svg+xml href='/favicon.svg'>"
+                    "<link rel=stylesheet href='/style.css'></head>"
+                    "<body class=invite-denied-page><main class=invite-denied-card>"
+                    "<div class=invite-denied-icon aria-hidden=true><svg viewBox='0 0 24 24'>"
+                    "<path d='M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14v2m0 3h2m-7 2h2'/>"
+                    "</svg></div>"
+                    "<p class=invite-denied-tag>FAKSONG · ROOM INVITE</p>"
+                    "<h1>สแกน QR เพื่อเข้าห้อง</h1>"
+                    "<p>ลิงก์นี้ยังไม่มีคำเชิญจากห้องเพลง ขอให้เจ้าของห้องเปิด QR บนจอใหญ่ แล้วสแกนด้วยมือถือเพื่อเข้าร่วม</p>"
+                    f"<a class='btn' href='{BASE_PATH}/'>กลับหน้าแรก</a>"
+                    "<p class=invite-denied-brand>เปิดเพลงด้วยกันบน FakSong</p>"
+                    "</main></body></html>"
                 ).encode("utf-8")
                 self.send_response(403)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
