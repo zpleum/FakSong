@@ -2318,7 +2318,6 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .settings-group .lyrics-size-control button { min-width: 32px; min-height: 34px; padding: 0 6px; }
 .settings-group .lyrics-size-control .lyrics-size-reset { min-width: 0; font-size: 11px; }
 .settings-playback .gate-check { grid-column: 1 / -1; padding: 9px 11px; background: #ffffff08; }
-.guest-kick-group { padding:0; border:0; background:transparent; }
 .guest-kick-list {
   grid-column:1 / -1; display:grid; gap:2px; min-width:0; max-height:min(34vh, 300px);
   overflow-y:auto; padding:0; overscroll-behavior:contain; scrollbar-width:thin;
@@ -2604,10 +2603,9 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 }
 .host-settings-dialog .settings-group-head svg { width:17px; height:17px; color:var(--muted); flex:none; }
 .host-settings-dialog .settings-group-head p { margin:4px 0 0; }
-.host-settings-dialog .settings-group.guest-kick-group { gap:0; padding:0; border:0; border-radius:0; background:transparent; overflow:visible; }
-.host-settings-dialog .guest-kick-group .settings-group-head { padding:0 0 2px; background:transparent; }
+.guest-kick-title-icon { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .guest-kick-total { color:var(--muted); font-size:12px; font-weight:500; white-space:nowrap; }
-.host-settings-dialog .guest-kick-list { gap:12px; padding:10px 2px 2px; }
+.host-settings-dialog .guest-kick-list { gap:12px; padding:12px 15px 14px; }
 .guest-kick-row { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:12px; min-height:34px; padding:4px 0; }
 .guest-kick-order { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; text-align:right; }
 .guest-kick-name { font-size:14px; }
