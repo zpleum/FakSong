@@ -947,8 +947,11 @@
     const list = $("#hostGuestKickList");
     if (!list) return;
     const guests = Array.isArray(S?.guestList) ? S.guestList : [];
-    list.innerHTML = guests.length ? guests.map((guest) => `
+    const total = $("#hostGuestKickCount");
+    if (total) total.textContent = `${window.t("ผู้ฟังทั้งหมด")}: ${guests.length} ${window.t("คน")}`;
+    list.innerHTML = guests.length ? guests.map((guest, index) => `
       <div class="guest-kick-row" role="listitem">
+        <span class="guest-kick-order">${index + 1}.</span>
         <span class="guest-kick-name">${esc(guest.name || "ผู้ฟัง")}</span>
         <button class="guest-kick-button" type="button" data-kick-guest="${esc(guest.clientId)}" aria-label="${window.t("เตะออก")} ${esc(guest.name || "ผู้ฟัง")}">${window.t("เตะออก")}</button>
       </div>`).join("") : `<p class="guest-kick-empty">${window.t("ยังไม่มีผู้ฟังออนไลน์")}</p>`;

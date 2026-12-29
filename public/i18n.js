@@ -198,6 +198,7 @@
       "เพลงที่เล่นแล้ว": "Recently played",
       "ยังไม่มีประวัติเพลง": "No recently played songs",
       "ผู้ฟัง": "Guest",
+      "ผู้ฟังทั้งหมด": "Total guests",
       "ผู้ฟังในห้อง": "Guests in room",
       "เตะผู้ฟังออกจากห้องได้ ผู้ฟังที่ถูกเตะต้องสแกน QR ใหม่": "Kick a guest from the room. They must scan the QR code again to rejoin.",
       "ยังไม่มีผู้ฟังออนไลน์": "No guests are online",

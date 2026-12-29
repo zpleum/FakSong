@@ -2604,6 +2604,14 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 }
 .host-settings-dialog .settings-group-head svg { width:17px; height:17px; color:var(--muted); flex:none; }
 .host-settings-dialog .settings-group-head p { margin:4px 0 0; }
+.host-settings-dialog .settings-group.guest-kick-group { gap:0; padding:0; border:0; border-radius:0; background:transparent; overflow:visible; }
+.host-settings-dialog .guest-kick-group .settings-group-head { padding:0 0 2px; background:transparent; }
+.guest-kick-total { color:var(--muted); font-size:12px; font-weight:500; white-space:nowrap; }
+.host-settings-dialog .guest-kick-list { gap:12px; padding:10px 2px 2px; }
+.guest-kick-row { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:12px; min-height:34px; padding:4px 0; }
+.guest-kick-order { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; text-align:right; }
+.guest-kick-name { font-size:14px; }
+.guest-kick-button { min-height:34px; }
 .host-settings-dialog .settings-group .host-setting-field,
 .host-settings-dialog .settings-playback .gate-check {
   grid-column:auto; display:flex; align-items:center; justify-content:space-between; gap:14px;
