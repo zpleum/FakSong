@@ -13,6 +13,7 @@
   const pathKey = decodeURIComponent(hostIdx >= 0 && segs[hostIdx + 1] ? segs[hostIdx + 1] : "");
   let ROOM = pathKey;
   let token = store.get("fs.hostToken." + ROOM) || "";
+  let joinInviteUrl = "";
   let S = null, es = null, closed = false, started = false;
   let playedHistorySignature = null;
   let hostSessionEstablished = false;
@@ -75,7 +76,7 @@
   $("#volumeLabel").textContent = volume + "%";
   let lastNowId = null, lastCmdSeq = null;
 
-  const joinUrl = () => location.origin + "/r/" + encodeURIComponent(ROOM);
+  const joinUrl = () => joinInviteUrl;
   const cleanName = (v) => (v || "").trim().slice(0, 40);
 
   function esc(s) {
@@ -333,7 +334,9 @@
   async function loadRoomSettings(key) {
     if (!key) return;
     try {
-      const r = await fetch("/fs/room?" + new URLSearchParams({ room: key }));
+      const params = new URLSearchParams({ room: key });
+      if (key === ROOM && token) params.set("token", token);
+      const r = await fetch("/fs/room?" + params);
       if (!r.ok) return;
       const roomState = await r.json();
       if ($("#pwKey").value.trim() !== key) return;
@@ -419,6 +422,7 @@
         return gateError(j.error || "ยึดห้องไม่สำเร็จ");
       }
       token = j.token;
+      joinInviteUrl = j.joinUrl || "";
       if (j.votePercent) $("#votePercent").value = String(j.votePercent);
       if (j.songLimit) $("#songLimit").value = String(j.songLimit);
       $("#guestLimit").value = String(j.guestLimit ?? 0);
@@ -451,6 +455,7 @@
       if (token !== sessionToken) return;
       if (r.ok) {
         lastCmdSeq = j.cmdSeq ?? null;
+        joinInviteUrl = j.joinUrl || "";
         hostSessionEstablished = true;
         window.FakUI.setOpen($("#startOv"), false);
         return start();
@@ -496,7 +501,7 @@
     if (closed || token !== sessionToken) return;
     if (status === 401 && hostSessionEstablished) {
       try {
-        const r = await fetch("/fs/room?room=" + encodeURIComponent(ROOM));
+        const r = await fetch("/fs/room?" + new URLSearchParams({ room: ROOM, token: sessionToken }));
         if (r.status === 404 || r.status === 410) {
           const j = await r.json().catch(() => ({}));
           status = r.status;
@@ -591,7 +596,7 @@
         }
         return;
       }
-      const response = await fetch("/fs/room?" + new URLSearchParams({ room: ROOM }), { cache: "no-store" });
+      const response = await fetch("/fs/room?" + new URLSearchParams({ room: ROOM, token: sessionToken }), { cache: "no-store" });
       const state = await response.json().catch(() => null);
       if (closed || token !== sessionToken) return;
       if (response.ok) applyHostState(state);
@@ -630,7 +635,7 @@
       }
       checkHostSession();
     };
-    fetch("/fs/room?room=" + encodeURIComponent(ROOM))
+    fetch("/fs/room?" + new URLSearchParams({ room: ROOM, token }))
       .then(async (r) => {
         const s = await r.json().catch(() => null);
         if (closed || es !== source) return;

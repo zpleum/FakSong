@@ -32,7 +32,7 @@ FakSong ใช้ทีวีหรือคอมพิวเตอร์เป
 ### วิธีใช้งาน
 
 1. เปิด <code>/host/&lt;ชื่อห้อง&gt;</code> บนจอหลัก แล้วตั้งชื่อห้องกับรหัสผู้ดูแล
-2. ให้ผู้ร่วมงานสแกน QR บนจอ หรือเปิด <code>/r/&lt;ชื่อห้อง&gt;</code>
+2. ให้ผู้ร่วมงานสแกน QR บนจอเพื่อเข้าห้อง ลิงก์หน้าห้องที่ไม่มีรหัสเชิญจาก QR จะเข้าไม่ได้
 3. วางลิงก์ YouTube หรือค้นหาชื่อเพลงเพื่อเพิ่มเข้าคิว
 4. โหวตดันคิวหรือโหวตข้ามเพลงร่วมกับผู้ฟังคนอื่น
 
@@ -116,7 +116,7 @@ python server.py</code></pre>
 | --- | --- |
 | <code>/</code> | หน้าเริ่มต้น |
 | <code>/host/&lt;ชื่อห้อง&gt;</code> | จอหลักและหน้าเปิดห้อง |
-| <code>/r/&lt;ชื่อห้อง&gt;</code> | หน้าผู้ฟัง |
+| <code>/r/&lt;ชื่อห้อง&gt;</code> | หน้าผู้ฟัง (ต้องมีคุกกี้เชิญที่ได้จาก QR) |
 | <code>/fs/...</code> | API สำหรับห้อง คิว และข้อมูลสด |
 | <code>/robots.txt</code> / <code>/sitemap.xml</code> | คำแนะนำ crawler และรายการหน้าเว็บ |
 
@@ -153,7 +153,7 @@ FakSong turns a TV or computer into a shared YouTube player. Guests join by QR c
 ### How it works
 
 1. Open <code>/host/&lt;room-name&gt;</code> on the host screen and create a room.
-2. Guests scan the QR code or open <code>/r/&lt;room-name&gt;</code>.
+2. Guests scan the QR code to join. A room URL without the QR invite secret cannot join.
 3. Add a YouTube link or search for a song by name.
 4. Vote with the room to promote songs or skip the current track.
 
@@ -228,7 +228,7 @@ Create a stable Fernet key with <code>python -c "from cryptography.fernet import
 | --- | --- |
 | <code>/</code> | Landing page |
 | <code>/host/&lt;room-name&gt;</code> | Host screen and room setup |
-| <code>/r/&lt;room-name&gt;</code> | Guest page |
+| <code>/r/&lt;room-name&gt;</code> | Guest page (requires the invite cookie issued by the QR link) |
 | <code>/fs/...</code> | Room, queue, and live state API |
 | <code>/robots.txt</code> / <code>/sitemap.xml</code> | Crawler rules and public page list |
 

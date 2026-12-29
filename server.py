@@ -163,6 +163,8 @@ def new_room(key: str, password: str) -> dict:
     return {
         "key": key,
         "password": password,
+        # QR invite bearer secret; the room name alone never grants guest access.
+        "join_token": secrets.token_urlsafe(24),
         "host_token_hash": "",   # Store only the hash; reveal the raw token only when claimed.
         "host_seen": time.time(),
         "queue": [],
@@ -632,9 +634,13 @@ def load_rooms():
         data = json.loads(payload.decode("utf-8"))
     if not isinstance(data, dict):
         raise RuntimeError("Invalid room data in rooms.json")
+    needs_save = legacy_plaintext
     for key, snap in data.items():
         room = new_room(snap["key"], snap.get("password", ""))
         room.update({k: v for k, v in snap.items() if k not in ("cond",)})
+        if not isinstance(room.get("join_token"), str) or not room["join_token"]:
+            room["join_token"] = secrets.token_urlsafe(24)
+            needs_save = True
         room["cond"] = threading.Condition()
         room["seen"] = {}
         room["admin_sessions"] = {}
@@ -655,9 +661,9 @@ def load_rooms():
         if room["closed"]:
             room["closed_at"] = room.get("closed_at") or time.time()
         ROOMS[key] = room
-    if legacy_plaintext:
+    if needs_save:
         if not save_rooms():
-            raise RuntimeError("Could not encrypt legacy rooms.json; room data remains unchanged.")
+            raise RuntimeError("Could not persist room security migration; room data remains unchanged.")
 
 
 # --------------------------------------------------------------------------- #

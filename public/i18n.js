@@ -166,9 +166,11 @@
       "ซ่อน": "hide",
   
       // Landing page.
-      "ใส่ชื่อห้องที่ขึ้นบนจอใหญ่ หรือสแกน QR บนจอ": "Enter the room name shown on the big screen — or scan its QR",
+      "สแกน QR บนจอใหญ่เพื่อเข้าห้องเพลง": "Scan the QR code on the big screen to join the room",
+      "สแกน QR บนจอใหญ่เพื่อเข้าห้อง": "Scan the QR code on the big screen to join the room",
+      "ให้ผู้ฟังสแกน QR บนจอเพื่อเข้าห้อง": "Ask guests to scan the QR code on the screen to join",
+      "ไม่ต้องติดตั้งแอป เปิดกล้องมือถือสแกน QR บนจอแล้วเข้าผ่านเบราว์เซอร์ได้": "No app is needed. Scan the screen's QR code with your phone camera and open it in a browser.",
       "เว็บเปิดเพลงร่วมกันผ่าน YouTube ให้ทุกคนเพิ่มเพลงเข้าคิวและโหวตจากมือถือ เหมาะสำหรับงานเลี้ยงและกิจกรรม": "A shared YouTube music room where everyone can add songs and vote from their phone — made for parties and events.",
-      "ใส่ชื่อห้องที่ขึ้นบนจอใหญ่": "Enter the room name shown on the big screen",
       'หน้าใหม่ใช่ไหม? กดปุ่ม "จอใหญ่" (มุมขวาล่าง) เพื่อเริ่มห้อง': 'New here? Tap "Big screen" (bottom-right) to start a room',
   
       // Guest page.

@@ -41,20 +41,11 @@
     t._kill = setTimeout(() => dismissToast(t), 2800);
   }
 
-  $("#joinKey").value = store.get("fs.lastRoom") || "";
-  $("#joinForm").onsubmit = (e) => {
-    e.preventDefault();
-    const key = cleanName($("#joinKey").value);
-    if (!key) return $("#joinKey").focus();
-    store.set("fs.lastRoom", key);
-    location.href = "/r/" + encodeURIComponent(key);
-  };
-
   const createDialog = $("#hostCreateDialog");
   const closeCreateDialog = () => window.FakUI.closeDialog(createDialog);
   $("#hostBtn").onclick = () => {
     if (createDialog.open) return;
-    $("#hostKey").value = $("#joinKey").value || store.get("fs.lastRoom") || "";
+    $("#hostKey").value = store.get("fs.lastRoom") || "";
     createDialog.showModal();
     $("#hostKey").focus();
   };

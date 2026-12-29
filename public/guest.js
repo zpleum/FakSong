@@ -1159,7 +1159,7 @@
     }
   });
 
-  // Fallback page for an invalid room name or a closed room.
+  // Fallback page for an already joined room that has closed.
   // ---------------------------------------------------------------- //
   function showClosed(reason, entering = false) {
     if (closed) return;
@@ -1188,15 +1188,8 @@
       : reason === "missing"
       ? `${window.t("ไม่มีห้อง")} "${ROOM}" ${window.t("ลองเช็กชื่อห้องอีกที")}`
       : `${window.t("ห้อง")} ${roomName} ${window.t(msg)}`;
-    $("#joinKey").value = entering ? ROOM : "";
     document.title = "FakSong";
   }
-
-  $("#joinForm").onsubmit = (e) => {
-    e.preventDefault();
-    const k = ($("#joinKey").value || "").trim().slice(0, 40);
-    if (k) location.href = "/r/" + encodeURIComponent(k);
-  };
 
   // ---------------------------------------------------------------- //
   // Live updates (SSE).

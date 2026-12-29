@@ -128,6 +128,32 @@ class Handler(BaseHTTPRequestHandler):
     def _is_staff(self, room: dict, token: str = "") -> bool:
         return self._is_host(room, token) or self._is_admin(room, token)
 
+    def _has_guest_invite(self, room: dict) -> bool:
+        token = self._cookie_token(room, "guest")
+        expected = room.get("join_token") or ""
+        return bool(token and expected) and secrets.compare_digest(token, expected)
+
+    def _can_access_room(self, room: dict, token: str = "") -> bool:
+        return self._is_staff(room, token) or self._has_guest_invite(room)
+
+    def _guest_invite_cookie(self, room: dict, token: str) -> str:
+        name = self._auth_cookie_name(room["key"], "guest")
+        secure = "; Secure" if self._public_origin().lower().startswith("https://") else ""
+        return f"{name}={urllib.parse.quote(token)}; Path=/; Max-Age=2592000; HttpOnly{secure}; SameSite=Lax"
+
+    def _redirect(self, location: str, cookies=()) -> None:
+        try:
+            self.send_response(303)
+            self.send_header("Location", location)
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            for cookie in cookies or ():
+                self.send_header("Set-Cookie", cookie)
+            self.end_headers()
+        except ConnectionError:
+            self.close_connection = True
+
     @staticmethod
     def _auth_cookie_name(room_key_name: str, role: str) -> str:
         room_hash = hashlib.sha256(room_key_name.encode("utf-8")).hexdigest()[:12]
@@ -230,11 +256,18 @@ class Handler(BaseHTTPRequestHandler):
                 })
 
             if path == "/fs/fak/fx":
+                room = get_room(query.get("room", ""))
+                if not room:
+                    return self._json(404, {"error": "ไม่พบห้อง"})
+                if not self._can_access_room(room, query.get("token", "")):
+                    return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                 return fak.handle(self, path, query, get_room, bump, advance, guests_online)
             if path == "/fs/room":
                 room = get_room(query.get("room", ""))
                 if not room:
                     return self._json(404, {"error": "ไม่พบห้องชื่อนี้"})
+                if not self._can_access_room(room, query.get("token", "")):
+                    return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                 if room["closed"]:
                     return self._room_closed(room["closed"])
                 viewer = query.get("clientId", "")
@@ -268,7 +301,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not self._is_host(room, query.get("token", "")):
                     return self._json(401, {"error": "ไม่ใช่จอใหญ่ของห้องนี้"})
                 room["host_seen"] = time.time()
-                return self._json(200, {"ok": True, "cmdSeq": room["cmd_seq"]})
+                return self._json(200, {
+                    "ok": True,
+                    "cmdSeq": room["cmd_seq"],
+                    "joinUrl": f"{self._public_origin()}{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}?invite={urllib.parse.quote(room['join_token'], safe='')}",
+                })
 
 
             m = re.match(r"^/fs/events$", path)
@@ -292,6 +329,8 @@ class Handler(BaseHTTPRequestHandler):
                 if role == "admin" and (not page_id or len(page_id) > 64):
                     return self._json(400, {"error": "ไม่พบรหัสหน้าแอดมิน"})
                 if role == "guest":
+                    if not self._has_guest_invite(room):
+                        return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                     if not viewer or len(viewer) > 64 or not session_id or len(session_id) > 64:
                         return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์"})
                     if not touch_guest(room, session_id, page_id, bool(page_id)):
@@ -306,7 +345,32 @@ class Handler(BaseHTTPRequestHandler):
                 )
 
             if path.startswith("/r/"):
-                return self._static("guest.html")
+                key = urllib.parse.unquote(path[len("/r/"):])
+                room = get_room(key)
+                invite = query.get("invite", "")
+                expected = room.get("join_token", "") if room else ""
+                if room and invite and expected and secrets.compare_digest(invite, expected):
+                    guest_path = f"{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}"
+                    return self._redirect(guest_path, [self._guest_invite_cookie(room, invite)])
+                if room and self._has_guest_invite(room):
+                    return self._static("guest.html")
+                page = (
+                    "<!doctype html><html lang=th><meta charset=utf-8>"
+                    "<meta name=viewport content='width=device-width,initial-scale=1'>"
+                    "<title>ต้องสแกน QR เพื่อเข้าห้อง</title>"
+                    "<body style='font:16px system-ui;max-width:34rem;margin:12vh auto;padding:1rem;text-align:center'>"
+                    "<h1>ต้องสแกน QR เพื่อเข้าห้อง</h1>"
+                    "<p>ขอให้เจ้าของห้องเปิด QR บนจอใหญ่ แล้วสแกนเพื่อรับลิงก์เข้าห้อง</p>"
+                    f"<p><a href='{BASE_PATH}/'>กลับหน้าแรก</a></p></body></html>"
+                ).encode("utf-8")
+                self.send_response(403)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(page)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.end_headers()
+                self.wfile.write(page)
+                return
             if path.startswith("/host/"):
                 return self._static("host.html")
             if path.startswith("/guide/"):
@@ -337,6 +401,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
             if path.startswith("/fs/fak/"):
+                room = get_room(body.get("room", ""))
+                if not room:
+                    return self._json(404, {"error": "ไม่พบห้อง"})
+                if not self._can_access_room(room, body.get("token", "")):
+                    return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                 return fak.handle(self, path, body, get_room, bump, advance, guests_online)
             if path == "/fs/host/play-recommendation":
                 room = get_or_die(body.get("room", ""))
@@ -372,6 +441,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"ok": True})
             if path == "/fs/guest/leave":
                 room = get_room(body.get("room", ""))
+                if not room or not self._has_guest_invite(room):
+                    return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                 session_id, page_id = body.get("sessionId"), body.get("pageId")
                 if room and isinstance(session_id, str) and isinstance(page_id, str):
                     leave_guest(room, session_id, page_id)
@@ -381,6 +452,8 @@ class Handler(BaseHTTPRequestHandler):
                 client_id = str(body.get("clientId") or "")[:64]
                 session_id = body.get("sessionId") or client_id
                 is_staff = self._is_staff(room, body.get("token", ""))
+                if not is_staff and not self._has_guest_invite(room):
+                    return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                 if not client_id and not is_staff:
                     return self._json(400, {"error": "ไม่พบรหัสอุปกรณ์ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง"})
                 if not isinstance(session_id, str) or len(session_id) > 64:
@@ -491,13 +564,16 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/fs/remove":
                 room = get_or_die(body.get("room", ""))
+                is_staff = self._is_staff(room, body.get("token", ""))
+                if not is_staff and not self._has_guest_invite(room):
+                    return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                 item_id = body.get("id", "")
                 idx = next((i for i, it in enumerate(room["queue"]) if it["id"] == item_id), None)
                 if idx is None:
                     return self._json(404, {"error": "ไม่พบเพลงนี้ในคิว"})
                 item = room["queue"][idx]
                 allowed = bool(body.get("clientId")) and item.get("by") == body.get("clientId")
-                allowed = allowed or self._is_staff(room, body.get("token", ""))
+                allowed = allowed or is_staff
                 if not allowed:
                     return self._json(403, {"error": "ลบได้เฉพาะเพลงของตัวเองเท่านั้น"})
                 room["queue"].pop(idx)
@@ -506,6 +582,9 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/fs/skip":
                 room = get_or_die(body.get("room", ""))
+                is_staff = self._is_staff(room, body.get("token", ""))
+                if not is_staff and not self._has_guest_invite(room):
+                    return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                 with room["cond"]:
                     now = room["now"]
                     if not now:
@@ -513,7 +592,7 @@ class Handler(BaseHTTPRequestHandler):
                     if body.get("id") and body.get("id") != now["id"]:
                         return self._json(409, {"error": "เพลงนั้นไม่ได้กำลังเล่น"})
                     allowed = bool(body.get("clientId")) and now.get("by") == body.get("clientId")
-                    allowed = allowed or self._is_staff(room, body.get("token", ""))
+                    allowed = allowed or is_staff
                     if not allowed:
                         return self._json(
                             403, {"error": "ข้ามได้เฉพาะเจ้าของเพลง จอใหญ่ หรือผู้ดูแลเท่านั้น"}
@@ -628,7 +707,7 @@ class Handler(BaseHTTPRequestHandler):
                         "songLimit": room["song_limit"],
                         "guestLimit": room["guest_limit"],
                         "cmdSeq": room["cmd_seq"],
-                        "joinUrl": f"{self._public_origin()}{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}",
+                        "joinUrl": f"{self._public_origin()}{BASE_PATH}/r/{urllib.parse.quote(room['key'], safe='')}?invite={urllib.parse.quote(room['join_token'], safe='')}",
                     },
                     cookies=[self._set_auth_cookie(room["key"], host_raw, "host")],
                 )
