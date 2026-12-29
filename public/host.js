@@ -242,6 +242,19 @@
     }
   }
 
+  function updateJoinInvite(value) {
+    if (!value) return;
+    joinInviteUrl = value;
+    const qr = "/fs/qr.svg?data=" + encodeURIComponent(value);
+    $("#qrBig").src = qr;
+    $("#qrSmall").src = qr;
+    const urlBig = $("#urlBig");
+    if (urlBig) urlBig.textContent = compactJoinUrl(value);
+    const urlSmall = $("#urlSmall");
+    if (urlSmall) urlSmall.textContent = compactJoinUrl(value);
+    $("#copyJoinLink").setAttribute("aria-label", window.t("คัดลอกลิงก์เชิญ"));
+  }
+
   $("#rotateInviteBtn").addEventListener("click", async () => {
     const confirmed = await window.FakUI.confirm(
       window.t("ลิงก์เชิญเก่าจะใช้เข้าห้องไม่ได้ ผู้ฟังที่อยู่ในห้องแล้วจะยังใช้งานต่อได้"),
@@ -259,20 +272,12 @@
     try {
       const result = await post("/fs/host/rotate-invite", null, true);
       if (!result.joinUrl) throw new Error("สร้างลิงก์เชิญใหม่ไม่สำเร็จ");
-      joinInviteUrl = result.joinUrl;
-      const qr = "/fs/qr.svg?data=" + encodeURIComponent(joinInviteUrl);
-      $("#qrBig").src = qr;
-      $("#qrSmall").src = qr;
-      const urlBig = $("#urlBig");
-      if (urlBig) urlBig.textContent = compactJoinUrl(joinInviteUrl);
-      const urlSmall = $("#urlSmall");
-      if (urlSmall) urlSmall.textContent = compactJoinUrl(joinInviteUrl);
-      $("#copyJoinLink").setAttribute("aria-label", window.t("คัดลอกลิงก์เชิญ"));
-      toast("รหัสเชิญเปลี่ยนแล้ว QR ใหม่พร้อมสแกน", "ok");
+      updateJoinInvite(result.joinUrl);
+      toast("รหัสเชิญเปลี่ยนแล้ว QR ใหม่จะแสดงบนจอ", "ok");
     } catch (error) {
       toast(error.message, "err");
     } finally {
-      button.disabled = qrHidden;
+      button.disabled = false;
     }
   });
 
@@ -639,6 +644,8 @@
         }
         return;
       }
+      const checked = await check.json().catch(() => null);
+      if (checked?.joinUrl && checked.joinUrl !== joinInviteUrl) updateJoinInvite(checked.joinUrl);
       const response = await fetch("/fs/room?" + new URLSearchParams({ room: ROOM, token: sessionToken }), { cache: "no-store" });
       const state = await response.json().catch(() => null);
       if (closed || token !== sessionToken) return;
@@ -2613,14 +2620,7 @@
     closed = false;
     loadYTApi();
     const url = joinUrl();
-    const qr = "/fs/qr.svg?data=" + encodeURIComponent(url);
-    $("#qrBig").src = qr;
-    $("#qrSmall").src = qr;
-    const ub = $("#urlBig");
-    if (ub) ub.textContent = url;
-    const us = $("#urlSmall");
-    if (us) us.textContent = compactJoinUrl(url);
-    $("#copyJoinLink").setAttribute("aria-label", window.t("คัดลอกลิงก์เชิญ"));
+    updateJoinInvite(url);
     const kb = $("#keyBig");
     if (kb) kb.textContent = ROOM;
     const ks = $("#keySmall");

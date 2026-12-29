@@ -730,8 +730,8 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/fs/host/rotate-invite":
                 room = get_or_die(body.get("room", ""))
-                if not self._is_host(room, body.get("token", "")):
-                    return self._json(403, {"error": "เฉพาะจอใหญ่เท่านั้นที่เปลี่ยนรหัสเชิญได้"})
+                if not self._is_staff(room, body.get("token", "")):
+                    return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้นที่เปลี่ยนรหัสเชิญได้"})
                 room.setdefault("join_token_previous", []).append(room["join_token"])
                 room["join_token"] = secrets.token_urlsafe(24)
                 bump(room)

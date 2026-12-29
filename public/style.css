@@ -2594,6 +2594,23 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   border:0; border-top:1px solid #ffffff12; border-radius:0; background:transparent;
   box-shadow:none;
 }
+.host-settings-dialog .invite-rotate-row {
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  min-width:0; padding:12px 15px; border-top:1px solid #ffffff12;
+}
+.host-settings-dialog .invite-rotate-copy { min-width:0; }
+.host-settings-dialog .invite-rotate-copy strong { color:var(--text); font-size:13px; }
+.host-settings-dialog .invite-rotate-copy p { margin:3px 0 0; color:var(--muted); font-size:12px; line-height:1.45; }
+.host-settings-dialog .invite-rotate-action {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; flex:none;
+  min-height:38px; padding:0 13px; border:1px solid rgba(117,196,255,.28);
+  border-radius:11px; background:rgba(67,165,255,.09); color:var(--text);
+  font-size:12px; font-weight:700; transition:background .16s ease,border-color .16s ease;
+}
+.host-settings-dialog .invite-rotate-action:not(:disabled):hover { background:rgba(67,165,255,.17); border-color:rgba(117,196,255,.5); }
+.host-settings-dialog .invite-rotate-action:focus-visible { outline:2px solid var(--accent-2); outline-offset:3px; }
+.host-settings-dialog .invite-rotate-action:disabled { opacity:.55; cursor:wait; }
+.host-settings-dialog .invite-rotate-action svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .host-settings-dialog .host-setting-field > span:first-child {
   display:grid; justify-content:start; gap:3px; min-width:0; line-height:1.4;
 }
@@ -2615,6 +2632,7 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   .host-settings-dialog .ui-dialog-head { padding:14px; gap:9px; }
   .host-settings-dialog .settings-content { padding:12px; gap:10px; }
   .host-settings-dialog .settings-group-head { padding:11px; }
+  .host-settings-dialog .invite-rotate-row { align-items:flex-start; flex-direction:column; gap:10px; padding:11px; }
   .host-settings-dialog .settings-group .host-setting-field,
   .host-settings-dialog .settings-playback .gate-check { padding:10px 11px; gap:8px; }
   .host-settings-dialog .settings-group .host-setting-field { flex-wrap:wrap; }
@@ -3097,18 +3115,6 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
 }
 .host-page .join-address span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration:underline; text-underline-offset:3px; }
-.host-page .rotate-invite-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  max-width: 100%; margin-top: 5px; padding: 6px 11px;
-  border: 1px solid rgba(117,196,255,.25); border-radius: 999px;
-  background: rgba(67,165,255,.09); color: #c6d8e8;
-  font-size: clamp(11px, 1.25vmin, 13px); line-height: 1.2; font-weight: 650;
-  transition: background .16s ease, border-color .16s ease, color .16s ease;
-}
-.host-page .rotate-invite-btn:not(:disabled):hover { background: rgba(67,165,255,.17); border-color: rgba(117,196,255,.5); color: #f0f8ff; }
-.host-page .rotate-invite-btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
-.host-page .rotate-invite-btn:disabled { opacity: .55; cursor: default; }
-.host-page .rotate-invite-btn svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .host-page .join-card.qr-hidden .join-address { color: transparent; }
 .host-page .join-card .join-address.qr-link::after { height: 5px; }
 @media (orientation: portrait) {

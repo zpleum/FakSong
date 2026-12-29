@@ -172,6 +172,12 @@
             <div class="settings-group-head"><h3><svg aria-hidden="true"><use href="#i-play"/></svg>การเล่นต่อเนื่อง</h3><p>เลือกว่าจะเล่นเพลงแนะนำเมื่อไม่มีเพลงในคิวหรือไม่</p></div>
             <label class="gate-check"><input type="checkbox" id="adminAutoplay"><span>เล่นเพลงแนะนำอัตโนมัติเมื่อคิวหมด</span></label>
           </section>
+          <section class="settings-group invite-settings-group" aria-labelledby="adminInviteSettingsTitle">
+            <div class="settings-group-head"><h3 id="adminInviteSettingsTitle"><svg aria-hidden="true"><use href="#i-lock"/></svg>ลิงก์เชิญ</h3><p>เปลี่ยน QR สำหรับผู้ฟังที่จะเข้าห้องใหม่</p></div>
+            <div class="invite-rotate-row"><div class="invite-rotate-copy"><strong>รีรหัสเชิญ</strong><p>QR ใหม่จะแสดงบนจอใหญ่ ผู้ฟังที่อยู่ในห้องแล้วจะยังใช้งานต่อได้</p></div>
+              <button class="invite-rotate-action" id="adminRotateInviteBtn" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg>รีรหัสเชิญ</button>
+            </div>
+          </section>
           </div>
           <div class="ui-dialog-actions"><button type="button" class="ui-dialog-secondary" data-close-admin-dialog>ยกเลิก</button><button type="button" class="ui-dialog-primary" id="adminSaveRules">บันทึกการตั้งค่า</button><button type="button" id="adminResetRules" hidden>คืนค่าปัจจุบัน</button><span id="adminRulesStatus" hidden></span></div>
         </form>

@@ -236,10 +236,6 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7M14 10.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7"/></svg>
           <span id="urlSmall"></span>
         </button>
-        <button class="rotate-invite-btn qr-link" id="rotateInviteBtn" type="button" title="รีรหัสเชิญ">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg>
-          <span>รีรหัสเชิญ</span>
-        </button>
       </div>
     </div>
 
@@ -285,6 +281,12 @@
       <section class="settings-group settings-playback" aria-labelledby="playbackSettingsTitle">
         <div class="settings-group-head"><h3 id="playbackSettingsTitle"><svg aria-hidden="true"><use href="#i-play"/></svg>การเล่นต่อเนื่อง</h3><p>เลือกว่าจะเล่นเพลงแนะนำเมื่อไม่มีเพลงในคิวหรือไม่</p></div>
       <label class="gate-check"><input id="hostAutoplayEnabled" type="checkbox"><span>เล่นเพลงแนะนำอัตโนมัติเมื่อคิวหมด</span></label>
+      </section>
+      <section class="settings-group invite-settings-group" aria-labelledby="inviteSettingsTitle">
+        <div class="settings-group-head"><h3 id="inviteSettingsTitle"><svg aria-hidden="true"><use href="#i-lock"/></svg>ลิงก์เชิญ</h3><p>เปลี่ยน QR สำหรับผู้ฟังที่จะเข้าห้องใหม่</p></div>
+        <div class="invite-rotate-row"><div class="invite-rotate-copy"><strong>รีรหัสเชิญ</strong><p>QR ใหม่จะแสดงบนจอใหญ่ ผู้ฟังที่อยู่ในห้องแล้วจะยังใช้งานต่อได้</p></div>
+          <button class="invite-rotate-action" id="rotateInviteBtn" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg>รีรหัสเชิญ</button>
+        </div>
       </section>
       </div>
       <div class="ui-dialog-actions">
