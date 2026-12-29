@@ -201,7 +201,6 @@
       "ผู้ฟังในห้อง": "Guests in room",
       "เตะผู้ฟังออกจากห้องได้ ผู้ฟังที่ถูกเตะต้องสแกน QR ใหม่": "Kick a guest from the room. They must scan the QR code again to rejoin.",
       "ยังไม่มีผู้ฟังออนไลน์": "No guests are online",
-      "ผู้ฟังที่สแกน QR แล้วจะปรากฏที่นี่": "Guests who scan the QR code will appear here.",
       "แท็บที่เปิด": "open tabs",
       "เตะออก": "Kick out",
       "เตะ": "Kick",

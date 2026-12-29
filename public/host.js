@@ -947,18 +947,11 @@
     const list = $("#hostGuestKickList");
     if (!list) return;
     const guests = Array.isArray(S?.guestList) ? S.guestList : [];
-    const count = $("#hostGuestKickCount");
-    if (count) count.textContent = String(guests.length);
     list.innerHTML = guests.length ? guests.map((guest) => `
       <div class="guest-kick-row" role="listitem">
-        <span class="guest-kick-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-user"/></svg><i></i></span>
-        <div class="guest-kick-meta"><span class="guest-kick-name">${esc(guest.name || "ผู้ฟัง")}</span>
-          <span class="guest-kick-sessions"><i></i>${window.t("ออนไลน์")}${Number(guest.sessions) > 1 ? ` · ${esc(guest.sessions)} ${window.t("แท็บที่เปิด")}` : ""}</span>
-        </div>
-        <button class="guest-kick-button" type="button" data-kick-guest="${esc(guest.clientId)}" aria-label="${window.t("เตะออก")} ${esc(guest.name || "ผู้ฟัง")}" title="${window.t("เตะออก")}">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7M16 8l5 4-5 4M21 12h-9"/></svg><span>${window.t("เตะออก")}</span>
-        </button>
-      </div>`).join("") : `<div class="guest-kick-empty"><span class="guest-kick-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-user"/></svg></span><strong>${window.t("ยังไม่มีผู้ฟังออนไลน์")}</strong><span>${window.t("ผู้ฟังที่สแกน QR แล้วจะปรากฏที่นี่")}</span></div>`;
+        <span class="guest-kick-name">${esc(guest.name || "ผู้ฟัง")}</span>
+        <button class="guest-kick-button" type="button" data-kick-guest="${esc(guest.clientId)}" aria-label="${window.t("เตะออก")} ${esc(guest.name || "ผู้ฟัง")}">${window.t("เตะออก")}</button>
+      </div>`).join("") : `<p class="guest-kick-empty">${window.t("ยังไม่มีผู้ฟังออนไลน์")}</p>`;
   }
 
   $("#hostGuestKickList").addEventListener("click", async (event) => {
