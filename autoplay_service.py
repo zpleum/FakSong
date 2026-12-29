@@ -44,6 +44,200 @@ AUTO_FALLBACK_SONGS = (
     "ลาลาลอย The TOYS",
     "ทุกฤดู Lomosonic",
     "พริบตา Stamp",
+    "วาดไว้ BOWKYLION",
+    "ซ่อนกลิ่น PALMY",
+    "ถ้าเราเจอกันอีก Tilly Birds",
+    "เพื่อนเล่น ไม่เล่นเพื่อน Tilly Birds",
+    "ทำได้เพียง 25hours",
+    "ยินดีที่ไม่รู้จัก 25hours",
+    "ใจกลางเมือง LABANOON",
+    "เชือกวิเศษ LABANOON",
+    "แพ้ทาง LABANOON",
+    "คนไม่จำเป็น Getsunova",
+    "ไกลแค่ไหนคือใกล้ Getsunova",
+    "คำยินดี Klear",
+    "สิ่งของ Klear",
+    "รักแรกพบ Tattoo Colour",
+    "ฟ้า Tattoo Colour",
+    "ขาหมู Tattoo Colour",
+    "แค่คุณ Musketeers",
+    "ของขวัญ Musketeers",
+    "จันทร์เจ้า Slot Machine",
+    "ผ่าน Slot Machine",
+    "เธอทั้งนั้น Groove Riders",
+    "หยุด Groove Riders",
+    "ลมหายใจ Boyd Kosiyabong",
+    "ความเชื่อ Bodyslam",
+    "ยาพิษ Bodyslam",
+    "ชีวิตยังคงสวยงาม Bodyslam",
+    "ฝนตกไหม Three Man Down",
+    "ถ้าเธอรักฉันจริง Three Man Down",
+    "ข้างกัน Three Man Down",
+    "คู่ชีวิต Cocktail",
+    "เธอ Cocktail",
+    "ดึงดัน Cocktail",
+    "โปรดเถิดรัก Cocktail",
+    "ก่อนฤดูฝน The TOYS",
+    "หน้าหนาวที่แล้ว The TOYS",
+    "ฤดูร้อน Paradox",
+    "ฤดูร้อน Scrubb",
+    "ใกล้ Scrubb",
+    "ทุกอย่าง Scrubb",
+    "คนข้างๆ 25hours",
+    "อยากเริ่มต้นใหม่กับคนเดิม Ink Waruntorn",
+    "ดีใจด้วยนะ Ink Waruntorn",
+    "ลบไม่ได้ช่วยให้ลืม INK WARUNTORN",
+    "โต๊ะริม NONT TANONT",
+    "รักแรก NONT TANONT",
+    "วันครบเลิก NONT TANONT",
+    "Undo POP PONGKOOL WONDERFRAME",
+    "สลักจิต POP PONGKOOL DA ENDORPHINE",
+    "วาฬเกยตื้น GUNGUN",
+    "ถ้าเธอรักใครคนหนึ่ง INK WARUNTORN",
+    "ท้องฟ้า PAPER",
+    "เส้นบางๆ INDIGO",
+    "ถ้าฉันเป็นเขา INDIGO",
+    "ฉันเป็นของเธอ ETC",
+    "เปลี่ยน ETC",
+    "รักไม่ต้องการเวลา KLEAR",
+    "เธอมีฉัน ฉันมีใคร Da Endorphine",
+    "ไม่รู้จักฉันไม่รู้จักเธอ Da Endorphine",
+    "คนใจง่าย Ice Sarunyu",
+    "รักติดไซเรน Paris Intharakomalyasut Pearwah",
+    "แพ้คำว่ารัก Calories Blah Blah",
+    "ไม่บอกเธอ Bedroom Audio",
+    "ปล่อย Potato",
+    "ทิ้งไว้กลางทาง Potato",
+    "เธอยังอยู่ในเพลงนี้ Tilly Birds",
+    "คิดถึงแต่ไม่ถึง Getsunova",
+    "ทางผ่าน PURE",
+    "ฝุ่น Big Ass",
+    "เล่นของสูง Big Ass",
+    "คนไม่เอาถ่าน Big Ass",
+    "ยิ่งรู้จักยิ่งรักเธอ Da Endorphine",
+    "หนึ่งในไม่กี่คน Boyd Kosiyabong",
+    "มหาลัยวัวชน วงพัทลุง",
+    "ใจสั่งมา Loso",
+    "14 อีกครั้ง Sek Loso",
+    "ซมซาน Loso",
+    "คนสุดท้าย อัสนี วสันต์",
+    "บ้าบอ Silly Fools",
+    "ขี้หึง Silly Fools",
+    "จิ๊จ๊ะ Silly Fools",
+    "น้ำลาย Silly Fools",
+    "นอกใจ Clash",
+    "กอด Clash",
+    "เธอจะอยู่กับฉันตลอดไป Clash",
+    "ยื้อ Potato",
+    "รักเธอทั้งหมดของหัวใจ Pause",
+    "ที่ว่าง Pause",
+    "ดาว Pause",
+    "ลึกสุดใจ ก้อง สหรัถ",
+    "พูดไม่คิด Season Five",
+    "ยกมือขึ้น Tattoo Colour",
+    "เกรงใจ Raptor",
+    "คนที่ถูกรัก Bodyslam",
+    "คนมีเสน่ห์ ป้าง นครินทร์",
+    "ภูมิแพ้กรุงเทพ ป้าง นครินทร์ ตั๊กแตน ชลดา",
+    "ใจกลางความรู้สึกดีดี เอ๊ะ จิรากร วิน รัตนพล",
+    "ระหว่างที่รอเขา ป๊อบ ปองกูล",
+    "ปล่อย ป๊อบ ปองกูล",
+    "Please Atom ชนกันต์",
+    "ทางของฝุ่น อะตอม ชนกันต์",
+    "แสงสุดท้าย Bodyslam",
+    "A Thousand Years Christina Perri",
+    "All of Me John Legend",
+    "Someone Like You Adele",
+    "Rolling in the Deep Adele",
+    "Easy On Me Adele",
+    "Perfect Ed Sheeran",
+    "Thinking Out Loud Ed Sheeran",
+    "Photograph Ed Sheeran",
+    "Shape of You Ed Sheeran",
+    "Viva La Vida Coldplay",
+    "Yellow Coldplay",
+    "Fix You Coldplay",
+    "The Scientist Coldplay",
+    "Counting Stars OneRepublic",
+    "Apologize OneRepublic",
+    "Secrets OneRepublic",
+    "Demons Imagine Dragons",
+    "Believer Imagine Dragons",
+    "Radioactive Imagine Dragons",
+    "Blinding Lights The Weeknd",
+    "Save Your Tears The Weeknd",
+    "Die For You The Weeknd",
+    "Love Story Taylor Swift",
+    "Blank Space Taylor Swift",
+    "Cruel Summer Taylor Swift",
+    "Anti Hero Taylor Swift",
+    "You Belong With Me Taylor Swift",
+    "Someone You Loved Lewis Capaldi",
+    "Before You Go Lewis Capaldi",
+    "Stay The Kid LAROI Justin Bieber",
+    "Love Yourself Justin Bieber",
+    "Sorry Justin Bieber",
+    "When I Was Your Man Bruno Mars",
+    "Just the Way You Are Bruno Mars",
+    "Talking to the Moon Bruno Mars",
+    "Uptown Funk Mark Ronson Bruno Mars",
+    "Levitating Dua Lipa",
+    "Dance The Night Dua Lipa",
+    "Don't Start Now Dua Lipa",
+    "Flowers Miley Cyrus",
+    "Wrecking Ball Miley Cyrus",
+    "drivers license Olivia Rodrigo",
+    "good 4 u Olivia Rodrigo",
+    "Numb Linkin Park",
+    "In the End Linkin Park",
+    "Bohemian Rhapsody Queen",
+    "Don't Stop Me Now Queen",
+    "We Will Rock You Queen",
+    "Take on Me a ha",
+    "I'm Yours Jason Mraz",
+    "Lucky Jason Mraz Colbie Caillat",
+    "Dancing Queen ABBA",
+    "Mamma Mia ABBA",
+    "I Want It That Way Backstreet Boys",
+    "Everybody Backstreet Boys",
+    "My Heart Will Go On Celine Dion",
+    "Because You Loved Me Celine Dion",
+    "Careless Whisper George Michael",
+    "Stayin Alive Bee Gees",
+    "How Deep Is Your Love Bee Gees",
+    "Hotel California Eagles",
+    "Wonderwall Oasis",
+    "Don't Look Back in Anger Oasis",
+    "Smells Like Teen Spirit Nirvana",
+    "Come As You Are Nirvana",
+    "Hey Jude The Beatles",
+    "Let It Be The Beatles",
+    "Yesterday The Beatles",
+    "Imagine John Lennon",
+    "Every Breath You Take The Police",
+    "Can't Help Falling in Love Elvis Presley",
+    "Unchained Melody Righteous Brothers",
+    "Shallow Lady Gaga Bradley Cooper",
+    "Bad Romance Lady Gaga",
+    "Million Reasons Lady Gaga",
+    "Memories Maroon 5",
+    "Sugar Maroon 5",
+    "She Will Be Loved Maroon 5",
+    "A Sky Full of Stars Coldplay",
+    "Viva Forever Spice Girls",
+    "The Climb Miley Cyrus",
+    "A Whole New World Peabo Bryson Regina Belle",
+    "Lemon Kenshi Yonezu",
+    "First Love Hikaru Utada",
+    "Pretender Official HIGE DANdism",
+    "Dynamite BTS",
+    "Spring Day BTS",
+    "Love Scenario iKON",
+    "Gangnam Style PSY",
+    "Cupid FIFTY FIFTY",
+    "APT ROSÉ Bruno Mars",
+    "Ditto NewJeans",
+    "After LIKE IVE",
 )
 
 
@@ -55,12 +249,20 @@ def _title_key(title: str) -> str:
 
 
 def autoplay_song_choices() -> list[str]:
-    """Read the optional private fallback catalog used only by autoplay."""
+    """Combine the built-in fallback catalog with optional private additions."""
     try:
-        choices = [line.strip() for line in (runtime().BASE_DIR / "songs.txt").read_text("utf-8").splitlines() if line.strip()]
+        custom = [line.strip() for line in (runtime().BASE_DIR / "songs.txt").read_text("utf-8").splitlines() if line.strip()]
     except OSError:
-        choices = []
-    return choices or list(AUTO_FALLBACK_SONGS)
+        custom = []
+    choices = []
+    seen = set()
+    for line in (*AUTO_FALLBACK_SONGS, *custom):
+        normalized = re.sub(r"\s+", " ", line).strip()
+        key = normalized.casefold()
+        if normalized and key not in seen:
+            seen.add(key)
+            choices.append(normalized)
+    return choices
 
 
 def _panel_items(data) -> list:
@@ -210,26 +412,22 @@ def find_next_song(seed: dict, history: list):
             print(f"[autoplay] search unavailable: {type(exc).__name__}: {exc}", flush=True)
 
     if not pool:
-        try:
-            lines = autoplay_song_choices()
-            random.shuffle(lines)
-            for line in lines[:3]:
-                timeout = request_timeout()
-                if timeout is None:
-                    break
-                try:
-                    results = usable(runtime().yt_search(line, 4, timeout=timeout))
-                except Exception as exc:  # noqa: BLE001
-                    print(f"[autoplay] fallback search unavailable: {type(exc).__name__}: {exc}", flush=True)
-                    continue
-                for result in results:
-                    if result["videoId"] not in seen:
-                        seen.add(result["videoId"])
-                        pool.append(result)
-                if pool:
-                    break
-        except Exception as exc:  # noqa: BLE001
-            print(f"[autoplay] fallback unavailable: {type(exc).__name__}: {exc}", flush=True)
+        lines = autoplay_song_choices()
+        for line in random.sample(lines, k=min(3, len(lines))):
+            timeout = request_timeout()
+            if timeout is None:
+                break
+            try:
+                results = usable(runtime().yt_search(line, 4, timeout=timeout))
+            except Exception as exc:  # noqa: BLE001
+                print(f"[autoplay] fallback search unavailable: {type(exc).__name__}: {exc}", flush=True)
+                continue
+            for result in results:
+                if result["videoId"] not in seen:
+                    seen.add(result["videoId"])
+                    pool.append(result)
+            if pool:
+                break
     if not pool:
         return None
     pick = random.choice(pool[:20])
