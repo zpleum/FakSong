@@ -333,10 +333,22 @@ def leave_guest(room: dict, session_id: str, page_id: str, delay: float = GUEST_
 
 
 def guests_online(room: dict) -> int:
+    admin_page_ids = {
+        page_id
+        for session in online_admin_sessions(room)
+        for page_id in session.get("pageIds", [])
+    }
     with room["cond"]:
         expire_guests(room)
-        # Keep disconnects visible during the short reload/reconnect grace period.
-        return len(room["seen"])
+        pages = room.get("guest_pages", {})
+        clients = room.get("guest_clients", {})
+        # Count people/devices, not tabs. Admins have a separate counter and
+        # should not make the regular listener count look nonzero by themselves.
+        return len({
+            clients.get(session_id) or session_id
+            for session_id in room["seen"]
+            if pages.get(session_id, "") not in admin_page_ids
+        })
 
 
 def clean_presence_label(value, fallback: str, limit: int = 40) -> str:
@@ -578,7 +590,7 @@ def decorated(item: dict, viewer: str) -> dict:
 
 
 def public_state(room: dict, viewer: str = "", include_admins: bool = False) -> dict:
-    online = max(1, guests_online(room))
+    online = guests_online(room)
     admin_sessions = online_admin_sessions(room)
     vote_percent = max(1, min(100, int(room.get("vote_percent", 50))))
     vote_need = max(1, (online * vote_percent + 99) // 100)

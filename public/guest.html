@@ -185,6 +185,15 @@
               <button class="invite-rotate-action" id="adminRotateInviteBtn" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2"/></svg>รีรหัสเชิญ</button>
             </div>
           </section>
+          <section class="settings-group room-password-settings" aria-labelledby="adminPasswordTitle">
+            <div class="settings-group-head"><h3 id="adminPasswordTitle"><svg aria-hidden="true"><use href="#i-lock"/></svg>รหัสห้อง</h3><p>เปลี่ยนรหัสเข้าใช้ห้อง ผู้ดูแลที่เข้าระบบอยู่จะถูกออกจากระบบ</p></div>
+            <div class="room-password-fields">
+              <label class="host-setting-field"><span>รหัสใหม่</span><input id="adminNewPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร"></label>
+              <label class="host-setting-field"><span>ยืนยันรหัสใหม่</span><input id="adminConfirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="พิมพ์รหัสใหม่อีกครั้ง"></label>
+              <button class="btn small ghost" id="changeAdminPassword" type="button">เปลี่ยนรหัสห้อง</button>
+              <p class="room-password-status" id="adminPasswordStatus" role="status" aria-live="polite"></p>
+            </div>
+          </section>
           </div>
           <div class="ui-dialog-actions"><button type="button" class="ui-dialog-secondary" data-close-admin-dialog>ยกเลิก</button><button type="button" class="ui-dialog-primary" id="adminSaveRules">บันทึกการตั้งค่า</button><button type="button" id="adminResetRules" hidden>คืนค่าปัจจุบัน</button><span id="adminRulesStatus" hidden></span></div>
         </form>

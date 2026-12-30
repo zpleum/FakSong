@@ -852,6 +852,35 @@
     } catch (err) { toast(err.message, "err"); }
     finally { updateRulesStatus(); }
   };
+  $("#changeAdminPassword").addEventListener("click", async () => {
+    const password = $("#adminNewPassword").value;
+    const confirmPassword = $("#adminConfirmPassword").value;
+    const status = $("#adminPasswordStatus");
+    if (password.length < 8 || password.length > 128) {
+      status.textContent = window.t("รหัสห้องใหม่ต้องยาว 8-128 ตัวอักษร");
+      $("#adminNewPassword").focus();
+      return;
+    }
+    if (password !== confirmPassword) {
+      status.textContent = window.t("รหัสที่ยืนยันไม่ตรงกัน");
+      $("#adminConfirmPassword").focus();
+      return;
+    }
+    const button = $("#changeAdminPassword");
+    button.disabled = true;
+    status.textContent = window.t("กำลังเปลี่ยนรหัส…");
+    try {
+      await api("/fs/host/password", { room: ROOM, token: adminToken, newPassword: password });
+      $("#adminNewPassword").value = "";
+      $("#adminConfirmPassword").value = "";
+      setAdmin("");
+      toast("เปลี่ยนรหัสห้องแล้ว คุณออกจากระบบผู้ดูแลแล้ว", "ok");
+    } catch (error) {
+      status.textContent = window.t(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
   async function setAdminVolume(value) {
     const slider = $("#adminVolume");
     value = Math.max(0, Math.min(100, Math.round(value)));
@@ -1130,6 +1159,7 @@
     adminDirtyRuleFields.clear();
     store.set("fs.admin." + ROOM, adminToken);
     if (wasAdmin && !adminToken) {
+      if (adminSettingsDialog?.open) closeAdminDialog(adminSettingsDialog);
       ++adminRecommendationRequest;
       adminRecommendationSeed = null;
       adminRecommendationAccepting = null;
@@ -1315,7 +1345,9 @@
     return response;
   }
   function applyGuestState(state) {
-    if (closed || !state || (S && state.seq < S.seq)) return;
+    if (closed || !state) return;
+    if (state.admin === false && adminToken) setAdmin("");
+    if (S && state.seq < S.seq) return;
     if (S && state.seq === S.seq) {
       const guestList = Array.isArray(state.guestList) ? state.guestList : S.guestList;
       const presenceChanged = state.guests !== S.guests || state.adminsOnline !== S.adminsOnline ||

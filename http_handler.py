@@ -347,7 +347,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(409, {"code": "room_full", "error": "ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง"})
                 if session_id:
                     track_guest_device(room, session_id, viewer, query.get("name", ""))
-                return self._json(200, public_state(room, viewer, is_staff),
+                state = public_state(room, viewer, is_staff)
+                state["admin"] = self._is_admin(room, query.get("token", ""))
+                return self._json(200, state,
                                   [self._clear_guest_rejoin_cookie(room)] if rejoin_consumed else ())
 
             if path == "/fs/admin/check":
@@ -992,6 +994,28 @@ class Handler(BaseHTTPRequestHandler):
                 bump(room)
                 return self._json(200, public_state(room, ""))
 
+            if path == "/fs/host/password":
+                room = get_or_die(body.get("room", ""))
+                new_password = body.get("newPassword")
+                if not isinstance(new_password, str) or not 8 <= len(new_password) <= 128:
+                    return self._json(400, {"error": "รหัสห้องใหม่ต้องยาว 8-128 ตัวอักษร"})
+                with room["cond"]:
+                    if room["closed"]:
+                        raise RoomClosed(room["closed"])
+                    if not self._is_staff(room, body.get("token", "")):
+                        return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
+                    room["password"] = _hash_password(new_password)
+                    admin_sessions = room.setdefault("admin_sessions", {})
+                    for session in admin_sessions.values():
+                        record_admin_departure(room, session)
+                    revoked_admins = len(room.get("admins", {}))
+                    room["admins"].clear()
+                    admin_sessions.clear()
+                    room.setdefault("admin_departing", {}).clear()
+                    bump(room)
+                save_rooms()
+                return self._json(200, {"ok": True, "revokedAdmins": revoked_admins})
+
             if path == "/fs/host/cmd":
                 room = get_or_die(body.get("room", ""))
                 if not self._is_staff(room, body.get("token", "")):
@@ -1221,9 +1245,12 @@ class Handler(BaseHTTPRequestHandler):
                     closed = room["closed"]
                     if not closed and room["seq"] != last_seq:
                         last_seq = room["seq"]
-                        payload = json.dumps(public_state(
+                        state = public_state(
                             room, viewer, include_admins=is_host or is_admin or self._is_staff(room)
-                        ))
+                        )
+                        if is_guest:
+                            state["admin"] = self._is_admin(room)
+                        payload = json.dumps(state)
                 if closed:
                     self.wfile.write(
                         b"event: closed\ndata: "

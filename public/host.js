@@ -2614,6 +2614,35 @@
   hostSettingsDialog.addEventListener("click", (e) => {
     if (e.target === hostSettingsDialog) closeHostSettings();
   });
+  $("#changeHostPassword").addEventListener("click", async () => {
+    const password = $("#hostNewPassword").value;
+    const confirmPassword = $("#hostConfirmPassword").value;
+    const status = $("#hostPasswordStatus");
+    if (password.length < 8 || password.length > 128) {
+      status.textContent = window.t("รหัสห้องใหม่ต้องยาว 8-128 ตัวอักษร");
+      $("#hostNewPassword").focus();
+      return;
+    }
+    if (password !== confirmPassword) {
+      status.textContent = window.t("รหัสที่ยืนยันไม่ตรงกัน");
+      $("#hostConfirmPassword").focus();
+      return;
+    }
+    const button = $("#changeHostPassword");
+    button.disabled = true;
+    status.textContent = window.t("กำลังเปลี่ยนรหัส…");
+    try {
+      await post("/fs/host/password", { newPassword: password });
+      $("#hostNewPassword").value = "";
+      $("#hostConfirmPassword").value = "";
+      status.textContent = window.t("เปลี่ยนรหัสแล้ว ผู้ดูแลที่เข้าระบบอยู่ถูกออกแล้ว");
+      toast("เปลี่ยนรหัสห้องแล้ว", "ok");
+    } catch (error) {
+      status.textContent = window.t(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
   $("#hostSettingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const changes = {};
