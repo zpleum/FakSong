@@ -425,11 +425,29 @@ def _lyrics_match_key(value) -> str:
     return "".join(ch for ch in text if unicodedata.category(ch)[0] in "LMN")
 
 
+def _lyrics_title_keys(value) -> set[str]:
+    """Normalize full titles and explicit bilingual/alternate-title spellings."""
+    value = re.sub(r"\s+", " ", str(value or "")).strip()
+    if not value:
+        return set()
+    keys = {_lyrics_match_key(value)}
+    for segment in re.split(r"\s*[|｜]\s*", value):
+        base = re.sub(r"[\[(（【「『][^\])）】」』]*[\])）】」』]", " ", segment)
+        keys.add(_lyrics_match_key(base))
+        keys.update(_lyrics_match_key(alias) for alias in
+                    re.findall(r"[\[(（【「『]([^\])）】」』]+)[\])）】」』]", segment))
+    return {key for key in keys if key}
+
+
+def _lyrics_title_matches(expected: str, actual: str) -> bool:
+    """Require a full title or explicit alias match; avoid substring false positives."""
+    return bool(_lyrics_title_keys(expected) & _lyrics_title_keys(actual))
+
+
 def _lyrics_artist_matches(expected: str, actual: str) -> bool:
     """Compare artist names across common Thai and Latin catalog spellings."""
     expected_key = _lyrics_match_key(expected)
-    actual_key = _lyrics_match_key(actual)
-    if not expected_key or not actual_key:
+    if not expected_key or not str(actual or "").strip():
         return False
     equivalents = (
         {"ลิปตา", "lipta"},
@@ -439,12 +457,17 @@ def _lyrics_artist_matches(expected: str, actual: str) -> bool:
         {"ทิลลี่เบิร์ด", "tillybirds"},
         {"ไมยราพ", "maiyarap"},
         {"ส้มมารี", "zommarie"},
+        {"wanyai", "แว่นใหญ่", "wanyaiแว่นใหญ่"},
+        {"เอเชียเซเว่น", "asia7", "asia07"},
     )
     expected_keys = {expected_key}
     for group in equivalents:
         if expected_key in group:
             expected_keys.update(group)
-    return any(key in actual_key or actual_key in key for key in expected_keys)
+    actual_names = [str(actual or ""), *_lyrics_artist_parts(str(actual or ""))]
+    actual_names.extend(re.split(r"\s*[,;/]\s*", str(actual or "")))
+    actual_keys = {_lyrics_match_key(name) for name in actual_names}
+    return bool(expected_keys & actual_keys)
 
 
 def _lyrics_credit_artists(track: dict) -> list[str]:
@@ -585,7 +608,6 @@ def _lyrics_lrc_red(track: dict):
             all_hits.extend(hits)
 
     wanted = _lyrics_match_key(title + artist)
-    wanted_title = _lyrics_match_key(title)
     ranked = []
     seen_isrc = set()
     for hit in all_hits:
@@ -593,21 +615,27 @@ def _lyrics_lrc_red(track: dict):
             continue
         duration_fit = _lyrics_duration_matches(hit, track.get("duration"))
         isrc = hit.get("isrc") or hit.get("ISRC")
-        if not isrc or isrc in seen_isrc:
+        if not isrc:
             continue
-        seen_isrc.add(isrc)
         hit_title = str(hit.get("title") or "")
         hit_artist = str(hit.get("artist") or hit.get("artists") or "")
-        title_key, artist_key = _lyrics_match_key(hit_title), _lyrics_match_key(hit_artist)
-        title_match = bool(title_key and wanted_title and (title_key in wanted_title or wanted_title in title_key))
-        artist_match = _lyrics_artist_matches_track(track, artist_key)
+        title_match = _lyrics_title_matches(title, hit_title)
+        artist_match = _lyrics_artist_matches_track(track, hit_artist)
+        if not title_match:
+            continue
+        delta = _lyrics_duration_delta(hit, track.get("duration"))
+        if not artist_match and (delta is None or delta > 3):
+            continue
+        if delta is not None and delta > (_lyrics_duration_tolerance(track.get("duration")) if artist_match else 3):
+            continue
+        if isrc in seen_isrc:
+            continue
+        seen_isrc.add(isrc)
         actual = _lyrics_match_key(hit_title + hit_artist)
         score = (2 if title_match else 0) + (1 if artist_match else 0)
         if wanted and actual and (actual in wanted or wanted in actual):
             score += 2
-        # Keep a strong title+artist match even when an MV has extra intro or
-        # outro time that makes its total duration differ from the song.
-        if score <= 0 or (not duration_fit and not (title_match and artist_match)):
+        if score <= 0:
             continue
         ranked.append((score, duration_fit, hit, isrc))
     if not ranked:
@@ -646,7 +674,6 @@ def _lyrics_binimum(track: dict):
         return None
 
     target_title, target_artist = _lyrics_metadata(track)
-    target_title_key = _lyrics_match_key(target_title)
     target = _lyrics_match_key(target_title + target_artist)
     ranked = []
     seen = set()
@@ -655,20 +682,28 @@ def _lyrics_binimum(track: dict):
             continue
         duration_fit = _lyrics_duration_matches(item, track.get("duration"))
         isrc = str(item.get("isrc") or item.get("id") or "")
-        if not isrc or isrc in seen:
+        if not isrc:
             continue
-        seen.add(isrc)
         item_title = str(item.get("track_name") or "")
         item_artist = str(item.get("artist_name") or "")
-        item_title_key, item_artist_key = _lyrics_match_key(item_title), _lyrics_match_key(item_artist)
-        title_match = bool(item_title_key and target_title_key and (item_title_key in target_title_key or target_title_key in item_title_key))
-        artist_match = _lyrics_artist_matches_track(track, item_artist_key)
+        title_match = _lyrics_title_matches(target_title, item_title)
+        artist_match = _lyrics_artist_matches_track(track, item_artist)
+        if not title_match:
+            continue
+        delta = _lyrics_duration_delta(item, track.get("duration"))
+        if not artist_match and (delta is None or delta > 3):
+            continue
+        if delta is not None and delta > (_lyrics_duration_tolerance(track.get("duration")) if artist_match else 3):
+            continue
+        if isrc in seen:
+            continue
         actual = _lyrics_match_key(item_title + item_artist)
         score = (2 if title_match else 0) + (1 if artist_match else 0)
         if target and actual and (actual in target or target in actual):
             score += 2
-        if score <= 0 or (not duration_fit and not (title_match and artist_match)):
+        if score <= 0:
             continue
+        seen.add(isrc)
         ranked.append((score, duration_fit, item, isrc))
     ranked.sort(key=lambda row: (row[0], row[1]), reverse=True)
 
@@ -743,17 +778,21 @@ def _lyrics_lrclib(track: dict):
                 continue
             if isinstance(search, list):
                 candidates.extend((item, "metadata") for item in search[:5] if isinstance(item, dict))
-    expected_title = _lyrics_match_key(title)
     ranked = []
     for item, match_type in candidates:
         if not isinstance(item, dict):
             continue
         duration_fit = _lyrics_duration_matches(item, duration)
-        item_title = _lyrics_match_key(item.get("trackName") or item.get("track_name") or item.get("name"))
-        item_artist = _lyrics_match_key(item.get("artistName") or item.get("artist_name") or item.get("artist"))
-        title_match = bool(item_title and expected_title and (item_title in expected_title or expected_title in item_title))
+        item_title = str(item.get("trackName") or item.get("track_name") or item.get("name") or "")
+        item_artist = str(item.get("artistName") or item.get("artist_name") or item.get("artist") or "")
+        title_match = _lyrics_title_matches(title, item_title)
         artist_match = _lyrics_artist_matches_track(track, item_artist)
-        if not duration_fit and not (title_match and artist_match):
+        if not title_match:
+            continue
+        delta = _lyrics_duration_delta(item, duration)
+        if not artist_match and (delta is None or delta > 3):
+            continue
+        if delta is not None and delta > (_lyrics_duration_tolerance(duration) if artist_match else 3):
             continue
         score = 0
         if title_match:

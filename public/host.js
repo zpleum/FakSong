@@ -1476,11 +1476,16 @@
     }
 
     const credit = $("#lyricsCredit");
+    const submitterCredit = $("#lyricsSubmitterCredit");
     if (!lyricsData) {
       clearLyricsMarquees();
       lyricsRenderedLineKey = null;
       $("#lyricsCurrent").textContent = lyricsRequestForId ? window.t("กำลังหาเนื้อเพลง…") : "";
-      if (lyricsCreditFor) credit.replaceChildren();
+      if (lyricsCreditFor) {
+        credit.replaceChildren();
+        submitterCredit.replaceChildren();
+        submitterCredit.hidden = true;
+      }
       lyricsCreditFor = null;
       sourceControl.classList.add("hidden");
       return;
@@ -1543,8 +1548,23 @@
       const source = lyricsData.source || "Lyrics";
       const sourceUrl = /^https:\/\//i.test(lyricsData.sourceUrl || "") ? lyricsData.sourceUrl : "https://lrclib.net/";
       credit.href = sourceUrl;
-      credit.textContent = (source === "Unison" ? "Lyrics from Unison" : window.t("เนื้อเพลงจาก") + " " + source) +
-        (lyricsData.submitter ? " · " + lyricsData.submitter : "");
+      credit.textContent = source === "Unison" ? "Lyrics from Unison" : window.t("เนื้อเพลงจาก") + " " + source;
+      submitterCredit.replaceChildren();
+      submitterCredit.hidden = !lyricsData.submitter;
+      if (lyricsData.submitter) {
+        submitterCredit.append(document.createTextNode(" · "));
+        const submitterUrl = /^https:\/\//i.test(lyricsData.submitterUrl || "") ? lyricsData.submitterUrl : "";
+        if (submitterUrl) {
+          const link = document.createElement("a");
+          link.href = submitterUrl;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = lyricsData.submitter;
+          submitterCredit.append(link);
+        } else {
+          submitterCredit.append(document.createTextNode(lyricsData.submitter));
+        }
+      }
       lyricsCreditFor = lyricsData;
     }
     sourceControl.classList.remove("hidden");

@@ -44,6 +44,7 @@ FakSong ใช้ทีวีหรือคอมพิวเตอร์เป
 | **โหวตในห้อง** | ตั้งเกณฑ์ดันคิวตอนเปิดห้อง ค่าเริ่มต้น 50% ของผู้ฟังออนไลน์ การข้ามเพลงใช้เสียงข้างมาก |
 | **ควบคุมจากมือถือ** | เล่น/หยุด ข้าม เริ่มใหม่ ปรับเสียง เลื่อนเพลง จัดคิว และปิดห้อง |
 | **เพลงแนะนำต่อเนื่อง** | เลือกเปิดหรือปิดเพลงแนะนำอัตโนมัติเมื่อคิวหมด พร้อมแสดงเพลงที่เตรียมไว้และสถานะค้นหา |
+| **เนื้อเพลงคาราโอเกะ** | ค้นจากหลายแหล่งเมื่อมีข้อมูล เลือกแหล่งและปรับซิงก์ได้ ดูข้อพึ่งพาและเครดิตของผู้ให้บริการที่ [คู่มือ lyrics](docs/lyrics-providers.md) |
 | **ประวัติเพลง** | ดูเพลงที่เล่นหรือถูกข้ามไปแล้ว และเพิ่มกลับเข้าคิวได้ |
 | **ดูแลคิว** | หยุดรับเพลงชั่วคราว ลบเพลงที่ไม่เหมาะสม และจำกัดจำนวนเพลงรอต่อคน |
 | **จอสำหรับงาน** | แสดงวิดีโอ คิวเพลง จำนวนผู้ฟัง และ QR Code เข้าห้อง |
@@ -126,7 +127,9 @@ python server.py</code></pre>
 
 <pre><code>server.py          HTTP server, API, room state, queue, and SSE
 fak.py             Guest messages, reactions, summaries, and voting
+lyrics_service.py  Multilingual lyrics lookup, matching, timing parsers, and caches
 public/            HTML, CSS, JavaScript, favicon, and guide images
+docs/              Provider notes, attribution, and integration guidance
 requirements.txt   Python dependencies
 rooms.json         Runtime room state (created automatically; ignored by Git)</code></pre>
 
@@ -165,6 +168,7 @@ FakSong turns a TV or computer into a shared YouTube player. Guests join by QR c
 | **Room voting** | Set the promotion threshold when opening a room. The default is 50% of online guests; skipping requires a majority. |
 | **Phone controls** | Play/pause, skip, restart, adjust volume, seek, reorder the queue, and close the room. |
 | **Continuous recommendations** | Choose whether to play recommended songs when the queue is empty, and see the next recommendation and search status. |
+| **Karaoke lyrics** | Search multiple sources when available, choose a source, and adjust timing. See the [lyrics provider notes](docs/lyrics-providers.md) for dependencies and attribution. |
 | **Listening history** | Review songs that finished or were skipped, then add them back to the queue. |
 | **Queue moderation** | Pause new submissions, remove songs, and limit each guest's waiting queue. |
 | **Event display** | Current video, queue, guest count, and room QR code on one screen. |
