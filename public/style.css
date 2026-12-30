@@ -3310,6 +3310,7 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .admin-login-label { color:var(--text); font-size:13px; font-weight:650; }
 .guest-page #adminForm > #adminDisplayName { width:100%; min-height:42px; box-sizing:border-box; }
 .admin-presence-note { margin:-7px 0 0; color:var(--muted); font-size:11px; line-height:1.4; }
+.admin-password-hint { margin:-7px 0 0; color:var(--muted); font-size:11px; line-height:1.4; }
 .guest-page #adminForm .popup-mini-fields { margin-top:-6px; }
 .guest-page #adminForm .popup-mini-fields .password-field { flex:1 1 0; width:auto; }
 .guest-page #adminForm .popup-mini-fields .btn { min-height:44px; padding-inline:14px; }

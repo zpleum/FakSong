@@ -242,8 +242,9 @@
   <input id="adminDisplayName" type="text" maxlength="32" placeholder="เช่น แพรว" autocomplete="nickname">
   <p class="admin-presence-note">จอใหญ่จะแจ้งชื่อและอุปกรณ์เมื่อคุณเข้าเป็นผู้ดูแล</p>
   <label class="admin-login-label" for="adminPw">รหัสห้อง</label>
+  <p class="admin-password-hint">ใช้รหัสเดียวกับตอนเปิดจอใหญ่ ไม่ใช่รหัสเชิญหรือ QR</p>
   <div class="popup-mini-fields">
-    <input id="adminPw" type="password" placeholder="กรอกรหัสห้อง" autocomplete="current-password">
+    <input id="adminPw" name="admin_room_password" type="password" placeholder="กรอกรหัสห้อง" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="btn small" type="submit"><svg class="ic"><use href="#i-enter"></use></svg>เข้าสู่ระบบ</button>
   </div>
 </form>

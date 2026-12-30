@@ -13,6 +13,7 @@
       // General.
       "ชื่อห้อง": "Room name",
       "รหัสห้อง": "Room password",
+      "ใช้รหัสเดียวกับตอนเปิดจอใหญ่ ไม่ใช่รหัสเชิญหรือ QR": "Use the same room password as the big screen, not the invite or QR code.",
       "รหัสห้อง (ถ้าเป็นห้องใหม่ ตั้งเองได้เลย)": "Room password (for a new room, pick your own)",
       "เข้าห้อง": "Join room",
       "เข้า": "Enter",
