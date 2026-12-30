@@ -16,6 +16,7 @@
   let joinInviteUrl = "";
   let S = null, es = null, closed = false, started = false;
   let guestKickPage = 0;
+  const hostDirtyRuleFields = new Set();
   let playedHistorySignature = null;
   let hostSessionEstablished = false;
   let volume = parseInt(store.get("fs.vol") || "100", 10);
@@ -883,6 +884,7 @@
 
   function render() {
     if (!S) return;
+    syncHostRuleInputs();
     if (S.lastSkip && S.lastSkip.at > lastSkipSeen) {
       lastSkipSeen = S.lastSkip.at;
       if (Date.now() - skipToastAt > 3000) toast("ไม่สามารถเล่นวีดีโอได้", "err");
@@ -2520,6 +2522,21 @@
   $("#cFull").onclick = () => setFullscreen(fullscreenMode() !== "page");
   $("#cVideoFull").onclick = () => setVideoFullscreen(fullscreenMode() !== "video");
   const hostSettingsDialog = $("#hostSettingsDialog");
+  function syncHostRuleInputs() {
+    if (!S) return;
+    if (!hostDirtyRuleFields.has("votePercent")) $("#hostVotePercent").value = String(S.votePercent || 50);
+    if (!hostDirtyRuleFields.has("songLimit")) $("#hostSongLimit").value = String(S.songLimit || 3);
+    if (!hostDirtyRuleFields.has("guestLimit")) $("#hostGuestLimit").value = String(S.guestLimit ?? 0);
+    if (!hostDirtyRuleFields.has("autoplay")) $("#hostAutoplayEnabled").checked = S.autoplayEnabled !== false;
+  }
+  for (const [id, field] of [["hostVotePercent", "votePercent"], ["hostSongLimit", "songLimit"], ["hostGuestLimit", "guestLimit"]]) {
+    $("#" + id).addEventListener("input", () => hostDirtyRuleFields.add(field));
+  }
+  $("#hostAutoplayEnabled").addEventListener("change", () => hostDirtyRuleFields.add("autoplay"));
+  hostSettingsDialog.addEventListener("close", () => {
+    hostDirtyRuleFields.clear();
+    syncHostRuleInputs();
+  });
   const lyricsSizeRange = $("#lyricsSizeRange");
   const lyricsSizeValue = $("#lyricsSizeValue");
   const lyricsNormalSizeRange = $("#lyricsNormalSizeRange");
@@ -2565,10 +2582,8 @@
   }));
   $("#openHostSettings").addEventListener("click", () => {
     if (!S) return;
-    $("#hostVotePercent").value = String(S.votePercent || 50);
-    $("#hostSongLimit").value = String(S.songLimit || 3);
-    $("#hostGuestLimit").value = String(S.guestLimit ?? 0);
-    $("#hostAutoplayEnabled").checked = S.autoplayEnabled !== false;
+    hostDirtyRuleFields.clear();
+    syncHostRuleInputs();
     hostSettingsDialog.showModal();
     $("#closeHostSettings").focus();
   });
@@ -2600,6 +2615,7 @@
     button.disabled = true;
     try {
       await post("/fs/host/settings", { votePercent, songLimit, guestLimit, autoplay: $("#hostAutoplayEnabled").checked });
+      hostDirtyRuleFields.clear();
       closeHostSettings();
       toast("บันทึกการตั้งค่าห้องแล้ว", "ok");
     } catch (_) {

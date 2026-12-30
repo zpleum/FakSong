@@ -159,6 +159,7 @@
   if (adminNameInput) adminNameInput.value = store.get(adminNameKey) || "";
   let closed = false;
   let adminRulesDirty = false, adminLastVolume = 100;
+  const adminDirtyRuleFields = new Set();
   let adminQueueSignature = "";
   let adminRecommendations = [], adminRecommendationSeed = null, adminRecommendationRequest = 0;
   let adminRecommendationAccepting = null;
@@ -577,12 +578,10 @@
         delete $("#adminNowArt").dataset.source;
       }
     }
-    if (!adminRulesDirty) {
-      $("#adminVotePercent").value = String(S.votePercent || 50);
-      $("#adminSongLimit").value = String(S.songLimit || 3);
-      $("#adminGuestLimit").value = String(S.guestLimit ?? 0);
-      $("#adminAutoplay").checked = S.autoplayEnabled !== false;
-    }
+    if (!adminDirtyRuleFields.has("votePercent")) $("#adminVotePercent").value = String(S.votePercent || 50);
+    if (!adminDirtyRuleFields.has("songLimit")) $("#adminSongLimit").value = String(S.songLimit || 3);
+    if (!adminDirtyRuleFields.has("guestLimit")) $("#adminGuestLimit").value = String(S.guestLimit ?? 0);
+    if (!adminDirtyRuleFields.has("autoplay")) $("#adminAutoplay").checked = S.autoplayEnabled !== false;
     if (adminToken) { renderAdminQueue(); renderAdminDisplay(); maybeLoadAdminRecommendations(); }
 
     // Disable guest song-entry fields and explain why while requests are paused.
@@ -803,17 +802,17 @@
     $("#adminSaveRules").disabled = false;
     $("#adminResetRules").disabled = !adminRulesDirty;
   }
-  ["adminVotePercent", "adminSongLimit", "adminGuestLimit", "adminAutoplay"].forEach((id) => {
-    $("#" + id).addEventListener("input", () => { adminRulesDirty = true; updateRulesStatus(); });
-  });
+  for (const [id, field] of [["adminVotePercent", "votePercent"], ["adminSongLimit", "songLimit"], ["adminGuestLimit", "guestLimit"], ["adminAutoplay", "autoplay"]]) {
+    $("#" + id).addEventListener("input", () => {
+      adminDirtyRuleFields.add(field);
+      adminRulesDirty = true;
+      updateRulesStatus();
+    });
+  }
   $("#adminResetRules").onclick = () => {
     adminRulesDirty = false;
-    if (S) {
-      $("#adminVotePercent").value = String(S.votePercent || 50);
-      $("#adminSongLimit").value = String(S.songLimit || 3);
-      $("#adminGuestLimit").value = String(S.guestLimit ?? 0);
-      $("#adminAutoplay").checked = S.autoplayEnabled !== false;
-    }
+    adminDirtyRuleFields.clear();
+    if (S) render();
     updateRulesStatus();
   };
   updateRulesStatus();
@@ -834,6 +833,7 @@
     try {
       await api("/fs/host/settings", { room: ROOM, token: adminToken, votePercent, songLimit, guestLimit, autoplay: $("#adminAutoplay").checked });
       adminRulesDirty = false;
+      adminDirtyRuleFields.clear();
       updateRulesStatus();
       closeAdminDialog(adminSettingsDialog);
       toast("บันทึกกติกาห้องแล้ว", "ok");
@@ -881,6 +881,7 @@
   }
   $("#adminSettingsOpen").onclick = () => {
     adminRulesDirty = false;
+    adminDirtyRuleFields.clear();
     render();
     updateRulesStatus();
     openAdminDialog(adminSettingsDialog);
@@ -959,6 +960,7 @@
   });
   adminSettingsDialog.addEventListener("close", () => {
     adminRulesDirty = false;
+    adminDirtyRuleFields.clear();
     if (S) render();
     updateRulesStatus();
   });
@@ -1113,6 +1115,7 @@
     adminToken = token || "";
     if (!adminToken) stopAdminPresence();
     adminRulesDirty = false;
+    adminDirtyRuleFields.clear();
     store.set("fs.admin." + ROOM, adminToken);
     if (wasAdmin && !adminToken) {
       ++adminRecommendationRequest;
