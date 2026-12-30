@@ -1314,7 +1314,19 @@
     return response;
   }
   function applyGuestState(state) {
-    if (closed || !state || (S && state.seq <= S.seq)) return;
+    if (closed || !state || (S && state.seq < S.seq)) return;
+    if (S && state.seq === S.seq) {
+      const guestList = Array.isArray(state.guestList) ? state.guestList : S.guestList;
+      const presenceChanged = state.guests !== S.guests || state.adminsOnline !== S.adminsOnline ||
+        (guestList && JSON.stringify(guestList) !== JSON.stringify(S.guestList || []));
+      if (!presenceChanged) return;
+      if (state.guests != null) S.guests = state.guests;
+      if (state.adminsOnline != null) S.adminsOnline = state.adminsOnline;
+      if (Array.isArray(state.guestList)) S.guestList = state.guestList;
+      $("#guests").textContent = S.guests ? `${S.guests} ${window.t("ออนไลน์")}` : "";
+      if (Array.isArray(state.guestList)) renderGuestKickList();
+      return;
+    }
     S = state;
     if (S.closed) return showClosed(S.closed);
     render();
