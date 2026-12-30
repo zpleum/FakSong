@@ -165,8 +165,6 @@ def new_room(key: str, password: str) -> dict:
         "password": password,
         # QR invite bearer secret; the room name alone never grants guest access.
         "join_token": secrets.token_urlsafe(24),
-        # Older invite cookies keep current listeners connected after a rotation.
-        "join_token_previous": [],
         "host_token_hash": "",   # Store only the hash; reveal the raw token only when claimed.
         "host_seen": time.time(),
         "queue": [],
@@ -184,6 +182,7 @@ def new_room(key: str, password: str) -> dict:
         "guest_names": {},    # browser device id -> display name (in memory)
         "kicked_guests": {},  # browser device id -> kick timestamp; cleared by scanning the current invite
         "guest_rejoin_nonces": {},  # one-use QR scan proofs (in memory)
+        "member_sessions": {},  # server-issued voting identities bound to live room sessions
         "seq": 0,
         "cmd_seq": 0,
         "cmd_history": [],
@@ -267,6 +266,10 @@ def expire_guests(room: dict) -> None:
             room.get("guest_pages", {}).pop(key, None)
             room.get("guest_departing", {}).pop(key, None)
             room.get("guest_clients", {}).pop(key, None)
+            for member_key, member in list(room.get("member_sessions", {}).items()):
+                member.get("sessions", {}).pop(key, None)
+                if not member.get("sessions"):
+                    room["member_sessions"].pop(member_key, None)
         if expired:
             room["seq"] += 1
             room["cond"].notify_all()
@@ -325,6 +328,10 @@ def leave_guest(room: dict, session_id: str, page_id: str, delay: float = GUEST_
             room["guest_pages"].pop(session_id, None)
             room["guest_departing"].pop(session_id, None)
             room.get("guest_clients", {}).pop(session_id, None)
+            for member_key, member in list(room.get("member_sessions", {}).items()):
+                member.get("sessions", {}).pop(session_id, None)
+                if not member.get("sessions"):
+                    room["member_sessions"].pop(member_key, None)
         bump(room)
 
     timer = threading.Timer(delay, release)
@@ -403,6 +410,10 @@ def kick_guest(room: dict, device_id: str) -> int:
             room.get("guest_pages", {}).pop(session_id, None)
             room.get("guest_departing", {}).pop(session_id, None)
             guests.pop(session_id, None)
+            for member_key, member in list(room.get("member_sessions", {}).items()):
+                member.get("sessions", {}).pop(session_id, None)
+                if not member.get("sessions"):
+                    room["member_sessions"].pop(member_key, None)
         # A kicked admin must lose the room token as well as the guest presence,
         # otherwise the admin event stream can keep controlling the room.
         admin_sessions = room.setdefault("admin_sessions", {})
@@ -670,7 +681,7 @@ def public_state(room: dict, viewer: str = "", include_admins: bool = False) -> 
 def _dumpable():
     out = {}
     for key, room in ROOMS.items():
-        snap = {k: v for k, v in room.items() if k not in ("cond", "guest_pages", "guest_departing", "guest_clients", "guest_names", "guest_rejoin_nonces", "admin_sessions", "admin_departing", "admin_events")}
+        snap = {k: v for k, v in room.items() if k not in ("cond", "guest_pages", "guest_departing", "guest_clients", "guest_names", "guest_rejoin_nonces", "member_sessions", "admin_sessions", "admin_departing", "admin_events")}
         snap["seen"] = {}
         out[key] = snap
     return out
@@ -745,14 +756,31 @@ def load_rooms():
         if not isinstance(room.get("join_token"), str) or not room["join_token"]:
             room["join_token"] = secrets.token_urlsafe(24)
             needs_save = True
+        if room.pop("join_token_previous", None) is not None:
+            needs_save = True
         room["cond"] = threading.Condition()
         room["seen"] = {}
         room["guest_clients"] = {}
         room["guest_names"] = {}
         room["guest_rejoin_nonces"] = {}
+        room["member_sessions"] = {}
         room["admin_sessions"] = {}
         room["admin_departing"] = {}
         room["admin_events"] = []
+        # Old saved votes were keyed by client-supplied IDs, so they cannot be trusted.
+        if any(item.get("votes") for item in room.get("queue", [])):
+            for item in room.get("queue", []):
+                item["votes"] = []
+            needs_save = True
+        old_fak = room.get("fak")
+        if isinstance(old_fak, dict):
+            old_skip = old_fak.get("skip") or [None, []]
+            if len(old_skip) > 1 and old_skip[1]:
+                old_fak["skip"] = [(room.get("now") or {}).get("id"), []]
+                needs_save = True
+            if old_fak.get("vote"):
+                old_fak["vote"] = {}
+                needs_save = True
         room.pop("guest_pages", None)
         room.pop("guest_departing", None)
         # Migrate legacy data from raw tokens to hashes.

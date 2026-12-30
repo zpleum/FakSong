@@ -24,7 +24,7 @@ def added(room, item):
     if item.get("by") and item.get("byName"):
         d["names"][item["by"]] = clean_name(item["byName"])
 
-def handle(h, path, q, get_room, bump, advance, online):
+def handle(h, path, q, get_room, bump, advance, online, voter_id=""):
     act = path.rsplit("/", 1)[-1]
     if act not in {"summary", "fx", "msg", "react", "vote", "skip"}:
         return h._json(404, {"error": "ไม่พบคำสั่งนี้"})
@@ -35,8 +35,6 @@ def handle(h, path, q, get_room, bump, advance, online):
     with room["cond"]:
         d = data(room)
         anonymous = q.get("anonymous") is True
-        if cid:
-            room["seen"][cid] = time.time()
         if cid and anonymous:
             d["names"][cid] = "ไม่ระบุตัวตน"
         elif cid and q.get("name"):
@@ -81,11 +79,11 @@ def handle(h, path, q, get_room, bump, advance, online):
                 d["song"][now["title"]] = d["song"].get(now["title"], 0) + 1
                 if now.get("by"):
                     d["love"][now["by"]] = d["love"].get(now["by"], 0) + 1
-        elif act == "vote" and cid:
+        elif act == "vote" and voter_id:
             selected = None
             for i in room["queue"]:
                 if i["id"] == q.get("id"):
-                    i["votes"] = list(set(i.get("votes", [])) ^ {cid})
+                    i["votes"] = list(set(i.get("votes", [])) ^ {voter_id})
                     d["vote"][i["title"]] = len(i["votes"])
                     selected = i
                     break
@@ -97,8 +95,8 @@ def handle(h, path, q, get_room, bump, advance, online):
                     float(i.get("at", 0)),
                 ))
             bump(room)
-        elif act == "skip" and cid and now and q.get("id") == nid:
-            d["skip"][1] = list(set(d["skip"][1]) ^ {cid})
+        elif act == "skip" and voter_id and now and q.get("id") == nid:
+            d["skip"][1] = list(set(d["skip"][1]) ^ {voter_id})
             if len(d["skip"][1]) >= skip_need:
                 push(type="msg", name="โหวตผ่าน", text="ข้ามเพลงแล้ว")
                 d["skipPassed"] += 1
@@ -152,11 +150,11 @@ def handle(h, path, q, get_room, bump, advance, online):
             "accepting": room.get("accepting", True),
             "fx": [e for e in d["fx"] if since >= 0 and e["n"] > since],
             "now": now and {"id": now["id"], "title": now["title"]},
-            "skip": {"count": len(d["skip"][1]), "need": skip_need, "mine": cid in d["skip"][1]},
+            "skip": {"count": len(d["skip"][1]), "need": skip_need, "mine": voter_id in d["skip"][1]},
             "votePercent": percent,
             "queue": [{"id": i["id"], "videoId": i["videoId"], "title": i["title"],
                        "thumb": i.get("art") or i.get("thumb") or f"https://i.ytimg.com/vi/{i['videoId']}/mqdefault.jpg",
                        "author": i.get("author", ""), "by": who(i.get("by", "")), "mine": i.get("by") == cid,
                        "votes": len(i.get("votes", [])), "need": need,
                        "promoted": len(i.get("votes", [])) >= need,
-                       "voted": cid in i.get("votes", [])} for i in room["queue"][:30]]})
+                       "voted": voter_id in i.get("votes", [])} for i in room["queue"][:30]]})

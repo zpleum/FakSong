@@ -69,6 +69,7 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, status: int, body: bytes, ctype: str) -> None:
         try:
             self.send_response(status)
+            self._security_headers()
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
@@ -82,6 +83,7 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps(obj).encode("utf-8")
         try:
             self.send_response(status)
+            self._security_headers()
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
@@ -130,8 +132,57 @@ class Handler(BaseHTTPRequestHandler):
 
     def _has_guest_invite(self, room: dict) -> bool:
         token = self._cookie_token(room, "guest")
-        accepted = [room.get("join_token") or "", *(room.get("join_token_previous") or [])]
-        return bool(token) and any(expected and secrets.compare_digest(token, expected) for expected in accepted)
+        current = room.get("join_token") or ""
+        if token and current and secrets.compare_digest(token, current):
+            return True
+        return self._member_record(room) is not None
+
+    def _member_record(self, room: dict):
+        raw = self._cookie_token(room, "member")
+        if not raw:
+            return None
+        record = room.get("member_sessions", {}).get(_hash_token(raw))
+        if not isinstance(record, dict) or not record.get("voter_id"):
+            return None
+        now = time.time()
+        for session_id in record.get("sessions", {}):
+            last_seen = room.get("seen", {}).get(session_id)
+            if last_seen is not None and now - last_seen < GUEST_STALE:
+                return record
+        return None
+
+    def _register_member_session(self, room: dict, session_id: str):
+        if not session_id:
+            return ""
+        raw = self._cookie_token(room, "member")
+        cookie = ""
+        with room["cond"]:
+            members = room.setdefault("member_sessions", {})
+            record = members.get(_hash_token(raw)) if raw else None
+            now = time.time()
+            if not isinstance(record, dict) or not record.get("voter_id"):
+                raw = secrets.token_urlsafe(32)
+                record = {"voter_id": secrets.token_urlsafe(24), "sessions": {}}
+                members[_hash_token(raw)] = record
+                cookie = self._set_auth_cookie(room["key"], raw, "member")
+            record.setdefault("sessions", {})[session_id] = now
+        return cookie
+
+    def _voter_id(self, room: dict, token: str = "") -> str:
+        record = self._member_record(room)
+        if record:
+            return record["voter_id"]
+        if self._is_staff(room, token):
+            staff_token = self._token(room, token, "host")
+            if not staff_token:
+                staff_token = self._token(room, token, "admin")
+            if staff_token:
+                return "staff:" + _hash_token(staff_token)
+        return ""
+
+    def _security_headers(self) -> None:
+        self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+        self.send_header("X-Frame-Options", "DENY")
 
     def _can_access_room(self, room: dict, token: str = "") -> bool:
         return self._is_staff(room, token) or self._has_guest_invite(room)
@@ -176,6 +227,7 @@ class Handler(BaseHTTPRequestHandler):
     def _redirect(self, location: str, cookies=()) -> None:
         try:
             self.send_response(303)
+            self._security_headers()
             self.send_header("Location", location)
             self.send_header("Content-Length", "0")
             self.send_header("Cache-Control", "no-store")
@@ -201,6 +253,7 @@ class Handler(BaseHTTPRequestHandler):
             "</main></body></html>"
         ).encode("utf-8")
         self.send_response(status)
+        self._security_headers()
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(page)))
         self.send_header("Cache-Control", "no-store")
@@ -318,7 +371,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                 if self._guest_kicked(room, query.get("clientId", ""), self._is_staff(room, query.get("token", ""))):
                     return self._json(403, {"code": "kicked", "error": "ถูกเตะออกจากห้องแล้ว กรุณาสแกน QR ใหม่"})
-                return fak.handle(self, path, query, get_room, bump, advance, guests_online)
+                voter_id = self._voter_id(room, query.get("token", ""))
+                if path.rsplit("/", 1)[-1] in {"vote", "skip"} and not voter_id:
+                    return self._json(401, {"error": "กรุณาเข้าห้องใหม่เพื่อยืนยันสิทธิ์โหวต"})
+                return fak.handle(self, path, query, get_room, bump, advance, guests_online, voter_id)
             if path == "/fs/room":
                 room = get_room(query.get("room", ""))
                 if not room:
@@ -347,10 +403,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(409, {"code": "room_full", "error": "ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง"})
                 if session_id:
                     track_guest_device(room, session_id, viewer, query.get("name", ""))
+                member_cookie = self._register_member_session(room, session_id) if session_id else ""
                 state = public_state(room, viewer, is_staff)
                 state["admin"] = self._is_admin(room, query.get("token", ""))
+                cookies = [self._clear_guest_rejoin_cookie(room)] if rejoin_consumed else []
+                if member_cookie:
+                    cookies.append(member_cookie)
                 return self._json(200, state,
-                                  [self._clear_guest_rejoin_cookie(room)] if rejoin_consumed else ())
+                                  cookies)
 
             if path == "/fs/admin/check":
                 room = get_room(query.get("room", ""))
@@ -478,7 +538,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(403, {"error": "กรุณาสแกน QR ของห้องก่อน"})
                 if self._guest_kicked(room, body.get("clientId", ""), self._is_staff(room, body.get("token", ""))):
                     return self._json(403, {"code": "kicked", "error": "ถูกเตะออกจากห้องแล้ว กรุณาสแกน QR ใหม่"})
-                return fak.handle(self, path, body, get_room, bump, advance, guests_online)
+                voter_id = self._voter_id(room, body.get("token", ""))
+                if path.rsplit("/", 1)[-1] in {"vote", "skip"} and not voter_id:
+                    return self._json(401, {"error": "กรุณาเข้าห้องใหม่เพื่อยืนยันสิทธิ์โหวต"})
+                return fak.handle(self, path, body, get_room, bump, advance, guests_online, voter_id)
             if path == "/fs/host/kick-guest":
                 room = get_or_die(body.get("room", ""))
                 if not self._is_staff(room, body.get("token", "")):
@@ -807,8 +870,8 @@ class Handler(BaseHTTPRequestHandler):
                 room = get_or_die(body.get("room", ""))
                 if not self._is_staff(room, body.get("token", "")):
                     return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้นที่เปลี่ยนรหัสเชิญได้"})
-                room.setdefault("join_token_previous", []).append(room["join_token"])
                 room["join_token"] = secrets.token_urlsafe(24)
+                room.pop("join_token_previous", None)
                 bump(room)
                 return self._json(200, {"ok": True, "joinUrl": self._join_invite_url(room)})
 
@@ -1220,6 +1283,7 @@ class Handler(BaseHTTPRequestHandler):
              session_id: str = "", page_id: str = "", is_admin: bool = False,
              admin_token: str = "", admin_name: str = "", admin_device: str = ""):
         self.send_response(200)
+        self._security_headers()
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
         self.send_header("Connection", "keep-alive")
