@@ -345,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
                         code = "session_replaced" if owner else "session_expired"
                         return self._json(409, {"code": code})
                     return self._json(409, {"code": "room_full", "error": "ห้องเต็มแล้ว กรุณาลองใหม่ภายหลัง"})
-                if session_id and not is_staff:
+                if session_id:
                     track_guest_device(room, session_id, viewer, query.get("name", ""))
                 return self._json(200, public_state(room, viewer, is_staff),
                                   [self._clear_guest_rejoin_cookie(room)] if rejoin_consumed else ())

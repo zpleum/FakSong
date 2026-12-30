@@ -352,11 +352,18 @@ def track_guest_device(room: dict, session_id: str, device_id: str, name: str = 
     with room["cond"]:
         if session_id not in room["seen"]:
             return
-        room.setdefault("guest_clients", {})[session_id] = device_id
+        changed = room.setdefault("guest_clients", {}).get(session_id) != device_id
+        room["guest_clients"][session_id] = device_id
         if name:
-            room.setdefault("guest_names", {})[device_id] = clean_presence_label(
+            label = clean_presence_label(
                 name, f"ผู้ฟัง {device_id[-4:]}", 24
             )
+            names = room.setdefault("guest_names", {})
+            changed = changed or names.get(device_id) != label
+            names[device_id] = label
+        if changed:
+            room["seq"] += 1
+            room["cond"].notify_all()
 
 
 def guest_is_kicked(room: dict, device_id: str) -> bool:
@@ -620,8 +627,7 @@ def public_state(room: dict, viewer: str = "", include_admins: bool = False) -> 
             by_device = {}
             admin_client_ids = set()
             for session_id, device_id in room.get("guest_clients", {}).items():
-                if (device_id == viewer or session_id not in room["seen"]
-                        or session_id in departing):
+                if session_id not in room["seen"] or session_id in departing:
                     continue
                 by_device[device_id] = by_device.get(device_id, 0) + 1
                 if pages.get(session_id) in admin_page_ids:
@@ -631,7 +637,8 @@ def public_state(room: dict, viewer: str = "", include_admins: bool = False) -> 
                 {"clientId": device_id,
                  "name": names.get(device_id) or f"ผู้ฟัง {device_id[-4:]}",
                  "sessions": count,
-                 "isAdmin": device_id in admin_client_ids}
+                 "isAdmin": device_id in admin_client_ids,
+                 "isSelf": device_id == viewer}
                 for device_id, count in sorted(by_device.items(), key=lambda item: item[0])
             ]
     return state

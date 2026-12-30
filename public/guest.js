@@ -644,7 +644,7 @@
       <div class="guest-kick-row" role="listitem">
         <span class="guest-kick-order">${guestKickPage * pageSize + index + 1}.</span>
         <span class="guest-kick-name"><span class="guest-kick-name-text">${esc(guest.name || "ผู้ฟัง")}</span>${guest.isAdmin ? `<span class="guest-kick-admin" title="${window.t("ผู้ดูแล")}" aria-label="${window.t("ผู้ดูแล")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 10H5L3 8Z"/><path d="M5 21h14"/></svg></span>` : ""}</span>
-        <button class="guest-kick-button" type="button" data-kick-guest="${esc(guest.clientId)}" aria-label="${window.t("เตะออก")} ${esc(guest.name || "ผู้ฟัง")}">${window.t("เตะออก")}</button>
+        ${guest.isSelf ? "" : `<button class="guest-kick-button" type="button" data-kick-guest="${esc(guest.clientId)}" aria-label="${window.t("เตะออก")} ${esc(guest.name || "ผู้ฟัง")}">${window.t("เตะออก")}</button>`}
       </div>`).join("") : `<p class="guest-kick-empty">${window.t("ยังไม่มีผู้ฟังออนไลน์")}</p>`;
     const pagination = $("#adminGuestKickPagination");
     if (pagination) {
@@ -1301,6 +1301,7 @@
   let es = null;
   let reconnectTimer = null;
   let guestPollBusy = false;
+  let guestNameSyncPending = false;
   async function fetchRoomState(join = false) {
     const params = new URLSearchParams({ ...roomIdentity(), ...(join ? { join: "1" } : {}) });
     const response = await fetch("/fs/room?" + params, { cache: "no-store" });
@@ -1341,8 +1342,19 @@
       if (response.ok) applyGuestState(await response.json());
     } catch (_) {
       // Keep the live connection when the fallback request fails.
-    } finally { guestPollBusy = false; }
+    } finally {
+      guestPollBusy = false;
+      if (guestNameSyncPending) {
+        guestNameSyncPending = false;
+        pollGuestState();
+      }
+    }
   }
+  window.addEventListener("faksong:guest-name", () => {
+    if (!S || closed) return;
+    if (guestPollBusy) guestNameSyncPending = true;
+    else pollGuestState();
+  });
   setInterval(pollGuestState, 6000);
 
   async function showRoomEnd(r, entering = false) {
