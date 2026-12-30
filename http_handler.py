@@ -728,12 +728,14 @@ class Handler(BaseHTTPRequestHandler):
                             "error": "ชื่อห้องใช้ได้ 1-40 ตัวอักษร ห้ามมีอักขระพัง URL เช่น / ? # % & = + : ; \" < > | และห้ามเป็นจุดล้วน"
                         },
                     )
-                if not password:
+                if not isinstance(password, str) or not password:
                     return self._json(400, {"error": "ต้องตั้งรหัสผ่าน"})
                 rl_tag = f"pw|{key}"   # Apply the limit across the service, not per IP (shared networks may share an IP).
                 if rate_limited(rl_tag):
                     return self._json(429, {"error": "ลองอีกครั้งในอีกสักครู่"})
                 room = get_room(key)
+                if (room is None or room["closed"]) and not 6 <= len(password) <= 128:
+                    return self._json(400, {"error": "รหัสผ่านห้องใหม่ต้องมี 6-128 ตัวอักษร"})
                 guest_limit = body.get("guestLimit", (room or {}).get("guest_limit", 0) if room and not room["closed"] else 0)
                 if not valid_guest_limit(guest_limit):
                     return self._json(400, {"error": "จำนวนผู้เข้าร่วมต้องเป็นจำนวนเต็ม 0-1000"})
@@ -1002,6 +1004,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(400, {"error": "กรอกรหัสผ่านปัจจุบันก่อน"})
                 if not isinstance(new_password, str) or not new_password or len(new_password) > 128:
                     return self._json(400, {"error": "กรอกรหัสผ่านใหม่ไม่เกิน 128 ตัวอักษร"})
+                if len(new_password) < 6:
+                    return self._json(400, {"error": "รหัสผ่านใหม่ต้องมี 6-128 ตัวอักษร"})
                 rate_tag = f"pw-change|{room['key']}"
                 with room["cond"]:
                     if room["closed"]:

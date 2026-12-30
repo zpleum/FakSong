@@ -60,6 +60,7 @@
       <div class="gate-field">
         <label for="pw">รหัสห้อง</label>
         <input id="pw" type="password" placeholder="กรอกรหัสห้อง" autocomplete="current-password">
+        <small>ห้องใหม่ใช้รหัส 6-128 ตัวอักษร · ห้องเดิมใช้รหัสปัจจุบัน</small>
       </div>
       <div class="gate-link-preview hidden" id="gateLinkPreview">
         <span>ลิงก์เข้าห้อง</span><span id="gateUrl"></span>
@@ -301,7 +302,7 @@
         <div class="settings-group-head"><h3 id="hostPasswordTitle"><svg aria-hidden="true"><use href="#i-lock"/></svg>รหัสห้อง</h3><p>เปลี่ยนรหัสที่ใช้เปิดจอและเข้าสู่ระบบผู้ดูแล ผู้ดูแลที่เข้าระบบอยู่จะถูกออกจากระบบ</p></div>
         <div class="room-password-fields">
           <label class="host-setting-field"><span>รหัสผ่านปัจจุบัน</span><input id="hostCurrentPassword" type="password" autocomplete="current-password" placeholder="กรอกรหัสปัจจุบัน"></label>
-          <label class="host-setting-field"><span>รหัสผ่านใหม่</span><input id="hostNewPassword" type="password" maxlength="128" autocomplete="new-password" placeholder="กรอกรหัสผ่านใหม่"></label>
+          <label class="host-setting-field"><span>รหัสผ่านใหม่</span><input id="hostNewPassword" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="อย่างน้อย 6 ตัวอักษร"></label>
           <div class="room-password-action"><button class="invite-rotate-action" id="changeHostPassword" type="button">เปลี่ยนรหัสผ่าน</button></div>
           <p class="room-password-status" id="hostPasswordStatus" role="status" aria-live="polite"></p>
         </div>

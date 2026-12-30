@@ -861,8 +861,8 @@
       $("#adminCurrentPassword").focus();
       return;
     }
-    if (!password || password.length > 128) {
-      status.textContent = window.t("กรอกรหัสผ่านใหม่ไม่เกิน 128 ตัวอักษร");
+    if (password.length < 6 || password.length > 128) {
+      status.textContent = window.t("รหัสผ่านใหม่ต้องมี 6-128 ตัวอักษร");
       $("#adminNewPassword").focus();
       return;
     }
