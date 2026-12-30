@@ -517,7 +517,11 @@ def online_admin_sessions(room: dict) -> list[dict]:
     expire_admin_sessions(room)
     with room["cond"]:
         return [
-            {key: session.get(key) for key in ("id", "name", "device", "joinedAt")}
+            {
+                **{key: session.get(key) for key in ("id", "name", "device", "joinedAt")},
+                "pageIds": [page_id for page_id in session.setdefault("pages", {})
+                            if page_id not in session.setdefault("leaving", {})],
+            }
             for session in room.setdefault("admin_sessions", {}).values()
             if any(page_id not in session.setdefault("leaving", {})
                    for page_id in session.setdefault("pages", {}))
@@ -609,19 +613,25 @@ def public_state(room: dict, viewer: str = "", include_admins: bool = False) -> 
     if include_admins:
         state["adminSessions"] = admin_sessions
         state["adminEvents"] = list(room.get("admin_events") or [])
+        admin_page_ids = {page_id for session in admin_sessions for page_id in session.get("pageIds", [])}
         with room["cond"]:
             departing = room.get("guest_departing", {})
+            pages = room.get("guest_pages", {})
             by_device = {}
+            admin_client_ids = set()
             for session_id, device_id in room.get("guest_clients", {}).items():
                 if (device_id == viewer or session_id not in room["seen"]
                         or session_id in departing):
                     continue
                 by_device[device_id] = by_device.get(device_id, 0) + 1
+                if pages.get(session_id) in admin_page_ids:
+                    admin_client_ids.add(device_id)
             names = room.get("guest_names", {})
             state["guestList"] = [
                 {"clientId": device_id,
                  "name": names.get(device_id) or f"ผู้ฟัง {device_id[-4:]}",
-                 "sessions": count}
+                 "sessions": count,
+                 "isAdmin": device_id in admin_client_ids}
                 for device_id, count in sorted(by_device.items(), key=lambda item: item[0])
             ]
     return state

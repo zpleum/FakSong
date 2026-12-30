@@ -2606,10 +2606,23 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .guest-kick-title-icon { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .guest-kick-total { color:var(--muted); font-size:12px; font-weight:500; white-space:nowrap; }
 .host-settings-dialog .guest-kick-list { gap:12px; padding:12px 15px 14px; }
-.guest-kick-row { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:12px; min-height:34px; padding:4px 0; }
+.guest-kick-list { max-height:none; overflow:visible; }
+.guest-kick-row { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:12px; min-height:38px; padding:8px 10px; border:0; border-radius:9px; background:#ffffff04; }
+.guest-kick-row:nth-child(odd) { background:#ffffff0a; }
+.guest-kick-row:nth-child(even) { background:#ffffff03; }
 .guest-kick-order { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; text-align:right; }
 .guest-kick-name { font-size:14px; }
+.guest-kick-name { display:flex; align-items:center; gap:7px; min-width:0; }
+.guest-kick-name-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.guest-kick-admin { display:inline-flex; flex:none; color:#e4b95d; }
+.guest-kick-admin svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .guest-kick-button { min-height:34px; }
+.guest-kick-pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:5px 15px 10px; color:var(--muted); font-size:12px; }
+.guest-kick-pagination[hidden] { display:none; }
+.guest-kick-pagination button { min-height:32px; padding:0 4px; border:0; color:var(--text); background:transparent; font:inherit; cursor:pointer; }
+.guest-kick-pagination button:hover:not(:disabled) { color:#78c4ff; }
+.guest-kick-pagination button:disabled { opacity:.4; cursor:default; }
+.guest-kick-pagination span { font-variant-numeric:tabular-nums; }
 .host-settings-dialog .settings-group .host-setting-field,
 .host-settings-dialog .settings-playback .gate-check {
   grid-column:auto; display:flex; align-items:center; justify-content:space-between; gap:14px;

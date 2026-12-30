@@ -286,6 +286,9 @@
       <section class="settings-group guest-kick-group" aria-labelledby="hostGuestKickTitle">
         <div class="settings-group-head"><h3 id="hostGuestKickTitle"><svg class="guest-kick-title-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-user"/></svg>ผู้ฟังในห้อง <span class="guest-kick-total" id="hostGuestKickCount"></span></h3><p>เตะผู้ฟังออกจากห้องได้ ผู้ฟังที่ถูกเตะต้องสแกน QR ใหม่</p></div>
         <div class="guest-kick-list" id="hostGuestKickList" role="list" aria-live="polite"></div>
+        <nav class="guest-kick-pagination" id="hostGuestKickPagination" aria-label="หน้ารายชื่อผู้ฟัง" hidden>
+          <button type="button" data-kick-page="-1">‹ ก่อนหน้า</button><span id="hostGuestKickPageLabel" aria-live="polite"></span><button type="button" data-kick-page="1">ถัดไป ›</button>
+        </nav>
       </section>
       <section class="settings-group invite-settings-group" aria-labelledby="inviteSettingsTitle">
         <div class="settings-group-head"><h3 id="inviteSettingsTitle"><svg aria-hidden="true"><use href="#i-lock"/></svg>ลิงก์เชิญ</h3><p>เปลี่ยน QR สำหรับผู้ฟังที่จะเข้าห้องใหม่</p></div>

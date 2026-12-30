@@ -15,6 +15,7 @@
   let token = store.get("fs.hostToken." + ROOM) || "";
   let joinInviteUrl = "";
   let S = null, es = null, closed = false, started = false;
+  let guestKickPage = 0;
   let playedHistorySignature = null;
   let hostSessionEstablished = false;
   let volume = parseInt(store.get("fs.vol") || "100", 10);
@@ -947,15 +948,33 @@
     const list = $("#hostGuestKickList");
     if (!list) return;
     const guests = Array.isArray(S?.guestList) ? S.guestList : [];
+    const pageSize = 8;
+    const pageCount = Math.max(1, Math.ceil(guests.length / pageSize));
+    guestKickPage = Math.min(guestKickPage, pageCount - 1);
     const total = $("#hostGuestKickCount");
     if (total) total.textContent = `${window.t("ผู้ฟังทั้งหมด")}: ${guests.length} ${window.t("คน")}`;
-    list.innerHTML = guests.length ? guests.map((guest, index) => `
+    const pageGuests = guests.slice(guestKickPage * pageSize, (guestKickPage + 1) * pageSize);
+    list.innerHTML = pageGuests.length ? pageGuests.map((guest, index) => `
       <div class="guest-kick-row" role="listitem">
-        <span class="guest-kick-order">${index + 1}.</span>
-        <span class="guest-kick-name">${esc(guest.name || "ผู้ฟัง")}</span>
+        <span class="guest-kick-order">${guestKickPage * pageSize + index + 1}.</span>
+        <span class="guest-kick-name"><span class="guest-kick-name-text">${esc(guest.name || "ผู้ฟัง")}</span>${guest.isAdmin ? `<span class="guest-kick-admin" title="${window.t("ผู้ดูแล")}" aria-label="${window.t("ผู้ดูแล")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 10H5L3 8Z"/><path d="M5 21h14"/></svg></span>` : ""}</span>
         <button class="guest-kick-button" type="button" data-kick-guest="${esc(guest.clientId)}" aria-label="${window.t("เตะออก")} ${esc(guest.name || "ผู้ฟัง")}">${window.t("เตะออก")}</button>
       </div>`).join("") : `<p class="guest-kick-empty">${window.t("ยังไม่มีผู้ฟังออนไลน์")}</p>`;
+    const pagination = $("#hostGuestKickPagination");
+    if (pagination) {
+      pagination.hidden = pageCount <= 1;
+      pagination.querySelector("[data-kick-page='-1']").disabled = guestKickPage <= 0;
+      pagination.querySelector("[data-kick-page='1']").disabled = guestKickPage >= pageCount - 1;
+      $("#hostGuestKickPageLabel").textContent = `${window.t("หน้า")} ${guestKickPage + 1} / ${pageCount}`;
+    }
   }
+
+  $("#hostGuestKickPagination").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-kick-page]");
+    if (!button) return;
+    guestKickPage = Math.max(0, guestKickPage + Number(button.dataset.kickPage || 0));
+    renderGuestKickList();
+  });
 
   $("#hostGuestKickList").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-kick-guest]");
