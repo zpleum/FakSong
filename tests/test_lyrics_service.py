@@ -4,11 +4,15 @@ from unittest.mock import patch
 
 from lyrics_service import (
     _lyrics_artist_matches,
+    _lyrics_binimum,
+    _lyrics_identify_isrc,
     _lyrics_kpoe,
     _lyrics_lrc,
+    _lyrics_lrc_red,
     _lyrics_lrclib,
     _lyrics_result,
     _lyrics_rank,
+    _lyrics_safe_document_url,
     _lyrics_title_matches,
     _lyrics_ttml,
     _lyrics_unison,
@@ -65,6 +69,56 @@ class LyricsMatchingTests(unittest.TestCase):
         self.assertTrue(_lyrics_artist_matches("WANYAi", "แว่นใหญ่"))
         self.assertFalse(_lyrics_artist_matches("Mir", "Mirror"))
 
+    def test_isrc_resolution_rejects_wrong_recording_and_caches_verified_match(self):
+        results = [
+            {"track_name": "Blue", "artist_name": "Artist A", "duration": 251,
+             "isrc": "GBABC1234567"},
+            {"track_name": "Blue Moon", "artist_name": "Artist A", "duration": 240,
+             "isrc": "GBABC1234568"},
+            {"track_name": "Blue", "artist_name": "Artist A", "duration": 240,
+             "isrc": "USRC17607839", "lyricsUrl": "https://lrc.red/s/USRC17607839.ttml"},
+        ]
+        with patch.dict("lyrics_service._ISRC_CACHE", clear=True):
+            with patch("lyrics_service._lyrics_http", return_value=json.dumps({"results": results})) as http:
+                track = {"videoId": "abcdefghijk", "title": "Artist A - Blue", "author": "Artist A",
+                         "duration": 240}
+                identity = _lyrics_identify_isrc(track)
+                cached = _lyrics_identify_isrc(track)
+            self.assertEqual(identity["isrc"], "USRC17607839")
+            self.assertEqual(identity["lyricsUrl"], "https://lrc.red/s/USRC17607839.ttml")
+            self.assertEqual(cached, identity)
+            http.assert_called_once()
+
+    def test_isrc_document_url_only_allows_expected_https_hosts(self):
+        self.assertEqual(
+            _lyrics_safe_document_url("https://lrc.red/s/USRC17607839.ttml"),
+            "https://lrc.red/s/USRC17607839.ttml",
+        )
+        self.assertEqual(_lyrics_safe_document_url("http://lrc.red/s/song.ttml"), "")
+        self.assertEqual(_lyrics_safe_document_url("https://lrc.red.attacker.test/song.ttml"), "")
+        self.assertEqual(_lyrics_safe_document_url("https://user@lrc.red/song.ttml"), "")
+
+    def test_isrc_aware_provider_fetches_by_recording_id(self):
+        track = {"videoId": "abcdefghijk", "title": "Artist A - Blue", "author": "Artist A",
+                 "duration": 240, "_lyrics_isrc": "USRC17607839", "_lyrics_isrc_resolved": True}
+        raw = "[00:01.00]Exact recording line"
+        with patch("lyrics_service._lyrics_http", return_value=raw) as http:
+            result = _lyrics_lrc_red(track)
+        self.assertEqual(result["match"], "isrc")
+        self.assertEqual(result["sourceUrl"], "https://lrc.red/s/USRC17607839")
+        self.assertIn("USRC17607839.ttml", http.call_args.args[0])
+
+    def test_binimum_uses_identified_document_without_searching_again(self):
+        track = {"videoId": "abcdefghijk", "title": "Artist A - Blue", "author": "Artist A",
+                 "duration": 240, "_lyrics_isrc": "USRC17607839", "_lyrics_isrc_resolved": True,
+                 "_lyrics_lyrics_url": "https://lrc.red/s/USRC17607839.ttml"}
+        raw = '<tt xmlns="http://www.w3.org/ns/ttml"><body><p begin="00:00:01.0">Exact line</p></body></tt>'
+        with patch("lyrics_service._lyrics_http", return_value=raw) as http:
+            result = _lyrics_binimum(track)
+        self.assertEqual(result["match"], "isrc")
+        self.assertEqual(result["sourceUrl"], "https://lrc.red/s/USRC17607839.ttml")
+        http.assert_called_once()
+
     def test_lrclib_rejects_wrong_title_even_when_artist_and_duration_match(self):
         wrong_song = {
             "trackName": "Blue Moon",
@@ -116,7 +170,12 @@ class LyricsRankingTests(unittest.TestCase):
             [{"time": 0.0, "text": "line"}], "LRCLIB", "https://lrclib.net/",
             quality=2, match="metadata", duration=240,
         )
+        recording = _lyrics_result(
+            [{"time": 0.0, "text": "line"}], "BiniLyrics", "https://lrc.red/s/USRC17607839",
+            quality=3, match="isrc", duration=240,
+        )
         self.assertGreater(_lyrics_rank(exact, track), _lyrics_rank(metadata, track))
+        self.assertGreater(_lyrics_rank(recording, track), _lyrics_rank(metadata, track))
         self.assertTrue(_usable_lyrics(exact))
         self.assertFalse(_usable_lyrics(_lyrics_result(
             [{"time": None, "text": "plain"}], "Example", "https://example.com/", synced=False,
