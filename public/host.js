@@ -2596,25 +2596,28 @@
   });
   $("#hostSettingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const votePercent = Number($("#hostVotePercent").value);
-    const songLimit = Number($("#hostSongLimit").value);
-    const guestLimit = Number($("#hostGuestLimit").value);
-    if (!Number.isInteger(votePercent) || votePercent < 1 || votePercent > 100) {
+    const changes = {};
+    if (hostDirtyRuleFields.has("votePercent")) changes.votePercent = Number($("#hostVotePercent").value);
+    if (hostDirtyRuleFields.has("songLimit")) changes.songLimit = Number($("#hostSongLimit").value);
+    if (hostDirtyRuleFields.has("guestLimit")) changes.guestLimit = Number($("#hostGuestLimit").value);
+    if (hostDirtyRuleFields.has("autoplay")) changes.autoplay = $("#hostAutoplayEnabled").checked;
+    if ("votePercent" in changes && (!Number.isInteger(changes.votePercent) || changes.votePercent < 1 || changes.votePercent > 100)) {
       $("#hostVotePercent").focus();
       return toast("ตั้งเปอร์เซ็นต์โหวตเป็นจำนวนเต็ม 1-100", "err");
     }
-    if (!Number.isInteger(songLimit) || songLimit < 1 || songLimit > 10) {
+    if ("songLimit" in changes && (!Number.isInteger(changes.songLimit) || changes.songLimit < 1 || changes.songLimit > 10)) {
       $("#hostSongLimit").focus();
       return toast("จำกัดเพลงต่อคนได้ตั้งแต่ 1-10 เพลง", "err");
     }
-    if (!$("#hostGuestLimit").value || !Number.isInteger(guestLimit) || guestLimit < 0 || guestLimit > 1000) {
+    if ("guestLimit" in changes && (!$("#hostGuestLimit").value || !Number.isInteger(changes.guestLimit) || changes.guestLimit < 0 || changes.guestLimit > 1000)) {
       $("#hostGuestLimit").focus();
       return toast("จำนวนผู้เข้าร่วมต้องเป็นจำนวนเต็ม 0-1000", "err");
     }
+    if (!Object.keys(changes).length) return closeHostSettings();
     const button = $("#saveHostSettings");
     button.disabled = true;
     try {
-      await post("/fs/host/settings", { votePercent, songLimit, guestLimit, autoplay: $("#hostAutoplayEnabled").checked });
+      await post("/fs/host/settings", changes);
       hostDirtyRuleFields.clear();
       closeHostSettings();
       toast("บันทึกการตั้งค่าห้องแล้ว", "ok");

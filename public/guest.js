@@ -809,6 +809,11 @@
       updateRulesStatus();
     });
   }
+  $("#adminAutoplay").addEventListener("change", () => {
+    adminDirtyRuleFields.add("autoplay");
+    adminRulesDirty = true;
+    updateRulesStatus();
+  });
   $("#adminResetRules").onclick = () => {
     adminRulesDirty = false;
     adminDirtyRuleFields.clear();
@@ -817,21 +822,28 @@
   };
   updateRulesStatus();
   $("#adminSaveRules").onclick = async () => {
-    const votePercent = Number($("#adminVotePercent").value);
-    const songLimit = Number($("#adminSongLimit").value);
-    const guestLimit = Number($("#adminGuestLimit").value);
-    if (!Number.isInteger(votePercent) || votePercent < 1 || votePercent > 100 ||
-        !Number.isInteger(songLimit) || songLimit < 1 || songLimit > 10) {
-      return toast("กรอกเกณฑ์โหวต 1–100 และจำนวนเพลง 1–10", "err");
+    const changes = { room: ROOM, token: adminToken };
+    if (adminDirtyRuleFields.has("votePercent")) changes.votePercent = Number($("#adminVotePercent").value);
+    if (adminDirtyRuleFields.has("songLimit")) changes.songLimit = Number($("#adminSongLimit").value);
+    if (adminDirtyRuleFields.has("guestLimit")) changes.guestLimit = Number($("#adminGuestLimit").value);
+    if (adminDirtyRuleFields.has("autoplay")) changes.autoplay = $("#adminAutoplay").checked;
+    if ("votePercent" in changes && (!Number.isInteger(changes.votePercent) || changes.votePercent < 1 || changes.votePercent > 100)) {
+      $("#adminVotePercent").focus();
+      return toast("ตั้งเปอร์เซ็นต์โหวตเป็นจำนวนเต็ม 1-100", "err");
     }
-    if (!$("#adminGuestLimit").value || !Number.isInteger(guestLimit) || guestLimit < 0 || guestLimit > 1000) {
+    if ("songLimit" in changes && (!Number.isInteger(changes.songLimit) || changes.songLimit < 1 || changes.songLimit > 10)) {
+      $("#adminSongLimit").focus();
+      return toast("จำกัดเพลงต่อคนได้ตั้งแต่ 1-10 เพลง", "err");
+    }
+    if ("guestLimit" in changes && (!$("#adminGuestLimit").value || !Number.isInteger(changes.guestLimit) || changes.guestLimit < 0 || changes.guestLimit > 1000)) {
       $("#adminGuestLimit").focus();
       return toast("จำนวนผู้เข้าร่วมต้องเป็นจำนวนเต็ม 0-1000", "err");
     }
+    if (Object.keys(changes).length === 2) return closeAdminDialog(adminSettingsDialog);
     const button = $("#adminSaveRules");
     button.disabled = true;
     try {
-      await api("/fs/host/settings", { room: ROOM, token: adminToken, votePercent, songLimit, guestLimit, autoplay: $("#adminAutoplay").checked });
+      await api("/fs/host/settings", changes);
       adminRulesDirty = false;
       adminDirtyRuleFields.clear();
       updateRulesStatus();
