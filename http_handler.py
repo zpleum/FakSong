@@ -996,14 +996,23 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/fs/host/password":
                 room = get_or_die(body.get("room", ""))
+                current_password = body.get("currentPassword")
                 new_password = body.get("newPassword")
+                if not isinstance(current_password, str) or not current_password or len(current_password) > 1024:
+                    return self._json(400, {"error": "กรอกรหัสผ่านปัจจุบันก่อน"})
                 if not isinstance(new_password, str) or not 8 <= len(new_password) <= 128:
                     return self._json(400, {"error": "รหัสห้องใหม่ต้องยาว 8-128 ตัวอักษร"})
+                rate_tag = f"pw-change|{room['key']}"
                 with room["cond"]:
                     if room["closed"]:
                         raise RoomClosed(room["closed"])
                     if not self._is_staff(room, body.get("token", "")):
                         return self._json(403, {"error": "เฉพาะจอใหญ่หรือผู้ดูแลเท่านั้น"})
+                    if rate_limited(rate_tag):
+                        return self._json(429, {"error": "ลองเปลี่ยนรหัสอีกครั้งในอีกสักครู่"})
+                    if not _verify_password(current_password, room["password"]):
+                        rate_fail(rate_tag)
+                        return self._json(403, {"error": "รหัสผ่านปัจจุบันไม่ถูกต้อง"})
                     room["password"] = _hash_password(new_password)
                     admin_sessions = room.setdefault("admin_sessions", {})
                     for session in admin_sessions.values():

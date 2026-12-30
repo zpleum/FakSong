@@ -2650,12 +2650,12 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
 .host-settings-dialog .invite-rotate-action:focus-visible { outline:2px solid var(--accent-2); outline-offset:3px; }
 .host-settings-dialog .invite-rotate-action:disabled { opacity:.55; cursor:wait; }
 .host-settings-dialog .invite-rotate-action svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-.host-settings-dialog .room-password-fields { display:grid; gap:8px; padding:12px 15px; }
-.host-settings-dialog .room-password-fields .host-setting-field { align-items:stretch; flex-direction:column; gap:7px; }
-.host-settings-dialog .room-password-fields input { width:100%; min-width:0; min-height:38px; padding:8px 11px; border:1px solid #ffffff1c; border-radius:10px; background:#0003; color:var(--text); font:inherit; }
+.host-settings-dialog .room-password-fields { display:grid; gap:0; }
+.host-settings-dialog .room-password-fields input { width:min(52%, 360px); min-width:0; min-height:38px; padding:8px 11px; border:1px solid #ffffff1c; border-radius:10px; background:#0003; color:var(--text); font:inherit; }
 .host-settings-dialog .room-password-fields input:focus-visible { outline:2px solid var(--accent-2); outline-offset:2px; }
-.host-settings-dialog .room-password-fields .btn { justify-self:start; }
-.room-password-status { min-height:1em; color:var(--muted); font-size:12px; }
+.host-settings-dialog .room-password-action { display:flex; justify-content:flex-end; padding:11px 15px; border-top:1px solid #ffffff12; }
+.room-password-status { margin:0; padding:0 15px 8px; color:var(--muted); font-size:12px; }
+.room-password-status:empty { display:none; }
 .host-settings-dialog .host-setting-field > span:first-child {
   display:grid; justify-content:start; gap:3px; min-width:0; line-height:1.4;
 }
@@ -2681,6 +2681,9 @@ dialog.ui-dialog-backdrop::backdrop, .fak-summary-backdrop {
   .host-settings-dialog .settings-group .host-setting-field,
   .host-settings-dialog .settings-playback .gate-check { padding:10px 11px; gap:8px; }
   .host-settings-dialog .settings-group .host-setting-field { flex-wrap:wrap; }
+  .host-settings-dialog .room-password-fields input { width:100%; }
+  .host-settings-dialog .room-password-action { padding:10px 11px; }
+  .host-settings-dialog .room-password-action .invite-rotate-action { width:100%; }
   .host-settings-dialog .lyrics-size-setting .lyrics-size-control { width:100%; }
   .host-settings-dialog .host-settings-form .ui-dialog-actions { padding:10px 12px; }
   .host-settings-dialog .ui-dialog-actions button { flex:1; min-width:0; }

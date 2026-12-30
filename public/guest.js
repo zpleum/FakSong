@@ -853,26 +853,26 @@
     finally { updateRulesStatus(); }
   };
   $("#changeAdminPassword").addEventListener("click", async () => {
+    const currentPassword = $("#adminCurrentPassword").value;
     const password = $("#adminNewPassword").value;
-    const confirmPassword = $("#adminConfirmPassword").value;
     const status = $("#adminPasswordStatus");
+    if (!currentPassword) {
+      status.textContent = window.t("กรอกรหัสผ่านปัจจุบันก่อน");
+      $("#adminCurrentPassword").focus();
+      return;
+    }
     if (password.length < 8 || password.length > 128) {
       status.textContent = window.t("รหัสห้องใหม่ต้องยาว 8-128 ตัวอักษร");
       $("#adminNewPassword").focus();
-      return;
-    }
-    if (password !== confirmPassword) {
-      status.textContent = window.t("รหัสที่ยืนยันไม่ตรงกัน");
-      $("#adminConfirmPassword").focus();
       return;
     }
     const button = $("#changeAdminPassword");
     button.disabled = true;
     status.textContent = window.t("กำลังเปลี่ยนรหัส…");
     try {
-      await api("/fs/host/password", { room: ROOM, token: adminToken, newPassword: password });
+      await api("/fs/host/password", { room: ROOM, token: adminToken, currentPassword, newPassword: password });
+      $("#adminCurrentPassword").value = "";
       $("#adminNewPassword").value = "";
-      $("#adminConfirmPassword").value = "";
       setAdmin("");
       toast("เปลี่ยนรหัสห้องแล้ว คุณออกจากระบบผู้ดูแลแล้ว", "ok");
     } catch (error) {

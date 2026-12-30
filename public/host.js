@@ -2615,26 +2615,26 @@
     if (e.target === hostSettingsDialog) closeHostSettings();
   });
   $("#changeHostPassword").addEventListener("click", async () => {
+    const currentPassword = $("#hostCurrentPassword").value;
     const password = $("#hostNewPassword").value;
-    const confirmPassword = $("#hostConfirmPassword").value;
     const status = $("#hostPasswordStatus");
+    if (!currentPassword) {
+      status.textContent = window.t("กรอกรหัสผ่านปัจจุบันก่อน");
+      $("#hostCurrentPassword").focus();
+      return;
+    }
     if (password.length < 8 || password.length > 128) {
       status.textContent = window.t("รหัสห้องใหม่ต้องยาว 8-128 ตัวอักษร");
       $("#hostNewPassword").focus();
-      return;
-    }
-    if (password !== confirmPassword) {
-      status.textContent = window.t("รหัสที่ยืนยันไม่ตรงกัน");
-      $("#hostConfirmPassword").focus();
       return;
     }
     const button = $("#changeHostPassword");
     button.disabled = true;
     status.textContent = window.t("กำลังเปลี่ยนรหัส…");
     try {
-      await post("/fs/host/password", { newPassword: password });
+      await post("/fs/host/password", { currentPassword, newPassword: password });
+      $("#hostCurrentPassword").value = "";
       $("#hostNewPassword").value = "";
-      $("#hostConfirmPassword").value = "";
       status.textContent = window.t("เปลี่ยนรหัสแล้ว ผู้ดูแลที่เข้าระบบอยู่ถูกออกแล้ว");
       toast("เปลี่ยนรหัสห้องแล้ว", "ok");
     } catch (error) {
