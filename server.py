@@ -283,21 +283,20 @@ def touch_guest(room: dict, client_id: str, page_id: str = "", refresh_only: boo
         pages = room.setdefault("guest_pages", {})
         departing = room.setdefault("guest_departing", {})
         expire_guests(room)
-        if refresh_only and (client_id not in seen or pages.get(client_id, "") != page_id
-                             or departing.get(client_id) == page_id):
+        if refresh_only and (client_id not in seen or pages.get(client_id, "") != page_id):
             return False
         limit = int(room.get("guest_limit", 0))
         active_count = sum(1 for guest_id in seen if guest_id not in departing)
         if client_id not in seen and limit and active_count >= limit:
             return False
         is_new = client_id not in seen
-        was_departing = client_id in departing
+        was_departing = departing.get(client_id) == page_id
         if update_seen:
             seen[client_id] = now
         if page_id and (pages.get(client_id) != page_id or departing.get(client_id) == page_id):
             pages[client_id] = page_id
             departing.pop(client_id, None)
-        if (is_new or was_departing) and update_seen:
+        if is_new or was_departing:
             room["seq"] += 1
             room["cond"].notify_all()
         return True
@@ -336,8 +335,8 @@ def leave_guest(room: dict, session_id: str, page_id: str, delay: float = GUEST_
 def guests_online(room: dict) -> int:
     with room["cond"]:
         expire_guests(room)
-        departing = room.get("guest_departing", {})
-        return sum(1 for client_id in room["seen"] if client_id not in departing)
+        # Keep disconnects visible during the short reload/reconnect grace period.
+        return len(room["seen"])
 
 
 def clean_presence_label(value, fallback: str, limit: int = 40) -> str:
@@ -385,14 +384,27 @@ def kick_guest(room: dict, device_id: str) -> int:
         if not sessions:
             return 0
         room.setdefault("kicked_guests", {})[device_id] = time.time()
+        page_ids = {room.get("guest_pages", {}).get(session_id, "") for session_id in sessions}
+        page_ids.discard("")
         for session_id in sessions:
             room["seen"].pop(session_id, None)
             room.get("guest_pages", {}).pop(session_id, None)
             room.get("guest_departing", {}).pop(session_id, None)
             guests.pop(session_id, None)
+        # A kicked admin must lose the room token as well as the guest presence,
+        # otherwise the admin event stream can keep controlling the room.
+        admin_sessions = room.setdefault("admin_sessions", {})
+        for admin_key, admin_session in list(admin_sessions.items()):
+            if not page_ids.intersection(admin_session.setdefault("pages", {})):
+                continue
+            room.setdefault("admins", {}).pop(admin_key, None)
+            room.setdefault("admin_departing", {}).pop(admin_key, None)
+            removed = admin_sessions.pop(admin_key, None)
+            if removed:
+                record_admin_departure(room, removed)
         room["seq"] += 1
         room["cond"].notify_all()
-    bump(room)
+    schedule_save()
     return len(sessions)
 
 
@@ -526,12 +538,10 @@ def online_admin_sessions(room: dict) -> list[dict]:
         return [
             {
                 **{key: session.get(key) for key in ("id", "name", "device", "joinedAt")},
-                "pageIds": [page_id for page_id in session.setdefault("pages", {})
-                            if page_id not in session.setdefault("leaving", {})],
+                "pageIds": list(session.setdefault("pages", {})),
             }
             for session in room.setdefault("admin_sessions", {}).values()
-            if any(page_id not in session.setdefault("leaving", {})
-                   for page_id in session.setdefault("pages", {}))
+            if session.setdefault("pages", {})
         ]
 
 
@@ -622,12 +632,11 @@ def public_state(room: dict, viewer: str = "", include_admins: bool = False) -> 
         state["adminEvents"] = list(room.get("admin_events") or [])
         admin_page_ids = {page_id for session in admin_sessions for page_id in session.get("pageIds", [])}
         with room["cond"]:
-            departing = room.get("guest_departing", {})
             pages = room.get("guest_pages", {})
             by_device = {}
             admin_client_ids = set()
             for session_id, device_id in room.get("guest_clients", {}).items():
-                if session_id not in room["seen"] or session_id in departing:
+                if session_id not in room["seen"]:
                     continue
                 by_device[device_id] = by_device.get(device_id, 0) + 1
                 if pages.get(session_id) in admin_page_ids:

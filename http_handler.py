@@ -410,7 +410,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif role == "host":
                     room["host_seen"] = time.time()
                 return self._sse(
-                    room, viewer, role == "host", role == "guest" and not self._is_staff(room), session_id, page_id,
+                    room, viewer, role == "host", role == "guest", session_id, page_id,
                     is_admin=role == "admin", admin_token=token,
                     admin_name=admin_name, admin_device=admin_device,
                 )
