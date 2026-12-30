@@ -2623,8 +2623,8 @@
       $("#hostCurrentPassword").focus();
       return;
     }
-    if (password.length < 8 || password.length > 128) {
-      status.textContent = window.t("รหัสห้องใหม่ต้องยาว 8-128 ตัวอักษร");
+    if (!password || password.length > 128) {
+      status.textContent = window.t("กรอกรหัสผ่านใหม่ไม่เกิน 128 ตัวอักษร");
       $("#hostNewPassword").focus();
       return;
     }

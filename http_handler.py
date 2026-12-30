@@ -1000,8 +1000,8 @@ class Handler(BaseHTTPRequestHandler):
                 new_password = body.get("newPassword")
                 if not isinstance(current_password, str) or not current_password or len(current_password) > 1024:
                     return self._json(400, {"error": "กรอกรหัสผ่านปัจจุบันก่อน"})
-                if not isinstance(new_password, str) or not 8 <= len(new_password) <= 128:
-                    return self._json(400, {"error": "รหัสห้องใหม่ต้องยาว 8-128 ตัวอักษร"})
+                if not isinstance(new_password, str) or not new_password or len(new_password) > 128:
+                    return self._json(400, {"error": "กรอกรหัสผ่านใหม่ไม่เกิน 128 ตัวอักษร"})
                 rate_tag = f"pw-change|{room['key']}"
                 with room["cond"]:
                     if room["closed"]:
