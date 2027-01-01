@@ -38,6 +38,9 @@
 <symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9.5h8"/><path d="M8 14.5h8"/></symbol>
 <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="m16 9 5 6m0-6-5 6"/></symbol>
 <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.2A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a14 14 0 0 1-3 3.7M6.2 6.2C3.5 8 2 12 2 12s3.5 7 10 7a9.8 9.8 0 0 0 3-.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
 </defs></svg>
 
 <section id="guest" class="hidden">
@@ -45,12 +48,15 @@
     <header class="top">
       <div class="brand">Fak<b>Song</b></div>
       <div class="roomgroup">
-        <div class="langsw inline" id="roomSw">
-          <button class="langbtn" type="button" id="roomBtn"><span id="roomNameLbl"></span><svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg></button>
-          <div class="langmenu hidden ui-popup-surface" id="roomMenu"><div class="roomname" id="roomFullName"></div></div>
+        <button class="guest-more-btn" type="button" id="guestMoreBtn" aria-label="เพิ่มเติม" aria-expanded="false" aria-controls="guestMoreMenu"><svg class="ic" aria-hidden="true"><use href="#i-more"></use></svg></button>
+        <div class="guest-more-menu hidden ui-popup-surface" id="guestMoreMenu">
+          <div class="langsw inline" id="roomSw">
+            <button class="langbtn" type="button" id="roomBtn"><span id="roomNameLbl"></span><svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg></button>
+            <div class="langmenu hidden ui-popup-surface" id="roomMenu"><div class="roomname" id="roomFullName"></div></div>
+          </div>
+          <button class="guest-name-btn" id="guestNameBtn" type="button" title="ตั้งชื่อผู้ฟัง"><svg class="ic" aria-hidden="true"><use href="#i-user"></use></svg><span id="guestNameLabel">ตั้งชื่อ</span></button>
+          <span id="langSlot"></span>
         </div>
-        <button class="guest-name-btn" id="guestNameBtn" type="button" title="ตั้งชื่อผู้ฟัง"><svg class="ic" aria-hidden="true"><use href="#i-user"></use></svg><span id="guestNameLabel">ตั้งชื่อ</span></button>
-        <span id="langSlot"></span>
         <button class="leavebtn" id="btnLeaveRoom" title="ออกห้อง" aria-label="ออกห้อง"><svg class="ic"><use href="#i-exit"></use></svg></button>
       </div>
     </header>
@@ -58,7 +64,7 @@
     <div class="shoot">
       <form id="shootForm" autocomplete="off">
         <input id="q" placeholder="พิมพ์ชื่อเพลง หรือวางลิงก์ YouTube" enterkeyhint="send">
-        <button class="btn" id="shootBtn"><svg class="ic"><use href="#i-plus"></use></svg>เพิ่ม</button>
+        <button class="btn" id="shootBtn"><svg class="ic"><use href="#i-search"></use></svg>ค้นหา</button>
       </form>
       <div class="hint muted" id="hint">ลิงก์จะเข้าคิวทันที<span class="sep"></span>ชื่อเพลงจะค้นจาก YouTube ให้เลือก<span class="sep"></span>เล่นตามลำดับที่เพิ่มเข้ามา</div>
       <div class="age-note is-locked hidden" id="lockNote">ผู้ดูแลปิดรับเพลงชั่วคราว</div>
@@ -68,21 +74,16 @@
 
     <details class="guide" id="guide">
       <summary>วิธีเพิ่มเพลง</summary>
-      <div class="steps">
-        <figure>
-          <img src="/guide/step-search.jpg" alt="ค้นหาเพลงในแอป YouTube" loading="lazy">
-          <figcaption><b>ค้นหาเพลง</b><br>เปิดแอป YouTube แล้วค้นหาเพลงที่ต้องการ</figcaption>
-        </figure>
-        <figure>
-          <img src="/guide/step-share.jpg" alt="แตะปุ่มแชร์ใต้วิดีโอ" loading="lazy">
-          <figcaption><b>แตะปุ่มแชร์</b><br>ที่หน้าวิดีโอ แตะปุ่มแชร์ (ลูกศร) ในแถวปุ่มใต้คลิป</figcaption>
-        </figure>
-        <figure>
-          <img src="/guide/step-copy.jpg" alt="เลือกคัดลอกลิงก์ในหน้าแชร์" loading="lazy">
-          <figcaption><b>คัดลอกลิงก์</b><br>กด "คัดลอกลิงก์" แล้วกลับมาวางในช่องด้านบน แล้วกดปุ่ม เพิ่ม</figcaption>
-        </figure>
+      <div class="guide-method-tabs" role="tablist" aria-label="วิธีเพิ่มเพลง">
+        <button type="button" class="guide-method-tab is-active" id="guideSearchTab" role="tab" aria-selected="true" aria-controls="guideSearchPanel">ค้นหา</button>
+        <button type="button" class="guide-method-tab" id="guideLinkTab" role="tab" aria-selected="false" aria-controls="guideLinkPanel">วางลิงก์</button>
       </div>
-      <div class="muted gnote">หรือพิมพ์ชื่อเพลงในช่องด้านบน แล้วเลือกจากผลค้นหาก็ได้<span class="sep"></span>ไม่ต้องเปิดแอปอื่นเลย</div>
+      <div class="guide-method-panel" id="guideSearchPanel" role="tabpanel" aria-labelledby="guideSearchTab">
+        <figure class="guide-method-figure"><img src="/guide/method-search.svg" alt="ภาพตัวอย่างการพิมพ์ชื่อเพลงและเลือกผลค้นหา" loading="lazy"><figcaption><b>ค้นหาเพลงใน FakSong</b><br>พิมพ์ชื่อเพลงหรือศิลปินในช่องด้านบน แล้วแตะค้นหา เลือกเพลงที่ตรงจากรายการ เพลงจะเข้าคิวทันที</figcaption></figure>
+      </div>
+      <div class="guide-method-panel" id="guideLinkPanel" role="tabpanel" aria-labelledby="guideLinkTab" hidden>
+        <figure class="guide-method-figure"><img src="/guide/method-link.svg" alt="ภาพตัวอย่างการวางลิงก์ YouTube ใน FakSong" loading="lazy"><figcaption><b>วางลิงก์ YouTube</b><br>คัดลอกลิงก์วิดีโอจาก YouTube แล้ววางในช่องด้านบน จากนั้นแตะเพิ่ม เพลงจะเข้าคิวให้เลย</figcaption></figure>
+      </div>
     </details>
 
     <div class="adminbar hidden" id="adminBar">
@@ -115,7 +116,7 @@
               <button type="button" class="btn small ghost " id="adminPageFull" data-admin="page-full"><svg class="ic" aria-hidden="true"><use href="#i-expand"></use></svg>เต็มจอ</button>
               <button type="button" class="btn small ghost " id="adminVideoFull" data-admin="video-full"><svg class="ic" aria-hidden="true"><use href="#i-monitor"></use></svg>เต็มคลิป</button>
               <button type="button" class="btn small ghost" id="adminAccept"><svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg><span id="adminAcceptLabel">หยุดรับเพลง</span></button>
-              <button type="button" class="btn small ghost " id="adminQrToggle" ><svg class="ic" aria-hidden="true"><use href="#i-eye"></use></svg>ซ่อน QR และลิงก์</button>
+              <button type="button" class="btn small ghost icononly" id="adminQrToggle" aria-label="ซ่อน QR และลิงก์" title="ซ่อน QR และลิงก์"><svg class="ic" aria-hidden="true"><use href="#i-eye-off"></use></svg></button>
             </div>
             <div class="room-actions-danger">
               <button type="button" class="btn small danger" data-admin="clear"><svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>ล้างคิว</button>

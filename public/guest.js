@@ -189,8 +189,12 @@
     const d = S.displaySettings || {};
     const lyricsOn = d.lyricsEnabled !== false;
     $("#adminLyricsToggle").setAttribute("aria-pressed", String(lyricsOn));
-    buttonLabel($("#adminQrToggle"), window.t(d.qrHidden ? "แสดง QR และลิงก์" : "ซ่อน QR และลิงก์"));
-    $("#adminQrToggle").setAttribute("aria-pressed", String(!!d.qrHidden));
+    const qrToggle = $("#adminQrToggle");
+    const qrLabel = window.t(d.qrHidden ? "แสดง QR และลิงก์" : "ซ่อน QR และลิงก์");
+    qrToggle.querySelector("use").setAttribute("href", d.qrHidden ? "#i-eye" : "#i-eye-off");
+    qrToggle.setAttribute("aria-label", qrLabel);
+    qrToggle.title = qrLabel;
+    qrToggle.setAttribute("aria-pressed", String(!!d.qrHidden));
     buttonLabel($("#adminPageFull"), window.t(S.fullscreenMode === "page" ? "ออกจากเต็มจอ" : "เต็มจอ"));
     buttonLabel($("#adminVideoFull"), window.t(S.fullscreenMode === "video" ? "ออกจากเต็มคลิป" : "เต็มคลิป"));
     $("#adminPageFull").setAttribute("aria-pressed", String(S.fullscreenMode === "page"));
@@ -1120,6 +1124,13 @@
   // ---------------------------------------------------------------- //
   // Make the room-name control expandable only when the name is truncated.
   const roomSw = $("#roomSw");
+  const moreBtn = $("#guestMoreBtn"), moreMenu = $("#guestMoreMenu");
+  moreBtn?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const open = moreMenu.classList.contains("hidden");
+    window.FakUI.setOpen(moreMenu, open);
+    moreBtn.setAttribute("aria-expanded", String(open));
+  });
   function updateRoomBtn() {
     const lbl = $("#roomNameLbl");
     const btn = $("#roomBtn");
@@ -1142,11 +1153,26 @@
   });
   window.addEventListener("resize", updateRoomBtn);
   document.addEventListener("click", (e) => {
+    if (moreMenu && !moreMenu.contains(e.target) && e.target !== moreBtn && !moreBtn?.contains(e.target)) {
+      window.FakUI.setOpen(moreMenu, false);
+      moreBtn?.setAttribute("aria-expanded", "false");
+    }
     if (roomSw && !roomSw.contains(e.target)) {
       window.FakUI.setOpen($("#roomMenu"), false);
       roomSw.classList.remove("open");
     }
   });
+
+  const guideTabs = [$("#guideSearchTab"), $("#guideLinkTab")];
+  const guidePanels = [$("#guideSearchPanel"), $("#guideLinkPanel")];
+  guideTabs.forEach((tab, index) => tab?.addEventListener("click", () => {
+    guideTabs.forEach((button, i) => {
+      const active = i === index;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", String(active));
+      guidePanels[i].hidden = !active;
+    });
+  }));
 
   $("#hostBtn").onclick = () => window.open("/host/" + encodeURIComponent(ROOM), "_blank");
   $("#btnLeaveRoom").onclick = () => { location.href = "/"; };

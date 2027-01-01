@@ -471,8 +471,7 @@
         const coverSrc = p.thumb || (videoId ? `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg` : "");
         if (coverSrc) cover.src = coverSrc;
         cover.alt = ""; cover.hidden = !coverSrc; cover.loading = "lazy";
-        const fallback = el("span", "fak-song-result-fallback", "", art); label(fallback, "info", ""); fallback.hidden = !!coverSrc;
-        cover.onerror = () => { cover.hidden = true; fallback.hidden = false; };
+        cover.onerror = () => { cover.hidden = true; };
         const copy = el("span", "fak-song-result-copy", "", chosen);
         el("strong", "fak-song-result-title", text || window.t("เพลงจากลิงก์ YouTube"), copy);
         if (p.author) el("span", "fak-song-result-author", p.author, copy);

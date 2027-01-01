@@ -931,6 +931,20 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 .guest-name-btn:hover { background:#202630; border-color:#ffffff30; }
 .guest-name-btn:active { transform:scale(.97); }
 .guest-name-btn .ic { width:18px; height:18px; flex:none; color:#a9cfff; }
+.guest-more-btn { display:grid; place-items:center; width:42px; height:42px; flex:none; padding:0; border:1px solid rgba(255,255,255,.14); border-radius:var(--radius); background:rgba(24,28,35,.84); color:var(--text); box-shadow:0 8px 24px #0005,inset 0 1px 0 #ffffff10; }
+.guest-more-btn:hover, .guest-more-btn[aria-expanded="true"] { background:#202630; border-color:#ffffff30; }
+.guest-more-btn .ic { width:20px; height:20px; }
+.guest-more-menu { position:absolute; z-index:90; top:calc(100% + 8px); right:48px; display:grid; justify-items:stretch; gap:7px; min-width:min(240px,calc(100vw - 28px)); padding:9px; }
+.guest-more-menu.hidden { display:none; }
+.guest-more-menu #roomSw, .guest-more-menu #langSlot, .guest-more-menu #langSw { width:100%; max-width:none; }
+.guest-more-menu #roomSw .langbtn, .guest-more-menu #langSw .langbtn, .guest-more-menu .guest-name-btn { justify-content:flex-start; width:100%; max-width:none; }
+.guest-more-menu #roomSw .langbtn { padding:0 12px; }
+.guest-more-menu #roomNameLbl { flex:1; }
+.guest-more-menu #roomSw .langmenu, .guest-more-menu #langSw .langmenu { z-index:92; top:calc(100% + 4px); right:0; left:0; }
+.guest-more-menu .guest-name-btn { min-height:42px; }
+.shoot #shootBtn { min-width:92px; background:#f2f3f5; border:1px solid #fff; color:#17191d; box-shadow:inset 0 1px 0 #fff9,0 5px 14px #0003; }
+.shoot #shootBtn:hover { background:#fff; filter:none; }
+.shoot #shootBtn:active { background:#dfe2e8; }
 .guest-name-dialog .ui-dialog { width:min(460px,100%); padding:24px; }
 .guest-name-heading { display:flex; align-items:center; gap:13px; min-width:0; }
 .guest-name-heading > span:last-child { min-width:0; }
@@ -946,7 +960,10 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 .guest-name-dialog .ui-dialog-actions button { min-width:112px; border-radius:12px; }
 @media(max-width:480px) {
   .roomgroup { gap:4px; }
-  .guest-name-btn { height:42px; padding:0 10px; font-size:12px; }
+  .guest-more-menu { right:46px; }
+  .guest-more-menu .guest-name-btn { height:42px; padding:0 10px; font-size:12px; }
+  .guide-method-figure { grid-template-columns:1fr; gap:9px; }
+  .guide-method-figure img { aspect-ratio:16/9; }
 }
 #autoplayNote { --note-tint:#c5c8ce; }
 #autoplayNote::before { content:""; width:8px; height:8px; flex:none; border-radius:50%; background:var(--note-tint); }
@@ -992,6 +1009,18 @@ body.host-page .queue-panel #queue {
 .played-history { flex:none; margin-top:8px; border-top:1px solid rgba(255,255,255,.06); color:var(--text); }
 .played-history summary { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 4px 8px; cursor:pointer; color:var(--text); font-size:13px; font-weight:600; list-style:none; }
 .played-history summary::-webkit-details-marker { display:none; }
+.guide summary::after { content:""; display:block; width:8px; height:8px; margin:0 5px 4px auto; border-right:1.5px solid var(--muted); border-bottom:1.5px solid var(--muted); transform:rotate(45deg); transition:transform .2s ease; }
+.guide[open] summary::after { transform:rotate(225deg); margin-bottom:-4px; }
+.guide-method-tabs { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin:0 14px 12px; padding:4px; border:1px solid #ffffff12; border-radius:13px; background:#0002; }
+.guide-method-tab { min-height:38px; padding:7px 12px; border:1px solid transparent; border-radius:10px; background:transparent; color:var(--muted); font-size:13px; font-weight:650; }
+.guide-method-tab.is-active { border-color:#ffffff1b; background:#f1f2f4; color:#17191d; box-shadow:0 2px 8px #0003; }
+.guide-method-panel { padding:0 14px 14px; }
+.guide-method-panel[hidden] { display:none; }
+.guide-method-figure { display:grid; grid-template-columns:minmax(120px,.85fr) minmax(0,1fr); align-items:center; gap:14px; margin:0; }
+.guide-method-figure img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border:1px solid #ffffff16; border-radius:13px; background:#141519; }
+.guide-method-figure figcaption { color:var(--muted); font-size:12px; line-height:1.6; }
+.guide-method-figure figcaption b { color:var(--text); font-size:13px; }
+.fak-msg, .fak-msg * { font-family:"Noto Sans Thai","Segoe UI","Inter",system-ui,-apple-system,Roboto,Arial,sans-serif; }
 .played-history summary::after { content:""; order:1; width:8px; height:8px; flex:none; margin:0 5px 4px 0; border-right:1.5px solid var(--muted); border-bottom:1.5px solid var(--muted); transform:rotate(45deg); transition:transform 240ms cubic-bezier(.2,.75,.25,1),margin 240ms cubic-bezier(.2,.75,.25,1); }
 .played-history[open] summary::after { margin-bottom:-4px; transform:rotate(225deg); }
 .played-history-content { height:auto; overflow:hidden; opacity:1; transform:translateY(0); transition:height 260ms cubic-bezier(.22,1,.36,1),opacity 210ms ease,transform 260ms cubic-bezier(.22,1,.36,1); }
