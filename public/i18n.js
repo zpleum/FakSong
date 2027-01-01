@@ -38,6 +38,7 @@
       "สร้าง": "Create",
       "สร้างห้อง": "Create room",
       "ตั้งชื่อห้องเพื่อเปิดจอใหญ่และจัดการคิวเพลง": "Name your room to open the big screen and manage the song queue.",
+      "ตั้งชื่อให้จำง่าย ผู้ฟังจะเห็นชื่อนี้เมื่อสแกน QR เข้าห้อง": "Choose an easy-to-remember name. Listeners will see it when they scan the room QR code.",
       "จอใหญ่": "Big screen",
       "ออกห้อง": "Leave room",
       "ผู้ดูแล": "Admin",

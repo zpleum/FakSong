@@ -1122,8 +1122,6 @@
   // ---------------------------------------------------------------- //
   // Host screen and admin controls.
   // ---------------------------------------------------------------- //
-  // Make the room-name control expandable only when the name is truncated.
-  const roomSw = $("#roomSw");
   const moreBtn = $("#guestMoreBtn"), moreMenu = $("#guestMoreMenu");
   moreBtn?.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -1131,35 +1129,10 @@
     window.FakUI.setOpen(moreMenu, open);
     moreBtn.setAttribute("aria-expanded", String(open));
   });
-  function updateRoomBtn() {
-    const lbl = $("#roomNameLbl");
-    const btn = $("#roomBtn");
-    if (!lbl || !btn) return;
-    const truncated = lbl.scrollWidth > lbl.clientWidth + 1;
-    btn.classList.toggle("plain", !truncated);
-    if (!truncated) {
-      window.FakUI.setOpen($("#roomMenu"), false);
-      roomSw.classList.remove("open");
-    }
-  }
-  $("#roomBtn").addEventListener("click", (e) => {
-    e.stopPropagation();
-    const btn = $("#roomBtn");
-    if (btn.classList.contains("plain")) return;   // A fully visible name is not interactive.
-    const menu = $("#roomMenu");
-    const open = menu.classList.contains("hidden");
-    window.FakUI.setOpen(menu, open);
-    roomSw.classList.toggle("open", open);
-  });
-  window.addEventListener("resize", updateRoomBtn);
   document.addEventListener("click", (e) => {
     if (moreMenu && !moreMenu.contains(e.target) && e.target !== moreBtn && !moreBtn?.contains(e.target)) {
       window.FakUI.setOpen(moreMenu, false);
       moreBtn?.setAttribute("aria-expanded", "false");
-    }
-    if (roomSw && !roomSw.contains(e.target)) {
-      window.FakUI.setOpen($("#roomMenu"), false);
-      roomSw.classList.remove("open");
     }
   });
 
@@ -1466,7 +1439,6 @@
     if (!ROOM) return location.replace("/");
     await prepareRoomSession();
     $("#roomNameLbl").textContent = ROOM;
-    $("#roomFullName").textContent = ROOM;
     let initialState = null;
     try {
       const r = await fetchRoomState(true);

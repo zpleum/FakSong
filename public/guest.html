@@ -48,12 +48,9 @@
     <header class="top">
       <div class="brand">Fak<b>Song</b></div>
       <div class="roomgroup">
+        <span class="guest-room-name" id="roomNameLbl" aria-label="ชื่อห้อง"></span>
         <button class="guest-more-btn" type="button" id="guestMoreBtn" aria-label="เพิ่มเติม" aria-expanded="false" aria-controls="guestMoreMenu"><svg class="ic" aria-hidden="true"><use href="#i-more"></use></svg></button>
         <div class="guest-more-menu hidden ui-popup-surface" id="guestMoreMenu">
-          <div class="langsw inline" id="roomSw">
-            <button class="langbtn" type="button" id="roomBtn"><span id="roomNameLbl"></span><svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg></button>
-            <div class="langmenu hidden ui-popup-surface" id="roomMenu"><div class="roomname" id="roomFullName"></div></div>
-          </div>
           <button class="guest-name-btn" id="guestNameBtn" type="button" title="ตั้งชื่อผู้ฟัง"><svg class="ic" aria-hidden="true"><use href="#i-user"></use></svg><span id="guestNameLabel">ตั้งชื่อ</span></button>
           <span id="langSlot"></span>
         </div>
@@ -79,10 +76,17 @@
         <button type="button" class="guide-method-tab" id="guideLinkTab" role="tab" aria-selected="false" aria-controls="guideLinkPanel">วางลิงก์</button>
       </div>
       <div class="guide-method-panel" id="guideSearchPanel" role="tabpanel" aria-labelledby="guideSearchTab">
-        <figure class="guide-method-figure"><img src="/guide/method-search.svg" alt="ภาพตัวอย่างการพิมพ์ชื่อเพลงและเลือกผลค้นหา" loading="lazy"><figcaption><b>ค้นหาเพลงใน FakSong</b><br>พิมพ์ชื่อเพลงหรือศิลปินในช่องด้านบน แล้วแตะค้นหา เลือกเพลงที่ตรงจากรายการ เพลงจะเข้าคิวทันที</figcaption></figure>
+        <ol class="guide-step-grid">
+          <li><img src="/guide/search-type.svg" alt="ตัวอย่างการพิมพ์ชื่อเพลงในช่องค้นหา" loading="lazy"><div><b>พิมพ์ชื่อเพลง</b><span>ใส่ชื่อเพลงหรือศิลปิน แล้วแตะค้นหา</span></div></li>
+          <li><img src="/guide/search-pick.svg" alt="ตัวอย่างการเลือกเพลงจากผลค้นหา" loading="lazy"><div><b>เลือกเพลง</b><span>เลือกผลลัพธ์ที่ตรง เพลงจะเข้าคิวทันที</span></div></li>
+        </ol>
       </div>
       <div class="guide-method-panel" id="guideLinkPanel" role="tabpanel" aria-labelledby="guideLinkTab" hidden>
-        <figure class="guide-method-figure"><img src="/guide/method-link.svg" alt="ภาพตัวอย่างการวางลิงก์ YouTube ใน FakSong" loading="lazy"><figcaption><b>วางลิงก์ YouTube</b><br>คัดลอกลิงก์วิดีโอจาก YouTube แล้ววางในช่องด้านบน จากนั้นแตะเพิ่ม เพลงจะเข้าคิวให้เลย</figcaption></figure>
+        <ol class="guide-step-grid guide-step-grid--three">
+          <li><img src="/guide/link-open.svg" alt="ตัวอย่างการเปิดคลิปเพลงใน YouTube" loading="lazy"><div><b>เปิดคลิปเพลง</b><span>หาเพลงที่ต้องการใน YouTube</span></div></li>
+          <li><img src="/guide/link-copy.svg" alt="ตัวอย่างเมนูแชร์และคัดลอกลิงก์" loading="lazy"><div><b>คัดลอกลิงก์</b><span>แตะแชร์ แล้วเลือกคัดลอกลิงก์</span></div></li>
+          <li><img src="/guide/link-paste.svg" alt="ตัวอย่างการวางลิงก์ใน FakSong" loading="lazy"><div><b>วางแล้วเพิ่ม</b><span>กลับมาวางลิงก์ แล้วแตะเพิ่มเพลง</span></div></li>
+        </ol>
       </div>
     </details>
 

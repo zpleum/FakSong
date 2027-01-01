@@ -307,8 +307,6 @@ h2.sec {
   cursor: pointer; padding: 14px 0; font-weight: 600; list-style: none;
   display: flex; justify-content: space-between;
 }
-.guide summary::after { content: 'แสดง'; color: var(--muted); font-size: 13px; font-weight: 400; }
-.guide[open] summary::after { content: 'ซ่อน'; }
 .guide summary::-webkit-details-marker { display: none; }
 .steps {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -721,8 +719,6 @@ h2.sec { font-size: clamp(11px, 0.55vw + 8px, 15px); }
 }
 
 /* Guide button label when English is selected. */
-html[lang="en"] .guide summary::after { content: 'show'; }
-html[lang="en"] .guide[open] summary::after { content: 'hide'; }
 
 
 /* Icon-only red leave-room button. */
@@ -936,11 +932,12 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 .guest-more-btn .ic { width:20px; height:20px; }
 .guest-more-menu { position:absolute; z-index:90; top:calc(100% + 8px); right:48px; display:grid; justify-items:stretch; gap:7px; min-width:min(240px,calc(100vw - 28px)); padding:9px; }
 .guest-more-menu.hidden { display:none; }
-.guest-more-menu #roomSw, .guest-more-menu #langSlot, .guest-more-menu #langSw { width:100%; max-width:none; }
-.guest-more-menu #roomSw .langbtn, .guest-more-menu #langSw .langbtn, .guest-more-menu .guest-name-btn { justify-content:flex-start; width:100%; max-width:none; }
-.guest-more-menu #roomSw .langbtn { padding:0 12px; }
-.guest-more-menu #roomNameLbl { flex:1; }
-.guest-more-menu #roomSw .langmenu, .guest-more-menu #langSw .langmenu { z-index:92; top:calc(100% + 4px); right:0; left:0; }
+.guest-more-menu #langSlot, .guest-more-menu #langSw { width:100%; max-width:none; }
+.guest-more-menu #langSw .langbtn, .guest-more-menu .guest-name-btn { justify-content:flex-start; width:100%; max-width:none; }
+.guest-more-menu #langSw .langmenu { z-index:92; top:calc(100% + 4px); right:0; left:0; }
+.guest-more-menu #langSw .langbtn, .guest-more-menu .guest-name-btn { border:0; border-radius:10px; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+.guest-more-menu #langSw .langbtn:hover, .guest-more-menu .guest-name-btn:hover { border:0; background:#ffffff08; }
+.guest-room-name { display:grid; place-items:center; align-self:center; min-width:0; max-width:min(34vw,190px); height:42px; padding:0 13px; overflow:hidden; border:1px solid rgba(255,255,255,.14); border-radius:var(--radius); background:rgba(24,28,35,.84); color:var(--text); font-size:13px; font-weight:700; line-height:42px; text-align:center; text-overflow:ellipsis; white-space:nowrap; box-shadow:0 8px 24px #0005,inset 0 1px 0 #ffffff10; }
 .guest-more-menu .guest-name-btn { min-height:42px; }
 .shoot #shootBtn { min-width:92px; background:#f2f3f5; border:1px solid #fff; color:#17191d; box-shadow:inset 0 1px 0 #fff9,0 5px 14px #0003; }
 .shoot #shootBtn:hover { background:#fff; filter:none; }
@@ -960,10 +957,9 @@ body, button, input, textarea, select { font-family: "Noto Sans Thai", "Segoe UI
 .guest-name-dialog .ui-dialog-actions button { min-width:112px; border-radius:12px; }
 @media(max-width:480px) {
   .roomgroup { gap:4px; }
-  .guest-more-menu { right:46px; }
+  .guest-more-menu { right:0; }
   .guest-more-menu .guest-name-btn { height:42px; padding:0 10px; font-size:12px; }
-  .guide-method-figure { grid-template-columns:1fr; gap:9px; }
-  .guide-method-figure img { aspect-ratio:16/9; }
+  .guest-room-name { max-width:min(34vw,150px); padding:0 9px; font-size:12px; }
 }
 #autoplayNote { --note-tint:#c5c8ce; }
 #autoplayNote::before { content:""; width:8px; height:8px; flex:none; border-radius:50%; background:var(--note-tint); }
@@ -1016,10 +1012,13 @@ body.host-page .queue-panel #queue {
 .guide-method-tab.is-active { border-color:#ffffff1b; background:#f1f2f4; color:#17191d; box-shadow:0 2px 8px #0003; }
 .guide-method-panel { padding:0 14px 14px; }
 .guide-method-panel[hidden] { display:none; }
-.guide-method-figure { display:grid; grid-template-columns:minmax(120px,.85fr) minmax(0,1fr); align-items:center; gap:14px; margin:0; }
-.guide-method-figure img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border:1px solid #ffffff16; border-radius:13px; background:#141519; }
-.guide-method-figure figcaption { color:var(--muted); font-size:12px; line-height:1.6; }
-.guide-method-figure figcaption b { color:var(--text); font-size:13px; }
+.guide-step-grid, .guide-step-grid--three { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin:0; padding:0; list-style:none; }
+.guide-step-grid li { min-width:0; overflow:hidden; border:1px solid #ffffff14; border-radius:13px; background:#ffffff04; }
+.guide-step-grid img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:0; background:#141519; }
+.guide-step-grid li > div { display:grid; gap:3px; padding:9px 10px 11px; }
+.guide-step-grid b { color:var(--text); font-size:12px; }
+.guide-step-grid span { color:var(--muted); font-size:11px; line-height:1.5; }
+.guide summary::after { content:"" !important; }
 .fak-msg, .fak-msg * { font-family:"Noto Sans Thai","Segoe UI","Inter",system-ui,-apple-system,Roboto,Arial,sans-serif; }
 .played-history summary::after { content:""; order:1; width:8px; height:8px; flex:none; margin:0 5px 4px 0; border-right:1.5px solid var(--muted); border-bottom:1.5px solid var(--muted); transform:rotate(45deg); transition:transform 240ms cubic-bezier(.2,.75,.25,1),margin 240ms cubic-bezier(.2,.75,.25,1); }
 .played-history[open] summary::after { margin-bottom:-4px; transform:rotate(225deg); }
