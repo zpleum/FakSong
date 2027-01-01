@@ -245,6 +245,17 @@ def _lyrics_channel_is_brand(value: str) -> bool:
     ))
 
 
+def _lyrics_embedded_artist_prefix(value: str) -> tuple[str, str]:
+    """Remove a known performer prefix some Thai videos include in the title."""
+    match = re.match(
+        r"(?i)^\s*(WANYAi)(?:\s+แว่นใหญ่)?(?:\s*[-–—:：]\s*|\s+)(.+?)\s*$",
+        str(value or ""),
+    )
+    if not match:
+        return str(value or "").strip(), ""
+    return match.group(2).strip(" \t-–—|｜:："), "WANYAi"
+
+
 def _lyrics_credit_first(left: str, right: str, channel: str) -> bool:
     """Recognize artist-first credits even when the channel is a label."""
     if re.search(r"(?i)\s+(?:feat(?:uring)?|ft)\.?\s*\S|\s+[x×&]\s+", left):
@@ -284,11 +295,19 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
     title = re.sub(r"(?i)\s*[-|｜–—:]*\s*(?:official\s*(?:music\s*)?(?:video|audio|mv)|lyrics?(?:\s+video)?|เนื้อเพลง|เนื้อร้อง|karaoke|special\s+version)\s*[|｜]?\s*$", "", title)
     title = re.sub(r"\s+", " ", title).strip(" \t-–—|｜")
     channel = re.sub(r"(?i)\s*(?:-\s*)?(?:official\s+(?:channel|artist)|topic)\s*$", "", channel).strip()
-    credit = channel
+    title, embedded_artist = _lyrics_embedded_artist_prefix(title)
+    credit = embedded_artist or channel
     parts = re.split(r"\s+[-–—|｜]\s+", title, maxsplit=1)
     if len(parts) == 2:
         left, right = (part.strip(" \t|｜") for part in parts)
-        if _lyrics_credit_first(left, right, channel):
+        if embedded_artist:
+            if _lyrics_artist_matches(embedded_artist, right):
+                title, credit = left, right
+            else:
+                # The trailing Latin text is often the official English song
+                # title, for example "เจ็บจนพอ | Enough".
+                title, credit = f"{left} ({right})", embedded_artist
+        elif _lyrics_credit_first(left, right, channel):
             if _lyrics_channel_is_brand(channel) and re.search(r"^[A-Za-z0-9][A-Za-z0-9 '\-]*$", right):
                 artist_prefix = next((prefix for prefix in ("WANYAi แว่นใหญ่", "WANYAi")
                                       if _lyrics_match_key(left).startswith(_lyrics_match_key(prefix))), "")
@@ -325,10 +344,16 @@ def _lyrics_metadata(track: dict) -> tuple[str, str]:
 def _lyrics_query_variants(track: dict) -> list[str]:
     title, artist = _lyrics_metadata(track)
     raw = _lyrics_clean_metadata(track.get("title"))
+    _, embedded_artist = _lyrics_embedded_artist_prefix(raw)
     # Extract alternative spellings and collaborators from the original credit.
     split = re.split(r"\s+[-–—|｜]\s+", raw, maxsplit=1)
     channel = _lyrics_clean_metadata(track.get("author")).strip()
-    credit = (split[0] if _lyrics_credit_first(split[0], split[1], channel) else split[1]) if len(split) == 2 else channel
+    credit = embedded_artist
+    if not credit:
+        if len(split) == 2:
+            credit = split[0] if _lyrics_credit_first(split[0], split[1], channel) else split[1]
+        else:
+            credit = channel
     if len(split) == 2 and _lyrics_channel_is_brand(channel) and re.search(
         r"^[A-Za-z0-9][A-Za-z0-9 '\-]*$", split[1].strip()
     ):
@@ -481,10 +506,11 @@ def _lyrics_artist_matches(expected: str, actual: str) -> bool:
 def _lyrics_credit_artists(track: dict) -> list[str]:
     """Collect the primary and featured performers from a video title/credit."""
     raw = _lyrics_clean_metadata(track.get("title"))
+    _, embedded_artist = _lyrics_embedded_artist_prefix(raw)
     channel = _lyrics_clean_metadata(track.get("author")).strip()
     parts = re.split(r"\s+[-–—|｜]\s+", raw, maxsplit=1)
-    credit = channel
-    if len(parts) == 2:
+    credit = embedded_artist or channel
+    if len(parts) == 2 and not embedded_artist:
         left, right = (part.strip() for part in parts)
         credit = left if _lyrics_credit_first(left, right, channel) else right
         if _lyrics_channel_is_brand(channel) and re.search(r"^[A-Za-z0-9][A-Za-z0-9 '\-]*$", right):

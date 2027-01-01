@@ -118,7 +118,7 @@
       layer.classList.remove("ui-closing");
     }, motionMs);
   }
-  function animatePlayedHistory(details) {
+  function animateDisclosure(details) {
     const content = details.querySelector(":scope > .played-history-content");
     const summary = details.querySelector(":scope > summary");
     if (!content || !summary) return;
@@ -175,11 +175,63 @@
     }, 280);
   }
   document.addEventListener("click", (event) => {
-    const summary = event.target.closest?.("details.played-history > summary");
+    const summary = event.target.closest?.("details.played-history > summary, details.guide > summary");
     if (!summary) return;
     event.preventDefault();
-    animatePlayedHistory(summary.parentElement);
+    animateDisclosure(summary.parentElement);
   }, true);
+  function animatePanelSwap(stage, current, next) {
+    return new Promise((resolve) => {
+      if (!stage || !current || !next || current === next) return resolve();
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) {
+        current.hidden = true;
+        next.hidden = false;
+        return resolve();
+      }
+
+      const startHeight = stage.getBoundingClientRect().height;
+      const savedStyle = {
+        position: next.style.position,
+        inset: next.style.inset,
+        width: next.style.width,
+        visibility: next.style.visibility,
+      };
+      next.hidden = false;
+      next.style.position = "absolute";
+      next.style.inset = "0 auto auto 0";
+      next.style.width = "100%";
+      next.style.visibility = "hidden";
+      const targetHeight = next.getBoundingClientRect().height;
+      next.hidden = true;
+      Object.assign(next.style, savedStyle);
+
+      stage.style.height = `${startHeight}px`;
+      stage.style.overflow = "hidden";
+      stage.style.transition = `height ${motionMs + 90}ms cubic-bezier(.22,1,.36,1)`;
+      void stage.offsetHeight;
+      requestAnimationFrame(() => { stage.style.height = `${targetHeight}px`; });
+
+      const outgoingAnimation = current.animate(
+        [{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: "translateY(-5px)" }],
+        { duration: 120, easing: "ease", fill: "forwards" },
+      );
+      outgoingAnimation.finished.catch(() => {}).then(() => {
+        current.hidden = true;
+        outgoingAnimation.cancel();
+        next.hidden = false;
+        next.animate(
+          [{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "translateY(0)" }],
+          { duration: motionMs, easing: "cubic-bezier(.22,1,.36,1)" },
+        ).finished.catch(() => {}).then(() => {
+          stage.style.removeProperty("height");
+          stage.style.removeProperty("overflow");
+          stage.style.removeProperty("transition");
+          resolve();
+        });
+      });
+    });
+  }
   function dialog(message, options = {}) {
     return new Promise((resolve) => {
       const layer = document.createElement("dialog"); layer.className = "ui-dialog-backdrop";
@@ -269,5 +321,6 @@
     alert: (message, options = {}) => dialog(message, options),
     setOpen,
     closeDialog,
+    animatePanelSwap,
   };
 })();

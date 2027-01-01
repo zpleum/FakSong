@@ -128,10 +128,14 @@ python server.py</code></pre>
 <pre><code>server.py          HTTP server, API, room state, queue, and SSE
 fak.py             Guest messages, reactions, summaries, and voting
 lyrics_service.py  Multilingual lyrics lookup, matching, timing parsers, and caches
+youtube_service.py YouTube search, metadata, link parsing, and age checks
+autoplay_service.py Recommendation search, fallback catalog, and playback flow
 public/            HTML, CSS, JavaScript, favicon, and guide images
-docs/              Provider notes, attribution, and integration guidance
+docs/              System, feature, security, deployment, and provider guides
 requirements.txt   Python dependencies
 rooms.json         Runtime room state (created automatically; ignored by Git)</code></pre>
+
+เอกสารระบบฉบับเต็มอยู่ใน [docs/](docs/README.md): [ภาพรวมระบบ](docs/architecture.md), [วิธีใช้งาน](docs/features.md), [ห้องและความปลอดภัย](docs/rooms-and-security.md), [ติดตั้งและดูแล](docs/operations.md) และ [แหล่งเนื้อเพลง](docs/lyrics-providers.md)
 
 ### ความปลอดภัยและเครดิต
 
@@ -237,6 +241,8 @@ Create a stable Fernet key with <code>python -c "from cryptography.fernet import
 | <code>/robots.txt</code> / <code>/sitemap.xml</code> | Crawler rules and public page list |
 
 Rooms close automatically after the host screen has been disconnected for more than five minutes.
+
+See the [documentation index](docs/README.md) for the [system architecture](docs/architecture.md), [feature guide](docs/features.md), [room security](docs/rooms-and-security.md), [operations guide](docs/operations.md), and [lyrics provider notes](docs/lyrics-providers.md).
 
 ### Security and attribution
 

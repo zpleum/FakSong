@@ -482,6 +482,8 @@
         btn.setAttribute("aria-expanded", String(open));
       };
       btn.setAttribute("aria-haspopup", "menu");
+      btn.setAttribute("aria-label", t("เลือกภาษา"));
+      btn.title = t("เลือกภาษา");
       btn.setAttribute("aria-expanded", "false");
       menu.querySelectorAll("[data-lang]").forEach((item) => {
         const selected = item.dataset.lang === LANG;

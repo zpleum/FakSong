@@ -1,33 +1,34 @@
-# Lyrics provider notes
+# แหล่งเนื้อเพลง
 
-Reviewed on 2026-12-30. Provider APIs and their policies can change; recheck the linked first-party documentation before a release or when changing an integration.
+ตรวจทานเมื่อ 2026-12-30 API และเงื่อนไขการใช้งานของแต่ละแหล่งอาจเปลี่ยนได้ โปรดตรวจเอกสารต้นทางที่ลิงก์ไว้ก่อนออกเวอร์ชันใหม่หรือแก้การเชื่อมต่อ
 
-## Integrations used by `lyrics_service.py`
+## แหล่งที่ `lyrics_service.py` ใช้งาน
 
-| Provider | Integration | Operational notes | Attribution and rights notes |
+| แหล่ง | วิธีเชื่อมต่อ | รายละเอียดการทำงาน | เครดิตและสิทธิ์ใช้งาน |
 | --- | --- | --- | --- |
-| Unison | Direct lookup by YouTube video ID, then metadata fallback | Returns TTML, LRC, or plain text. FakSong only accepts synchronized results for karaoke display. | The [Unison API guide](https://docs.betterlyrics.org/unison) asks apps to link “Lyrics from Unison” to the song page and link the submitter name to their curator page. Its published eligibility rules include open-source projects under an OSI-approved license that make Unison lyrics free to every user. The lyrics themselves are community submitted; API access is not a blanket lyric license. |
-| LiriQo | Aggregated lookup, with a full lookup for the source picker | One request can cover several upstream catalogs. Responses may change as providers and matching rules change. The client sends a FakSong User-Agent and stable `X-Client-ID`. | Preserve provider and source details from the response. The [LiriQo Terms](https://github.com/AlFarrizi-Studio/LiriQo/blob/main/TERMS_OF_SERVICE.md) say API access does not grant rights to third-party lyrics and require applicable attribution. The published client-identification policy is scheduled to become mandatory on 2027-01-07; current code already sends both headers. |
-| LRCLIB | Exact metadata lookup, then search fallback | FakSong sends an identifying User-Agent and caches positive and negative lookups. | [LRCLIB API docs](https://lrclib.net/docs) ask clients to identify themselves and use the service responsibly. Its [Terms](https://lrclib.net/terms) say returned lyrics may be third-party or copyrighted and leave rights compliance to the integrator. |
-| BetterLyrics API | Metadata lookup at `api.betterlyrics.org/getLyrics` | The client sends title, artist, album, duration, and video ID. The [current API auth docs](https://docs.betterlyrics.org/docs/authentication) describe cache-first reads: cache misses may need an API key, and keys are not currently being issued to new users. Expect misses for uncached songs. |
-| BiniLyrics / Binimum | Short recording-identification lookup, then direct TTML by ISRC when possible; metadata search remains the fallback | A match needs a full title/explicit alias and either a matching artist or duration within three seconds. If the catalog provides a duration, it must also be within three seconds. Valid ISRCs are cached in memory per video, with a short negative-cache window. lrc.red and LyricsPlus receive the resolved ISRC where supported. | The endpoints used here do not expose a clear, standalone content license in their API responses. Do not treat endpoint access as permission to redistribute lyric text. |
-| LyricsPlus | Metadata lookup at `lyricsplus.binimum.org` | Supports timed and plain response formats; plain results are not eligible for synchronized karaoke display. | The service identifies itself as a modified LyricsPlus project. Confirm its current usage policy before relying on it as a primary source. |
-| lrc.red | Metadata match/search, then TTML fetch by ISRC | Search hits are checked against title, artist, and duration before use. | No standalone content license is supplied by the response. Preserve the source link and recheck provider policy before release. |
-| YouTube Music | `ytmusicapi` lookup by video ID | This uses an unofficial YouTube Music interface, so upstream changes can break it. | The [ytmusicapi project](https://github.com/sigma67/ytmusicapi) is MIT licensed; that license covers the client library, not lyrics returned by YouTube Music. |
+| Unison | ค้นด้วย YouTube video ID ก่อน แล้วค่อยค้นด้วยข้อมูลเพลง | ส่งกลับได้ทั้ง TTML, LRC หรือข้อความธรรมดา FakSong แสดงเฉพาะผลที่มีเวลาซิงก์สำหรับโหมดคาราโอเกะ | [คู่มือ API ของ Unison](https://docs.betterlyrics.org/unison) ขอให้แอปลิงก์ข้อความ “Lyrics from Unison” ไปยังหน้าเพลง และลิงก์ชื่อผู้ส่งเนื้อเพลงไปยังหน้า curator เงื่อนไขที่เผยแพร่ไว้ครอบคลุมโปรเจกต์โอเพนซอร์สภายใต้สัญญาอนุญาตที่ OSI รับรอง และต้องเปิดให้ทุกคนใช้เนื้อเพลงจาก Unison ได้ฟรี เนื้อเพลงเป็นผลงานที่ชุมชนส่งเข้ามา การเรียก API ไม่ได้แปลว่าได้รับสิทธิ์ใช้เนื้อเพลงทั้งหมด |
+| LiriQo | ค้นผ่านแหล่งรวม และเรียกค้นเต็มเมื่อเปิดตัวเลือกแหล่งเนื้อเพลง | หนึ่ง request อาจค้นหลายคลัง ข้อมูลตอบกลับเปลี่ยนได้ตามผู้ให้บริการและวิธีจับคู่ที่ LiriQo ใช้ Client ส่ง `User-Agent` ของ FakSong และ `X-Client-ID` ที่คงที่ | เก็บชื่อผู้ให้บริการและข้อมูลแหล่งที่มากับผลลัพธ์ไว้ [ข้อกำหนดของ LiriQo](https://github.com/AlFarrizi-Studio/LiriQo/blob/main/TERMS_OF_SERVICE.md) ระบุว่าการใช้ API ไม่ได้ให้สิทธิ์ในเนื้อเพลงของบุคคลที่สาม และต้องใส่เครดิตตามที่เกี่ยวข้อง นโยบายระบุตัวตน client ที่เผยแพร่ไว้มีกำหนดเริ่มบังคับวันที่ 2027-01-07 โดยโค้ดปัจจุบันส่ง header ทั้งสองรายการอยู่แล้ว |
+| LRCLIB | ค้นด้วย metadata แบบตรงก่อน แล้วใช้การค้นหาทั่วไปเป็นทางสำรอง | FakSong ส่ง `User-Agent` เพื่อระบุตัวแอป และ cache ทั้งผลที่พบกับผลที่ไม่พบ | [เอกสาร API ของ LRCLIB](https://lrclib.net/docs) ขอให้ client ระบุตัวตนและใช้งานอย่างเหมาะสม [เงื่อนไขการใช้บริการ](https://lrclib.net/terms) ระบุว่าเนื้อเพลงที่ส่งกลับมาอาจเป็นผลงานของบุคคลที่สามหรือมีลิขสิทธิ์ และผู้เชื่อมต่อ API เป็นผู้รับผิดชอบเรื่องสิทธิ์ |
+| BetterLyrics API | ค้นด้วย metadata ที่ `api.betterlyrics.org/getLyrics` | Client ส่งชื่อเพลง ศิลปิน อัลบั้ม ความยาว และ video ID ไปด้วย [เอกสารยืนยันตัวตน API ฉบับปัจจุบัน](https://docs.betterlyrics.org/docs/authentication) อธิบายว่าการอ่านจะใช้ cache ก่อน หากไม่มี cache อาจต้องใช้ API key และขณะนี้ยังไม่เปิดรับผู้ใช้ใหม่เพื่อขอ key เพลงที่ยังไม่อยู่ใน cache จึงอาจค้นไม่พบ |
+| BiniLyrics / Binimum | ค้นข้อมูล recording ระยะสั้นก่อน แล้วดึง TTML ด้วย ISRC หากทำได้; ยังมีการค้นด้วย metadata เป็นทางสำรอง | ต้องจับคู่ชื่อเพลงแบบเต็มหรือชื่อสำรองที่ระบุไว้ และต้องตรงกับศิลปิน หรือความยาวต่างกันไม่เกิน 3 วินาที หากคลังข้อมูลมีความยาวเพลงกำกับไว้ ค่านั้นก็ต้องต่างไม่เกิน 3 วินาที ISRC ที่ถูกต้องจะ cache ในหน่วยความจำแยกตามวิดีโอ โดย cache ผลไม่พบไว้ช่วงสั้น ๆ เมื่อรองรับ จะส่ง ISRC ที่หาได้ต่อให้ lrc.red และ LyricsPlus | endpoint ที่ใช้อยู่ไม่ได้ระบุสัญญาอนุญาตเนื้อหาแยกต่างหากใน response อย่าถือว่าการเรียก endpoint ได้เป็นการอนุญาตให้นำเนื้อเพลงไปเผยแพร่ซ้ำ |
+| LyricsPlus | ค้นด้วย metadata ที่ `lyricsplus.binimum.org` | รองรับ response ที่มีเวลาและข้อความธรรมดา ผลข้อความธรรมดาไม่สามารถใช้แสดงคาราโอเกะแบบซิงก์ได้ | บริการระบุว่าเป็นโปรเจกต์ LyricsPlus ที่มีการแก้ไขเพิ่มเติม ควรตรวจนโยบายการใช้งานปัจจุบันก่อนพึ่งพาเป็นแหล่งหลัก |
+| lrc.red | จับคู่หรือค้นด้วย metadata แล้วดึง TTML ด้วย ISRC | ตรวจชื่อเพลง ศิลปิน และความยาวของผลค้นหาก่อนนำมาใช้ | response ไม่ได้ให้สัญญาอนุญาตเนื้อหาแยกต่างหาก คงลิงก์ที่มาของผลไว้และตรวจนโยบายผู้ให้บริการอีกครั้งก่อนออกเวอร์ชัน |
+| YouTube Music | ค้นด้วย video ID ผ่าน `ytmusicapi` | ใช้ interface ของ YouTube Music ที่ไม่เป็นทางการ การเปลี่ยนแปลงจาก upstream อาจทำให้การเชื่อมต่อหยุดทำงาน | โปรเจกต์ [ytmusicapi](https://github.com/sigma67/ytmusicapi) ใช้สัญญาอนุญาต MIT ซึ่งครอบคลุมตัว client library ไม่ได้ครอบคลุมเนื้อเพลงที่ YouTube Music ส่งกลับมา |
 
-## Matching and display rules
+## วิธีจับคู่และแสดงผล
 
-- Prefer a direct video match, then a full title or explicit bilingual title alias. Do not accept a title because it is merely a substring of another title.
-- Resolve a recording with BiniLyrics' ISRC index before starting the provider fan-out. Use that code with sources that support recording-level lookup; keep metadata-based searches as fallback.
-- Require an artist match, except when title and duration agree within three seconds. If the artist matches, allow the larger duration tolerance used for alternate recordings and music videos.
-- Display source links. For Unison, display its song link and the linked submitter name when provided.
-- Keep results in memory only. The lookup cache is an operational cache, not a license to republish lyrics elsewhere.
-- Provider outages and no-match responses are normal. The UI should keep the player usable and allow retry or source selection.
+- ให้ความสำคัญกับผลที่ตรง video ก่อน จากนั้นจึงใช้ชื่อเพลงเต็มหรือชื่อสำรองสองภาษาที่ระบุชัด อย่ารับผลเพียงเพราะชื่อเพลงหนึ่งเป็นส่วนย่อยของอีกชื่อ
+- แยกชื่อศิลปินที่ฝังอยู่ต้นชื่อวิดีโอ เช่น `WANYAi` และ `แว่นใหญ่` ออกจากชื่อเพลงก่อนค้น และเก็บชื่อเพลงภาษาอังกฤษที่ระบุชัด เช่น `Enough` ไว้เป็นคำค้นสำรอง
+- ลองหา ISRC ของ recording ผ่านดัชนี BiniLyrics ก่อนกระจายการค้นไปยังผู้ให้บริการ ใช้รหัสกับแหล่งที่รองรับการค้นระดับ recording แล้วค่อย fallback ไปค้นด้วย metadata
+- ต้องตรงกับศิลปิน ยกเว้นกรณีชื่อเพลงตรงและความยาวต่างไม่เกิน 3 วินาที หากศิลปินตรง อนุญาตช่วงต่างที่กว้างขึ้นสำหรับเวอร์ชันหรือมิวสิกวิดีโอคนละแบบ
+- แสดงลิงก์แหล่งที่มา สำหรับ Unison ให้แสดงลิงก์เพลงและชื่อผู้ส่งเนื้อเพลงที่ลิงก์ไปยังหน้า curator เมื่อมีข้อมูล
+- เก็บผลไว้ในหน่วยความจำเท่านั้น cache มีไว้ช่วยการทำงาน ไม่ใช่สิทธิ์ในการเผยแพร่เนื้อเพลงซ้ำ
+- ผู้ให้บริการอาจล่มหรือไม่มีผลที่ตรงได้ตามปกติ หน้าเล่นเพลงควรยังใช้งานต่อได้ และเปิดให้ลองใหม่หรือเลือกแหล่งอื่นเมื่อมีผล
 
-## Before adding or changing a provider
+## ก่อนเพิ่มหรือแก้ผู้ให้บริการ
 
-1. Record the API endpoint and first-party usage documentation here.
-2. Confirm the provider permits this kind of open-source integration and determine its attribution requirements.
-3. Confirm the client sends the required identification headers and respects rate limits, `Retry-After`, and caching guidance.
-4. Add offline tests for response parsing, wrong-title rejection, artist aliases, duration mismatches, and provider errors.
-5. Do not describe fetched lyrics as FakSong-authored or as openly licensed unless the source grants that license.
+1. บันทึก endpoint และเอกสารการใช้งานจากผู้ให้บริการไว้ในไฟล์นี้
+2. ตรวจว่าผู้ให้บริการอนุญาตให้เชื่อมต่อกับโปรเจกต์โอเพนซอร์สลักษณะนี้หรือไม่ และต้องให้เครดิตแบบใด
+3. ตรวจว่า client ส่ง header ที่จำเป็น เคารพ rate limit, `Retry-After` และแนวทางการ cache
+4. เพิ่มการทดสอบแบบ offline สำหรับการแปลง response การปฏิเสธชื่อเพลงผิด ชื่อศิลปินสำรอง ความยาวไม่ตรง และข้อผิดพลาดจาก provider
+5. อย่าระบุว่าเนื้อเพลงที่ดึงมาเป็นผลงานของ FakSong หรือใช้สัญญาอนุญาตแบบเปิด เว้นแต่แหล่งข้อมูลให้สิทธิ์นั้นชัดเจน

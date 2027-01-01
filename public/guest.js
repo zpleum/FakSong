@@ -1118,33 +1118,31 @@
   // ---------------------------------------------------------------- //
   const guide = $("#guide");
   guide.open = true;
+  guide.querySelector(":scope > summary")?.setAttribute("aria-expanded", "true");
 
   // ---------------------------------------------------------------- //
   // Host screen and admin controls.
   // ---------------------------------------------------------------- //
-  const moreBtn = $("#guestMoreBtn"), moreMenu = $("#guestMoreMenu");
-  moreBtn?.addEventListener("click", (event) => {
-    event.stopPropagation();
-    const open = moreMenu.classList.contains("hidden");
-    window.FakUI.setOpen(moreMenu, open);
-    moreBtn.setAttribute("aria-expanded", String(open));
-  });
-  document.addEventListener("click", (e) => {
-    if (moreMenu && !moreMenu.contains(e.target) && e.target !== moreBtn && !moreBtn?.contains(e.target)) {
-      window.FakUI.setOpen(moreMenu, false);
-      moreBtn?.setAttribute("aria-expanded", "false");
-    }
-  });
-
   const guideTabs = [$("#guideSearchTab"), $("#guideLinkTab")];
   const guidePanels = [$("#guideSearchPanel"), $("#guideLinkPanel")];
-  guideTabs.forEach((tab, index) => tab?.addEventListener("click", () => {
+  const guidePanelStage = $("#guidePanelStage");
+  let activeGuidePanel = Math.max(0, guidePanels.findIndex((panel) => panel && !panel.hidden));
+  let guidePanelSwitching = false;
+  guideTabs.forEach((tab, index) => tab?.addEventListener("click", async () => {
+    if (index === activeGuidePanel || guidePanelSwitching) return;
+    guidePanelSwitching = true;
+    const previousIndex = activeGuidePanel;
+    activeGuidePanel = index;
     guideTabs.forEach((button, i) => {
       const active = i === index;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-selected", String(active));
-      guidePanels[i].hidden = !active;
     });
+    try {
+      await window.FakUI.animatePanelSwap(guidePanelStage, guidePanels[previousIndex], guidePanels[index]);
+    } finally {
+      guidePanelSwitching = false;
+    }
   }));
 
   $("#hostBtn").onclick = () => window.open("/host/" + encodeURIComponent(ROOM), "_blank");
