@@ -203,9 +203,14 @@ img { border-radius: 12px; }
 .guide-page a { color: var(--text); }
 .guide-page section { margin: 28px 0; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; }
 .guide-page h1, .guide-page h2 { line-height: 1.35; }
-.guide-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; }
-.guide-images figure { margin: 0; }
-.guide-images img { display: block; width: 100%; height: auto; }
+.guide-page h3 { margin: 22px 0 10px; font-size: 15px; }
+.guide-images { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.guide-images figure { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(145px, .8fr); align-items: center; gap: 14px; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.025); }
+.guide-images img { display: block; width: 100%; height: auto; border-radius: 10px; background: #111318; }
+.guide-images figcaption { display: grid; gap: 5px; font-size: 13px; line-height: 1.5; }
+.guide-images figcaption b { color: var(--text); }
+.guide-note { margin: 16px 0 0; padding: 12px 14px; border-left: 3px solid #e7b54f; border-radius: 0 10px 10px 0; background: rgba(231,181,79,.08); }
+@media (max-width: 560px) { .guide-images figure { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
 @media (max-width: 640px) {
   .landing-guide { grid-template-columns: minmax(0, 1fr); }
 }
@@ -1008,6 +1013,7 @@ body.host-page .queue-panel #queue {
 .guide-method-tab { min-height:38px; padding:7px 12px; border:1px solid transparent; border-radius:10px; background:transparent; color:var(--muted); font-size:13px; font-weight:650; }
 .guide-method-tab.is-active { border-color:#ffffff1b; background:#f1f2f4; color:#17191d; box-shadow:0 2px 8px #0003; }
 .guide-method-panel { padding:0 14px 14px; }
+.guide-intro { margin:0 14px 10px; color:var(--muted); font-size:11px; line-height:1.5; }
 .guide-method-panel[hidden] { display:none; }
 .guide-panel-stage { position:relative; min-width:0; }
 .guide-step-grid, .guide-step-grid--three { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin:0; padding:0; list-style:none; }

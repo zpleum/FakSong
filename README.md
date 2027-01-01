@@ -63,11 +63,24 @@ FakSong เปลี่ยนทีวีหรือคอมพิวเตอ
 
 ### วิธีเพิ่มเพลง
 
-<p align="center">
-  <img src="public/guide/step-search.jpg" width="30%" alt="ค้นหาเพลงใน YouTube">
-  <img src="public/guide/step-share.jpg" width="30%" alt="แชร์วิดีโอจาก YouTube">
-  <img src="public/guide/step-copy.jpg" width="30%" alt="คัดลอกลิงก์เพลง">
-</p>
+เพิ่มเพลงได้ 2 วิธี: ค้นชื่อเพลงหรือศิลปินแล้วเลือกผลลัพธ์ หรือคัดลอกลิงก์ YouTube มาวางในช่องเพลง (ปุ่มจะเขียนว่า “ค้นหา” ทั้งสองกรณี)
+
+**ค้นหาเพลง · 2 ขั้น**
+
+1. พิมพ์ชื่อเพลง ศิลปิน หรือชื่อเพลงภาษาอังกฤษ แล้วแตะค้นหา
+2. ตรวจชื่อ ศิลปิน และภาพปก จากนั้นแตะปุ่ม `+` เพื่อส่งเพลงเข้าคิว
+
+<p><img src="public/guide/search-query.svg" width="48%" alt="ขั้นที่ 1 พิมพ์คำค้นใน FakSong"> <img src="public/guide/search-select.svg" width="48%" alt="ขั้นที่ 2 เลือกผลเพลงเพื่อเข้าคิว"></p>
+
+**วางลิงก์ YouTube · 3 ขั้น**
+
+1. เปิดคลิปเพลงที่ต้องการใน YouTube
+2. แตะแชร์ แล้วเลือกคัดลอกลิงก์
+3. กลับมาหน้าห้อง วางลิงก์ในช่องเพลง แล้วแตะค้นหา คลิปจะเข้าคิวทันที
+
+<p><img src="public/guide/link-video.svg" width="32%" alt="ขั้นที่ 1 เปิดคลิปเพลง"> <img src="public/guide/link-copy-url.svg" width="32%" alt="ขั้นที่ 2 คัดลอกลิงก์"> <img src="public/guide/link-submit.svg" width="32%" alt="ขั้นที่ 3 วางลิงก์และส่งเพลง"></p>
+
+อ่านคู่มือแบบเต็มได้ที่ [docs/song-submission-guide.md](docs/song-submission-guide.md) หรือเปิด [คู่มือใช้งานในเว็บ](https://faksong.onrender.com/how-to)
 
 ### รันในเครื่อง
 
